@@ -1,0 +1,708 @@
+{
+  "id": "hdSecondBrain001",
+  "name": "Heimdall: Second Brain (notas, conexões e lacunas)",
+  "active": false,
+  "nodes": [
+    {
+      "id": "acada5minutos390",
+      "name": "A cada 5 minutos",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "cursor638",
+      "name": "Cursor",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const sd = $getWorkflowStaticData('global');\nconst agora = Math.floor(Date.now() / 1000);\nreturn [{ json: { desde: sd.cursor ? sd.cursor : agora - 86400 } }];"
+      }
+    },
+    {
+      "id": "garantircoleo844",
+      "name": "Garantir coleção",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        0
+      ],
+      "parameters": {
+        "method": "PUT",
+        "url": "http://qdrant:6333/collections/heimdall_notas",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ vectors: { size: __EMBED_DIM__, distance: 'Cosine' } }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "notasalteradas494",
+      "name": "Notas alteradas",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        780,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'http://host.docker.internal:8003/notas/alteradas?limite=3&quieto=120&desde=' + $('Cursor').first().json.desde }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Heimdall-Token",
+              "value": "__AGENTE_TOKEN__"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "lista509",
+      "name": "Lista",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const r = $input.first().json || {};\nif (!Array.isArray(r.notas) || r.notas.length === 0) return [];\nreturn r.notas.map(n => ({ json: Object.assign({}, n, { q: encodeURIComponent(n.id) }) }));"
+      }
+    },
+    {
+      "id": "lernota757",
+      "name": "Ler nota",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1300,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'http://host.docker.internal:8003/notas/nota?id=' + $json.q }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Heimdall-Token",
+              "value": "__AGENTE_TOKEN__"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "preparar829",
+      "name": "Preparar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1560,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const sd = $getWorkflowStaticData('global');\nsd.hashes = sd.hashes || {};\nconst lista = $('Lista').all().map(i => i.json);\nfunction h53(str, seed) {\n  let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;\n  for (let i = 0; i < str.length; i++) {\n    const ch = str.charCodeAt(i);\n    h1 = Math.imul(h1 ^ ch, 2654435761);\n    h2 = Math.imul(h2 ^ ch, 1597334677);\n  }\n  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);\n  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);\n  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);\n}\nconst out = [];\nlet livre = null;\nlet achou = false;\n$input.all().forEach((r, i) => {\n  const n = lista[i];\n  const j = r.json || {};\n  const texto = String(j.texto || '').trim();\n  const titulo = String(j.titulo || n.titulo || '').trim();\n  const hash = h53(titulo + '\\n' + texto, 1);\n  // Só os espelhos do próprio Second Brain ficam de fora (evita laço); todas as outras notas, inclusive as geradas pelo Heimdall, entram.\n  const doHeimdall = /^(C[ée]rebro: |Second Brain: )/.test(titulo) || /^---\\s*\\ntitulo: .*\\norigem: apple-notes/.test(texto);\n  if (j.erro || doHeimdall || texto.length < 80 || sd.hashes[n.id] === hash) { if (!achou) livre = n.mod; return; }\n  achou = true;\n  out.push({ json: { id: n.id, pasta: n.pasta, titulo, texto: texto.slice(0, 6000), hash, mod: n.mod, nova: !sd.hashes[n.id] } });\n});\nif (livre !== null) sd.cursor = Math.max(sd.cursor || 0, livre);\nreturn out;"
+      }
+    },
+    {
+      "id": "embedding895",
+      "name": "Embedding",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1820,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:11434/api/embed",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: '__EMBED_MODELO__', input: ('__EMBED_MODELO__'.indexOf('nomic') >= 0 ? 'search_document: ' : '') + $json.titulo + '\\n' + $json.texto.slice(0, 2000) }) }}",
+        "options": {
+          "timeout": 180000
+        }
+      }
+    },
+    {
+      "id": "juntarvetor220",
+      "name": "Juntar vetor",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2080,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const base = $('Preparar').all();\nreturn $input.all()\n  .map((r, i) => {\n    const v = (((r.json || {}).embeddings) || [])[0];\n    return { json: Object.assign({}, base[i].json, { vetor: Array.isArray(v) ? v : null }) };\n  })\n  .filter(x => x.json.vetor);"
+      }
+    },
+    {
+      "id": "vizinhas844",
+      "name": "Vizinhas",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2340,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://qdrant:6333/collections/heimdall_notas/points/query",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: $json.vetor, limit: 6, with_payload: true, filter: { must_not: [ { key: 'note_id', match: { value: $json.id } } ] } }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "montaranlise518",
+      "name": "Montar análise",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2600,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const base = $('Juntar vetor').all();\nconst SYS = 'Você é o gestor de conhecimento pessoal de um profissional de dados. Analise a nota e compare com notas parecidas da base. Escreva em português do Brasil. Não invente informações que não estejam nas notas.';\nreturn $input.all().map((r, i) => {\n  const b = base[i].json;\n  const pts = ((((r.json || {}).result) || {}).points || [])\n    .filter(p => p.payload && p.payload.note_id !== b.id && (p.score || 0) >= 0.5)\n    .slice(0, 5);\n  const viz = pts.map((p, k) => ({ ref: 'V' + (k + 1), titulo: String(p.payload.titulo || ''), trecho: String(p.payload.trecho || '').slice(0, 240) }));\n  const lista = viz.length ? viz.map(v => v.ref + ': ' + v.titulo + ' - ' + v.trecho).join('\\n') : '(nenhuma nota parecida encontrada)';\n  const user = 'NOTA ATUAL\\nTítulo: ' + b.titulo + '\\n' + b.texto + '\\n\\nNOTAS PARECIDAS NA BASE\\n' + lista\n    + '\\n\\nResponda somente com um objeto JSON com as chaves: resumo (uma ou duas frases); tags (3 a 7 tags semânticas em minúsculas, sem espaços, com hífen); conceitos (3 a 6 conceitos-chave); entidades (pessoas, organizações, produtos e lugares citados); conexoes (lista de objetos com ref, tipo e motivo, onde ref é V1, V2 e assim por diante, tipo é complementa, contradiz, relacionada ou duplica, e motivo é uma frase; inclua só conexões reais e só refs da lista); lacunas (2 a 4 pontos que a nota não cobre e que merecem aprofundamento); perguntas (1 a 3 perguntas para estudar depois).';\n  return { json: Object.assign({}, b, { viz, req: { model: '__MODELO__', temperature: 0.2, max_tokens: 1300, stream: false,\n    response_format: { type: 'json_object' }, messages: [ { role: 'system', content: SYS }, { role: 'user', content: user } ] } }) };\n});"
+      }
+    },
+    {
+      "id": "analisarnota277",
+      "name": "Analisar nota",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2860,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:9000/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer __LITELLM_KEY__"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.req) }}",
+        "options": {
+          "timeout": 900000
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "montarespelho409",
+      "name": "Montar espelho",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3120,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const base = $('Montar análise').all();\nconst sem = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');\nconst arr = x => (Array.isArray(x) ? x.map(v => String(v).trim()).filter(Boolean) : []);\nconst q = s => JSON.stringify(String(s));\nconst TIPOS = ['complementa', 'contradiz', 'relacionada', 'duplica'];\nconst out = [];\n$input.all().forEach((r, i) => {\n  const b = base[i].json;\n  const txt = String(((((r.json || {}).choices || [])[0] || {}).message || {}).content || '');\n  let a = {};\n  try { a = JSON.parse(txt); } catch (e) {\n    const m = /\\{[\\s\\S]*\\}/.exec(txt);\n    try { a = m ? JSON.parse(m[0]) : {}; } catch (e2) { a = {}; }\n  }\n  let tags = Array.from(new Set(arr(a.tags).map(sem).filter(Boolean))).slice(0, 7);\n  const resumo = String(a.resumo || '').trim();\n  if (tags.length === 0 && !resumo) return;\n  const conceitos = arr(a.conceitos).slice(0, 6);\n  const entidades = arr(a.entidades).slice(0, 10);\n  if (!tags.length) tags = Array.from(new Set(entidades.map(sem).filter(Boolean))).slice(0, 5);\n  const lacunas = arr(a.lacunas).slice(0, 4);\n  const perguntas = arr(a.perguntas).slice(0, 3);\n  const conexoes = (Array.isArray(a.conexoes) ? a.conexoes : []).map(c => {\n    const v = b.viz.find(x => x.ref === String(c.ref));\n    return v ? { titulo: v.titulo, tipo: TIPOS.includes(String(c.tipo)) ? String(c.tipo) : 'relacionada', motivo: String(c.motivo || '').trim() } : null;\n  }).filter(Boolean);\n  const fm = ['---', 'titulo: ' + q(b.titulo), 'origem: apple-notes', 'pasta: ' + q(b.pasta), 'nota_id: ' + q(b.id),\n    'tags: [' + tags.join(', ') + ']', 'conceitos: [' + conceitos.map(q).join(', ') + ']',\n    'entidades: [' + entidades.map(q).join(', ') + ']', 'atualizado: ' + new Date().toISOString(), '---', ''];\n  const corpo = ['## Resumo', resumo || '(sem resumo)', '', '## Conexões sugeridas'];\n  if (conexoes.length) conexoes.forEach(c => corpo.push('- [[' + c.titulo + ']] (' + c.tipo + '): ' + c.motivo));\n  else corpo.push('- Nenhuma conexão clara com as notas existentes.');\n  corpo.push('', '## Lacunas e pontos a aprofundar');\n  if (lacunas.length) lacunas.forEach(l => corpo.push('- ' + l)); else corpo.push('- Nenhuma lacuna evidente.');\n  if (perguntas.length) { corpo.push('', '## Perguntas para estudar'); perguntas.forEach(p => corpo.push('- ' + p)); }\n  corpo.push('', 'Nota original: ' + b.titulo);\n  const analise = { nota_id: b.id, titulo: b.titulo, pasta: b.pasta, resumo, tags, conceitos, entidades, conexoes, lacunas, perguntas };\n  out.push({ json: { analise, id: b.id, hash: b.hash, mod: b.mod, titulo: b.titulo, pasta: b.pasta, tags, vetor: b.vetor,\n    trecho: b.texto.slice(0, 500), contradicoes: conexoes.filter(c => c.tipo === 'contradiz'),\n    espelho: { pasta: 'Second Brain', titulo: ('Second Brain: ' + b.titulo).slice(0, 190), markdown: fm.concat(corpo).join('\\n') } } });\n});\nreturn out;"
+      }
+    },
+    {
+      "id": "gravarespelho395",
+      "name": "Gravar espelho",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3380,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8003/notas/gravar",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Heimdall-Token",
+              "value": "__AGENTE_TOKEN__"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.espelho) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "prepararindexao63",
+      "name": "Preparar indexação",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3640,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const esp = $('Montar espelho').all();\nfunction h53(str, seed) {\n  let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;\n  for (let i = 0; i < str.length; i++) {\n    const ch = str.charCodeAt(i);\n    h1 = Math.imul(h1 ^ ch, 2654435761);\n    h2 = Math.imul(h2 ^ ch, 1597334677);\n  }\n  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);\n  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);\n  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);\n}\nreturn esp.map(x => {\n  const e = x.json;\n  const hex = (h53(e.id, 1) + h53(e.id, 2) + h53(e.id, 3)).replace(/[^0-9a-f]/g, '').padEnd(32, '0').slice(0, 32);\n  const uuid = hex.slice(0, 8) + '-' + hex.slice(8, 12) + '-' + hex.slice(12, 16) + '-' + hex.slice(16, 20) + '-' + hex.slice(20, 32);\n  return { json: { ponto: { id: uuid, vector: e.vetor, payload: { note_id: e.id, titulo: e.titulo, pasta: e.pasta, trecho: e.trecho,\n    tags: e.tags, atualizado: new Date().toISOString() } } } };\n});"
+      }
+    },
+    {
+      "id": "indexarnabase397",
+      "name": "Indexar na base",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3900,
+        0
+      ],
+      "parameters": {
+        "method": "PUT",
+        "url": "http://qdrant:6333/collections/heimdall_notas/points?wait=true",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ points: [ $json.ponto ] }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "finalizar928",
+      "name": "Finalizar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4160,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const sd = $getWorkflowStaticData('global');\nsd.hashes = sd.hashes || {};\nconst esp = $('Montar espelho').all().map(i => i.json);\nconst gr = $('Gravar espelho').all();\nlet falhas = 0;\nconst contr = [];\nesp.forEach((e, i) => {\n  sd.hashes[e.id] = e.hash;\n  if (!gr[i] || !gr[i].json || gr[i].json.ok !== true) falhas++;\n  (e.contradicoes || []).forEach(c => contr.push(e.titulo + ' x ' + c.titulo + ': ' + c.motivo));\n});\nconst maxMod = Math.max.apply(null, $('Lista').all().map(i => i.json.mod));\nif (isFinite(maxMod)) sd.cursor = Math.max(sd.cursor || 0, maxMod);\nconst msgs = [];\nif (contr.length) msgs.push('Possível contradição entre notas:\\n' + contr.join('\\n'));\nif (falhas) msgs.push('Não consegui gravar ' + falhas + ' nota(s) espelho no app Notas. Confira o agente do Mac (heimdall_agente.py).');\nif (!msgs.length) return [];\nreturn [{ json: { titulo: contr.length ? 'Second Brain: possível contradição' : 'Second Brain: atenção', corpo: msgs.join('\\n\\n') } }];"
+      }
+    },
+    {
+      "id": "avisar614",
+      "name": "Avisar",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4420,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.day.app/push",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ device_key: '__BARK_KEY__', title: $json.titulo, body: String($json.corpo).slice(0, 900), group: 'heimdall' }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "executaragora387",
+      "name": "Executar agora",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        220
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "gravaranlisenobanc304",
+      "name": "Gravar análise no banco",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3640,
+        220
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8003/banco/gravar",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Heimdall-Token",
+              "value": "__AGENTE_TOKEN__"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ tabela: 'analises', registros: [ $('Montar espelho').itemMatching($itemIndex).json.analise ] }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      }
+    },
+    {
+      "id": "avisar614-mac",
+      "name": "Avisar o Mac: Avisar",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4420,
+        160
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8003/avisos/mac",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Heimdall-Token",
+              "value": "__AGENTE_TOKEN__"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ title: $json.titulo, body: String($json.corpo).slice(0, 900), group: 'heimdall' }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "A cada 5 minutos": {
+      "main": [
+        [
+          {
+            "node": "Cursor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cursor": {
+      "main": [
+        [
+          {
+            "node": "Garantir coleção",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Garantir coleção": {
+      "main": [
+        [
+          {
+            "node": "Notas alteradas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notas alteradas": {
+      "main": [
+        [
+          {
+            "node": "Lista",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lista": {
+      "main": [
+        [
+          {
+            "node": "Ler nota",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler nota": {
+      "main": [
+        [
+          {
+            "node": "Preparar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar": {
+      "main": [
+        [
+          {
+            "node": "Embedding",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embedding": {
+      "main": [
+        [
+          {
+            "node": "Juntar vetor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Juntar vetor": {
+      "main": [
+        [
+          {
+            "node": "Vizinhas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Vizinhas": {
+      "main": [
+        [
+          {
+            "node": "Montar análise",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar análise": {
+      "main": [
+        [
+          {
+            "node": "Analisar nota",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analisar nota": {
+      "main": [
+        [
+          {
+            "node": "Montar espelho",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar espelho": {
+      "main": [
+        [
+          {
+            "node": "Gravar espelho",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gravar espelho": {
+      "main": [
+        [
+          {
+            "node": "Gravar análise no banco",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar indexação": {
+      "main": [
+        [
+          {
+            "node": "Indexar na base",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Indexar na base": {
+      "main": [
+        [
+          {
+            "node": "Finalizar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Finalizar": {
+      "main": [
+        [
+          {
+            "node": "Avisar",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Avisar o Mac: Avisar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Executar agora": {
+      "main": [
+        [
+          {
+            "node": "Cursor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gravar análise no banco": {
+      "main": [
+        [
+          {
+            "node": "Preparar indexação",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo"
+  }
+}

@@ -1,0 +1,121 @@
+{
+ "id": "hdLembrete0000001",
+ "name": "Heimdall: checagem mensal de serviços públicos",
+ "active": false,
+ "nodes": [
+  {
+   "id": "dia1s10h955",
+   "name": "Dia 1 às 9h50",
+   "type": "n8n-nodes-base.scheduleTrigger",
+   "typeVersion": 1.2,
+   "position": [
+    0,
+    0
+   ],
+   "parameters": {
+    "rule": {
+     "interval": [
+      {
+       "field": "cronExpression",
+       "expression": "50 9 1 * *"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "montarlembrete505",
+   "name": "Montar lembrete",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    260,
+    0
+   ],
+   "parameters": {
+    "jsCode": "const itens = [\n  'Meu INSS (app ou meu.inss.gov.br): benefícios, pendências, mensagens e extrato',\n  'FGTS (app oficial): extrato e depósitos do empregador',\n  'Carteira de Trabalho Digital: contratos de trabalho e anotações novas',\n  'Registrato do Banco Central: contas, dívidas e chaves Pix em seu nome',\n  'Serasa ou SPC: pendências e consultas ao seu CPF'\n];\nreturn [{ json: { titulo: 'Checagem mensal dos serviços públicos', corpo: 'Abra os apps e sites oficiais por conta própria, sem usar links de mensagens: ' + itens.map((x, i) => (i + 1) + ') ' + x).join('; ') + '.' } }];"
+   }
+  },
+  {
+   "id": "enviaraoiphone496",
+   "name": "Enviar ao iPhone",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    520,
+    0
+   ],
+   "parameters": {
+    "method": "POST",
+    "url": "http://localhost:5678/webhook/heimdall-resumo",
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "Content-Type",
+       "value": "application/json"
+      }
+     ]
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({ slot: 'meio', titulo: $json.titulo, linha: String($json.corpo).slice(0, 700) }) }}",
+    "options": {
+     "timeout": 30000
+    }
+   },
+   "onError": "continueRegularOutput"
+  },
+  {
+   "id": "executaragora387",
+   "name": "Executar agora",
+   "type": "n8n-nodes-base.manualTrigger",
+   "typeVersion": 1,
+   "position": [
+    0,
+    220
+   ],
+   "parameters": {}
+  }
+ ],
+ "connections": {
+  "Montar lembrete": {
+   "main": [
+    [
+     {
+      "node": "Enviar ao iPhone",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Executar agora": {
+   "main": [
+    [
+     {
+      "node": "Montar lembrete",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Dia 1 às 9h50": {
+   "main": [
+    [
+     {
+      "node": "Montar lembrete",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1",
+  "timezone": "America/Sao_Paulo",
+  "errorWorkflow": "hdFalhaAviso0001"
+ }
+}

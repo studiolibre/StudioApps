@@ -1,0 +1,1 @@
+!banco_resumo, !banco_buscar, !financas_resumo, !financas_transacoes, !financas_orcamentos, !financas_recorrentes, !financas_boletos, !financas_futuros, !learn_progresso, !learn_licoes, !learn_cards

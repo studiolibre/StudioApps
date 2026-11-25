@@ -1,0 +1,47 @@
+venv/
+env/
+__pycache__/
+*.pyc
+.env
+.env.*
+*.bak
+*.log
+.DS_Store
+data/
+outputs/
+brain/
+cerebro/  # nome antigo
+
+knowledge/
+qdrant/
+qdrant_storage/  # nome antigo
+backups/
+.email_oficial_estado.json
+
+atualizacao*.zip
+
+db/
+banco/  # nome antigo
+*.db
+*.db-wal
+*.db-shm
+logs/
+
+# Arquivo OPML dos feeds do News (leva a chave secreta nos endereços)
+*.opml
+
+# Suas entradas do dicionário de pronúncia
+pronuncias.local.txt
+
+# Exportação do app Saúde (tem nome e data de nascimento)
+export.zip
+apple_health_export/
+
+# Dados financeiros do Heimdall Finance (nunca vão para o git)
+finance/
+dados_financas/  # nome antigo da pasta do Finance (migrada para finance/ na primeira subida)
+.heimdall_desligados.json
+
+# Extratos e faturas de amostra (nunca vão para o git)
+amostras_bancos/
+/health/

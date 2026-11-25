@@ -1,0 +1,16 @@
+[
+ {
+  "type": "mcp",
+  "url": "http://host.docker.internal:8004/mcp",
+  "spec_type": "url",
+  "spec": "",
+  "path": "openapi.json",
+  "auth_type": "none",
+  "key": "",
+  "info": {
+   "id": "banco-financas",
+   "name": "Finance (banco pessoal)",
+   "description": "Finance em modo leitura: resumo do mês, lançamentos, orçamentos, recorrentes, boletos e pagamentos futuros. Só para o administrador."
+  }
+ }
+]

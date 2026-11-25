@@ -1,0 +1,579 @@
+{
+  "id": "hdDigest00000001",
+  "name": "Heimdall: digest hiperpersonalizado (7h45 e 18h)",
+  "active": false,
+  "nodes": [
+    {
+      "id": "s7h45es18h348",
+      "name": "Às 7h45 e às 18h",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "45 7 * * *"
+            },
+            {
+              "field": "cronExpression",
+              "expression": "0 18 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "fontes623",
+      "name": "Fontes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Edite esta lista para trocar as fontes: [categoria, nome, endereço do feed].\nconst FONTES = [\n  ['Tecnologia', 'Tecnoblog', 'https://tecnoblog.net/feed/'],\n  ['Tecnologia', 'Hacker News (populares)', 'https://hnrss.org/frontpage?points=200'],\n  ['Inteligência artificial', 'arXiv: inteligência artificial', 'https://rss.arxiv.org/rss/cs.AI'],\n  ['Inteligência artificial', 'arXiv: aprendizado de máquina', 'https://rss.arxiv.org/rss/cs.LG'],\n  ['Inteligência artificial', 'OpenAI', 'https://openai.com/news/rss.xml'],\n  ['Dados e AWS', 'AWS: novidades', 'https://aws.amazon.com/about-aws/whats-new/recent/feed/'],\n  ['Dados e AWS', 'AWS: blog de big data', 'https://aws.amazon.com/blogs/big-data/feed/'],\n  ['Brasil', 'G1: principais', 'https://g1.globo.com/rss/g1/'],\n  ['Local (São Paulo)', 'G1 São Paulo', 'https://g1.globo.com/rss/g1/sao-paulo/'],\n  ['Mundo', 'BBC Brasil', 'https://feeds.bbci.co.uk/portuguese/rss.xml'],\n  ['Mundo', 'DW Brasil', 'https://rss.dw.com/xml/rss-br-all'],\n  ['Astronomia', 'NASA', 'https://www.nasa.gov/feed/'],\n  ['Astronomia', 'Space.com', 'https://www.space.com/feeds/all'],\n  ['Curiosidades', 'Superinteressante', 'https://super.abril.com.br/feed/'],\n  ['Ciência', 'Quanta Magazine', 'https://www.quantamagazine.org/feed/'],\n];\nreturn FONTES.map(f => ({ json: { cat: f[0], nome: f[1], url: f[2] } }));"
+      }
+    },
+    {
+      "id": "baixarfeed35",
+      "name": "Baixar feed",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (compatible; Heimdall-ai/1.0)"
+            },
+            {
+              "name": "Accept",
+              "value": "application/rss+xml, application/atom+xml, application/xml, text/xml, */*"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 25000,
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "analisarfeeds362",
+      "name": "Analisar feeds",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const PERFIL = \"Murillo, brasileiro, profissional de dados em um grande banco, migrando de carreira para engenharia de dados e mirando arquitetura de dados com serviços da AWS. Mantém um laboratório pessoal de IA local (Ollama, LiteLLM, n8n, MCP). Não lê inglês: tudo precisa vir em português do Brasil. Interesses: inteligência artificial, tecnologia, dados e nuvem, ciência, astronomia, curiosidades e notícias locais (São Paulo), do Brasil e do mundo.\";\n\nconst FONTES = $('Fontes').all();\nconst resp = $input.all();\nconst sd = $getWorkflowStaticData('global');\nsd.vistos = sd.vistos || {};\nconst agora = Date.now();\nObject.keys(sd.vistos).forEach(k => { if (agora - sd.vistos[k] > 4 * 86400000) delete sd.vistos[k]; });\nconst limite = agora - 30 * 3600 * 1000;\nfunction ent(s) {\n  return String(s || '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '\"')\n    .replace(/&#(\\d+);/g, (m, n) => String.fromCharCode(Number(n))).replace(/&#x([0-9a-f]+);/gi, (m, n) => String.fromCharCode(parseInt(n, 16)))\n    .replace(/&apos;|&#039;/g, \"'\").replace(/&amp;/g, '&');\n}\nfunction limpar(s) {\n  let t = String(s || '').replace(/<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>/g, '$1');\n  t = ent(t).replace(/<[^>]+>/g, ' ');\n  t = ent(t).replace(/<[^>]+>/g, ' ');\n  return t.replace(/\\s+/g, ' ').trim();\n}\nfunction tag(b, nome) {\n  const m = new RegExp('<' + nome + '(?:\\\\s[^>]*)?>([\\\\s\\\\S]*?)</' + nome + '>', 'i').exec(b);\n  return m ? m[1] : '';\n}\nfunction link(b) {\n  const re = /<link\\b([^>]*?)(?:\\/>|>([\\s\\S]*?)<\\/link>)/gi;\n  let m;\n  let achado = '';\n  while ((m = re.exec(b))) {\n    const attrs = m[1] || '';\n    const href = /href=\"([^\"]+)\"/i.exec(attrs);\n    if (href) {\n      const rel = /rel=\"([^\"]+)\"/i.exec(attrs);\n      if (!rel || rel[1] === 'alternate') return ent(href[1]);\n    } else if (m[2]) {\n      const u = limpar(m[2]);\n      if (/^https?:/i.test(u)) achado = achado || u;\n    }\n  }\n  if (achado) return achado;\n  const g = /<guid[^>]*>\\s*(https?:[^<\\s]+)/i.exec(b);\n  return g ? g[1] : '';\n}\nconst porFonte = [];\nconst falhas = [];\nresp.forEach((r, i) => {\n  const f = (FONTES[i] || { json: { cat: '?', nome: '?' } }).json;\n  const xml = String((r.json || {}).data || '');\n  if (!xml || !/<(item|entry)[\\s>]/i.test(xml)) { falhas.push(f.nome); return; }\n  const itens = [];\n  const re = /<(item|entry)[\\s>][\\s\\S]*?<\\/\\1>/gi;\n  let m;\n  while ((m = re.exec(xml)) && itens.length < 15) {\n    const b = m[0];\n    const titulo = limpar(tag(b, 'title'));\n    const url = link(b);\n    if (!titulo || !url || sd.vistos[url]) continue;\n    const data = Date.parse(limpar(tag(b, 'pubDate') || tag(b, 'published') || tag(b, 'updated') || tag(b, 'dc:date')));\n    if (!isNaN(data) && data < limite) continue;\n    const trecho = limpar(tag(b, 'description') || tag(b, 'summary') || tag(b, 'content:encoded') || tag(b, 'content')).slice(0, 400);\n    itens.push({ cat: f.cat, fonte: f.nome, titulo: titulo.slice(0, 200), link: url, trecho });\n  }\n  porFonte.push({ nome: f.nome, itens });\n});\nconst cand = [];\nfor (let rodada = 0; cand.length < 50; rodada++) {\n  let algum = false;\n  for (const pf of porFonte) {\n    const it = pf.itens[rodada];\n    if (it) { algum = true; if (cand.length < 50) cand.push(it); }\n  }\n  if (!algum) break;\n}\ncand.forEach((c, n) => { c.id = n + 1; });\nif (cand.length === 0) return [];\nconst lista = cand.map(c => c.id + ' | ' + c.cat + ' | ' + c.fonte + ' | ' + c.titulo + ' | ' + c.trecho.slice(0, 140)).join('\\n');\nconst SYS = 'Você é um curador editorial pessoal e criterioso. Perfil do leitor: ' + PERFIL;\nconst USER = 'Abaixo há uma lista numerada de notícias e artigos recentes (id | categoria | fonte | título | trecho). Escolha no máximo 7 itens realmente relevantes para este leitor. Descarte repetições, sensacionalismo, previsões vagas e assuntos sem utilidade. Mantenha variedade de categorias, no máximo 2 por categoria, e não escolha duas matérias sobre o mesmo fato. Dê a cada escolhido uma nota de 1 a 10 de relevância para o perfil. Responda somente com JSON: um objeto com a chave escolhidos, cuja lista contém objetos com as chaves id, nota e motivo (uma frase).\\n\\n' + lista;\nreturn [{ json: { candidatos: cand, falhas, fontesLidas: porFonte.length, fontesTotal: resp.length,\n  req: { model: '__MODELO__', temperature: 0.2, max_tokens: 700, stream: false, response_format: { type: 'json_object' },\n    messages: [ { role: 'system', content: SYS }, { role: 'user', content: USER } ] } } }];"
+      }
+    },
+    {
+      "id": "triar514",
+      "name": "Triar",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1040,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:9000/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer __LITELLM_KEY__"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.req) }}",
+        "options": {
+          "timeout": 900000
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "selecionar29",
+      "name": "Selecionar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1300,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const cands = $('Analisar feeds').first().json.candidatos;\nconst txt = String(((((($input.first().json || {}).choices || [])[0]) || {}).message || {}).content || '');\nlet j = {};\ntry { j = JSON.parse(txt); } catch (e) {\n  const m = /\\{[\\s\\S]*\\}/.exec(txt);\n  try { j = m ? JSON.parse(m[0]) : {}; } catch (e2) { j = {}; }\n}\nconst esc = Array.isArray(j.escolhidos) ? j.escolhidos : [];\nconst usados = new Set();\nconst porCat = {};\nconst out = [];\nesc.map(e => ({ id: Number(e.id), nota: Number(e.nota) || 0, motivo: String(e.motivo || '') }))\n  .sort((a, b) => b.nota - a.nota)\n  .forEach(e => {\n    const c = cands.find(x => x.id === e.id);\n    if (c && !usados.has(c.id) && e.nota >= 6 && out.length < 7 && (porCat[c.cat] || 0) < 2) {\n      usados.add(c.id);\n      porCat[c.cat] = (porCat[c.cat] || 0) + 1;\n      out.push({ json: Object.assign({}, c, { nota: e.nota, motivo: e.motivo }) });\n    }\n  });\nreturn out;"
+      }
+    },
+    {
+      "id": "lermatria194",
+      "name": "Ler matéria",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1560,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.link }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15"
+            },
+            {
+              "name": "Accept",
+              "value": "text/html,*/*"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 25000,
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "prepararcontexto745",
+      "name": "Preparar contexto",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1820,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const sel = $('Selecionar').all();\nfunction ent(s) {\n  return String(s || '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '\"')\n    .replace(/&#(\\d+);/g, (m, n) => String.fromCharCode(Number(n))).replace(/&amp;/g, '&');\n}\nfunction limpar(s) { return ent(String(s || '').replace(/<[^>]+>/g, ' ')).replace(/\\s+/g, ' ').trim(); }\nfunction texto(html) {\n  let h = String(html || '').replace(/<(script|style|noscript|nav|header|footer|aside|form|svg)[\\s\\S]*?<\\/\\1>/gi, ' ');\n  const art = /<article[\\s\\S]*?<\\/article>/i.exec(h);\n  if (art) h = art[0];\n  const ps = [];\n  const re = /<p[\\s>][\\s\\S]*?<\\/p>/gi;\n  let m;\n  while ((m = re.exec(h))) { const t = limpar(m[0]); if (t.length > 60) ps.push(t); }\n  return ps.join(' ');\n}\nreturn $input.all().map((r, i) => {\n  const c = sel[i].json;\n  let t = texto((r.json || {}).data).slice(0, 1800);\n  let origem = 'texto da matéria';\n  if (t.length < 250) { t = c.trecho; origem = 'apenas o trecho do feed'; }\n  return { json: Object.assign({}, c, { texto: t, origem, embedInput: c.titulo + '\\n' + t.slice(0, 600) }) };\n});"
+      }
+    },
+    {
+      "id": "embedding895",
+      "name": "Embedding",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2080,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:11434/api/embed",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: '__EMBED_MODELO__', input: ('__EMBED_MODELO__'.indexOf('nomic') >= 0 ? 'search_query: ' : '') + $json.embedInput }) }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "buscarnotas189",
+      "name": "Buscar notas",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2340,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://qdrant:6333/collections/heimdall_notas/points/query",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: ($json.embeddings || [null])[0], limit: 4, with_payload: true }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "guardarnotas291",
+      "name": "Guardar notas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2600,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const emb = $('Embedding').all();\nconst base = $('Preparar contexto').all();\nconst ruim = t => /^(C[ée]rebro: |Second Brain: |Digest \\d{4}-)/.test(String(t || ''));\nreturn $input.all().map((r, i) => {\n  const v = ((((emb[i] || { json: {} }).json || {}).embeddings) || [])[0];\n  const pts = ((((r.json || {}).result) || {}).points || [])\n    .filter(p => p.payload && (p.score || 0) >= 0.55 && !ruim(p.payload.titulo))\n    .slice(0, 2)\n    .map(p => ({ titulo: String(p.payload.titulo || ''), trecho: String(p.payload.trecho || '').slice(0, 300) }));\n  return { json: Object.assign({}, base[i].json, { vetor: Array.isArray(v) ? v : null, notas: pts }) };\n});"
+      }
+    },
+    {
+      "id": "buscarlivros311",
+      "name": "Buscar livros",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2860,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://qdrant:6333/collections/heimdall_docs/points/query",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: $json.vetor, limit: 4, with_payload: true }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "montarpedidos401",
+      "name": "Montar pedidos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3120,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const base = $('Guardar notas').all();\nconst SYS = 'Você é um assistente de leitura. Escreva em português do Brasil, de forma objetiva e factual. Não inspire, não motive e não sugira o que o leitor poderia fazer. Use apenas fatos presentes no TEXTO e nas FONTES DO LEITOR. Não invente nada.';\nreturn $input.all().map((r, i) => {\n  const c = base[i].json;\n  const livros = ((((r.json || {}).result) || {}).points || [])\n    .filter(p => p.payload && (p.score || 0) >= 0.58)\n    .slice(0, 2)\n    .map(p => ({ titulo: String(p.payload.source || 'livro').split('/').pop().replace(/\\.[A-Za-z0-9]+$/, ''), trecho: String(p.payload.text || '').slice(0, 300) }));\n  const refs = {};\n  const linhas = [];\n  (c.notas || []).forEach((n, k) => { refs['N' + (k + 1)] = 'Nota: ' + n.titulo; linhas.push('[N' + (k + 1) + '] Nota \"' + n.titulo + '\": ' + n.trecho); });\n  livros.forEach((l, k) => { refs['L' + (k + 1)] = 'Livro: ' + l.titulo; linhas.push('[L' + (k + 1) + '] Livro \"' + l.titulo + '\": ' + l.trecho); });\n  const user = 'MATÉRIA\\nFonte: ' + c.fonte + ' (' + c.cat + ')\\nTítulo original: ' + c.titulo + '\\nConteúdo (' + c.origem + '): ' + c.texto\n    + '\\n\\nFONTES DO LEITOR (notas e livros que ele já tem; pode estar vazio)\\n' + (linhas.length ? linhas.join('\\n') : '(nenhuma fonte relacionada encontrada)')\n    + '\\n\\nResponda somente com JSON com as chaves: titulo_pt (o título traduzido para o português); resumo (3 a 4 frases com o que a matéria informa: fatos, números, quem, quando, sem opinião); conexao (lista de objetos com ref e explicacao; inclua somente se uma fonte do leitor tratar do MESMO assunto ou de um ponto técnico diretamente ligado ao fato, e explique em uma ou duas frases qual é a ligação concreta; não force ligações por associação vaga, como \"ambos envolvem dados\"; se nenhuma fonte servir, use lista vazia); relevancia (1 a 2 frases objetivas sobre por que a informação é relevante em si: quem afeta, magnitude, o que muda); pontos (lista de 2 a 3 frases curtas com fatos ou implicações da matéria que merecem atenção).';\n  return { json: { id: c.id, cat: c.cat, fonte: c.fonte, titulo: c.titulo, link: c.link, trecho: c.trecho, motivo: c.motivo, refs,\n    req: { model: '__MODELO__', temperature: 0.2, max_tokens: 900, stream: false, response_format: { type: 'json_object' },\n      messages: [ { role: 'system', content: SYS }, { role: 'user', content: user } ] } } };\n});"
+      }
+    },
+    {
+      "id": "escreveritem294",
+      "name": "Escrever item",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3380,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:9000/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer __LITELLM_KEY__"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.req) }}",
+        "options": {
+          "timeout": 900000
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "montarmarkdown492",
+      "name": "Montar Markdown",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3640,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const base = $('Montar pedidos').all().map(i => i.json);\nconst an = $('Analisar feeds').first().json;\nlet d = null;\ntry { if (typeof $now !== 'undefined') d = $now; } catch (e) { d = null; }\nconst hh = d ? d.toFormat('HH') : String(new Date().getHours()).padStart(2, '0');\nconst dataIso = d ? d.toFormat('yyyy-LL-dd') : new Date().toISOString().slice(0, 10);\nlet extenso = dataIso;\ntry { extenso = d.setLocale('pt-BR').toFormat(\"cccc, d 'de' LLLL 'de' yyyy\"); } catch (e) { extenso = dataIso; }\nconst porCat = {};\nlet ligados = 0;\nconst blocos = [];\nconst titulosBark = [];\n$input.all().forEach((r, i) => {\n  const c = base[i];\n  const txt = String(((((r.json || {}).choices || [])[0]) || {}).message && r.json.choices[0].message.content || '');\n  let j = {};\n  try { j = JSON.parse(txt); } catch (e) {\n    const m = /\\{[\\s\\S]*\\}/.exec(txt);\n    try { j = m ? JSON.parse(m[0]) : {}; } catch (e2) { j = {}; }\n  }\n  porCat[c.cat] = (porCat[c.cat] || 0) + 1;\n  const tituloPt = String(j.titulo_pt || '').trim() || c.titulo;\n  const resumo = String(j.resumo || '').trim() || (c.trecho ? c.trecho.slice(0, 300) : 'Resumo indisponível.');\n  const conex = (Array.isArray(j.conexao) ? j.conexao : [])\n    .map(x => ({ rotulo: c.refs[String((x || {}).ref)], expl: String((x || {}).explicacao || '').trim() }))\n    .filter(x => x.rotulo && x.expl);\n  const relev = String(j.relevancia || '').trim() || c.motivo || 'Selecionada na triagem.';\n  const pontos = (Array.isArray(j.pontos) ? j.pontos : (j.pontos ? [j.pontos] : [])).map(s => String(s).trim()).filter(Boolean);\n  const b = ['## ' + (i + 1) + '. ' + tituloPt, c.cat + ' · ' + c.fonte];\n  if (tituloPt !== c.titulo) b.push('Título original: ' + c.titulo);\n  b.push('', '**Resumo:** ' + resumo, '');\n  if (conex.length) {\n    ligados++;\n    b.push('**Por que importa para você (ligado ao que você tem):**');\n    conex.forEach(x => b.push('- [' + x.rotulo + '] ' + x.expl));\n    b.push('');\n  } else {\n    b.push('**Por que importa:** Sem ligação com as suas notas ou estudos. ' + relev, '');\n  }\n  if (pontos.length) { b.push('**Pontos de atenção:**'); pontos.forEach(s => b.push('- ' + s)); b.push(''); }\n  b.push('[Ler a matéria completa](' + c.link + ')', '');\n  blocos.push(b.join('\\n'));\n  if (titulosBark.length < 4) titulosBark.push((i + 1) + '. ' + tituloPt);\n});\nconst intro = base.length + ' matérias: ' + Object.keys(porCat).map(k => porCat[k] + ' em ' + k).join(', ') + '. '\n  + ligados + ' ligada(s) às suas notas ou estudos.';\nconst rodape = 'Fontes lidas: ' + an.fontesLidas + ' de ' + an.fontesTotal\n  + (an.falhas.length ? '. Sem itens novos ou sem resposta: ' + an.falhas.join(', ') : '') + '.';\nconst markdown = ['# Digest das ' + hh + 'h', extenso, '', intro, ''].concat(blocos).concat(['---', rodape]).join('\\n');\nconst sd = $getWorkflowStaticData('global');\nsd.vistos = sd.vistos || {};\nan.candidatos.forEach(c => { sd.vistos[c.link] = Date.now(); });\nconst bark = intro + '\\n' + titulosBark.join('\\n') + '\\nO digest completo está no app Notas, pasta Digest.';\nreturn [{ json: { titulo: 'Digest ' + dataIso + ' ' + hh + 'h', markdown, bark, hh, total: base.length } }];"
+      }
+    },
+    {
+      "id": "gravarnonotas413",
+      "name": "Gravar no Notas",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3900,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8003/notas/gravar",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Heimdall-Token",
+              "value": "__AGENTE_TOKEN__"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ pasta: 'Digest', titulo: $json.titulo, markdown: $json.markdown }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "executaragora387",
+      "name": "Executar agora",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        220
+      ],
+      "parameters": {}
+    }
+  ],
+  "connections": {
+    "Às 7h45 e às 18h": {
+      "main": [
+        [
+          {
+            "node": "Fontes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fontes": {
+      "main": [
+        [
+          {
+            "node": "Baixar feed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Baixar feed": {
+      "main": [
+        [
+          {
+            "node": "Analisar feeds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analisar feeds": {
+      "main": [
+        [
+          {
+            "node": "Triar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Triar": {
+      "main": [
+        [
+          {
+            "node": "Selecionar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Selecionar": {
+      "main": [
+        [
+          {
+            "node": "Ler matéria",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler matéria": {
+      "main": [
+        [
+          {
+            "node": "Preparar contexto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar contexto": {
+      "main": [
+        [
+          {
+            "node": "Embedding",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embedding": {
+      "main": [
+        [
+          {
+            "node": "Buscar notas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar notas": {
+      "main": [
+        [
+          {
+            "node": "Guardar notas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar notas": {
+      "main": [
+        [
+          {
+            "node": "Buscar livros",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar livros": {
+      "main": [
+        [
+          {
+            "node": "Montar pedidos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar pedidos": {
+      "main": [
+        [
+          {
+            "node": "Escrever item",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escrever item": {
+      "main": [
+        [
+          {
+            "node": "Montar Markdown",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar Markdown": {
+      "main": [
+        [
+          {
+            "node": "Gravar no Notas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Executar agora": {
+      "main": [
+        [
+          {
+            "node": "Fontes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo"
+  }
+}

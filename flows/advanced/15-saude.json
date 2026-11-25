@@ -1,0 +1,571 @@
+{
+  "id": "hdSaude000000001",
+  "name": "Heimdall: monitor de saúde (resumo das 5h50)",
+  "active": false,
+  "nodes": [
+    {
+      "id": "tododias5h50401",
+      "name": "Todo dia às 5h50",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 5,
+              "triggerAtMinute": 50
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "preparar829",
+      "name": "Preparar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const sd = $getWorkflowStaticData('global');\nconst S = sd.saude || { dias: {}, recebido: 0 };\nconst CONDICOES = '__SAUDE_CONDICOES__';\nconst atrasado = !!($input.first() && $input.first().json && $input.first().json.atrasado);  // resumo refeito quando o sono chegou depois das 5h50\nlet ymd = new Date().toISOString().slice(0, 10), ontem = '';\ntry { if (typeof $now !== 'undefined' && $now) { ymd = $now.toFormat('yyyy-LL-dd'); ontem = $now.minus({ days: 1 }).toFormat('yyyy-LL-dd'); } } catch (e) {}\nif (!ontem) { const d = new Date(ymd + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); ontem = d.toISOString().slice(0, 10); }\nconst H = S.dias[ymd] || {}, O = S.dias[ontem] || {};\nconst dias = Object.keys(S.dias).sort().filter(d => d < ymd);\nconst ultimos = dias.slice(-30);\nconst usaO = new Set();\nconst ehOntem = k => k === 'passos' || k === 'energia' || (((S.modo || {})[k]) === 'soma') || usaO.has(k);\n// se o valor de hoje ainda não chegou (o resumo sai de madrugada), usa o de ontem, dito com todas as letras\nconst pick = k => { if (typeof H[k] === 'number') return H[k]; if (typeof O[k] === 'number') { usaO.add(k); return O[k]; } return undefined; };\n// a média nunca inclui o próprio dia comparado (hoje, ou ontem nas somas diárias)\nconst baseDe = k => ehOntem(k) ? dias.filter(d => d < ontem).slice(-30) : ultimos;\nconst media = k => { const v = baseDe(k).map(d => S.dias[d][k]).filter(x => typeof x === 'number'); return v.length >= 5 ? Math.round(v.reduce((a, b) => a + b, 0) / v.length * 10) / 10 : null; };\n// (chave, nome, unidade, de onde vem o valor de hoje, sentido ruim: -1 cair, +1 subir)\nconst METS = [\n  ['sono_total', 'Sono total', 'min', H.sono_total, -1], ['sono_cama', 'Tempo na cama (sem dados de sono dormido)', 'min', H.sono_cama, -1], ['sono_profundo', 'Sono profundo', 'min', H.sono_profundo, -1], ['sono_rem', 'Sono REM', 'min', H.sono_rem, -1],\n  ['fc_repouso', 'Frequência cardíaca em repouso', 'bpm', pick('fc_repouso'), 1], ['hrv', 'Variabilidade cardíaca (HRV)', 'ms', pick('hrv'), -1],\n  ['passos', 'Passos de ontem', '', O.passos, -1], ['energia', 'Energia ativa de ontem', 'kcal', O.energia, -1],\n  ['spo2', 'Oxigênio no sangue', '%', pick('spo2'), -1], ['resp', 'Frequência respiratória no sono', 'rpm', pick('resp'), 1],\n];\nconst classificar = (k, hoje, med, sentido) => {\n  const d = hoje - med, pct = med ? 100 * d / med : 0;\n  if (k === 'spo2') return [hoje < 92 ? 'forte' : (hoje < 94 || d <= -3) ? 'moderada' : 'normal', pct];\n  if (k === 'fc_repouso') return [d >= 8 ? 'forte' : d >= 5 ? 'moderada' : 'normal', pct];\n  if (k === 'resp') return [d >= 2.5 ? 'forte' : d >= 1.5 ? 'moderada' : 'normal', pct];\n  if (k === 'passos' || k === 'energia') return [pct <= -40 ? 'moderada' : 'normal', pct];\n  const ruim = sentido < 0 ? -pct : pct;\n  return [ruim >= 30 ? 'forte' : ruim >= 20 ? 'moderada' : 'normal', pct];\n};\nconst rel = [], ok = [], resumoNum = [], dirs = [], faltam = [], outras = [];\nlet sinais = 0;\nconst fmt = x => String(Math.round(x * 10) / 10).replace('.', ',');\nfor (const [k, nome, un, hoje, s] of METS) {\n  if (typeof hoje !== 'number') { if (k !== 'sono_cama' && k !== 'sono_profundo' && k !== 'sono_rem') faltam.push(nome.replace(' de ontem', '')); continue; }\n  const med = media(k);\n  if (med === null) { resumoNum.push(nome + ': ' + fmt(hoje) + (un ? ' ' + un : '') + ' (ainda sem média para comparar: poucos dias de histórico)'); continue; }\n  const [nivel, pct] = classificar(k, hoje, med, s);\n  const txt = nome + ': ' + (ehOntem(k) ? '' : 'hoje ') + fmt(hoje) + (un ? ' ' + un : '') + ', média de 30 dias ' + fmt(med) + ' (' + (pct >= 0 ? '+' : '') + Math.round(pct) + '%)';\n  resumoNum.push(txt);\n  if (nivel === 'normal') ok.push(txt);\n  else { rel.push(txt + ' [' + (nivel === 'forte' ? 'MUITO RELEVANTE' : 'relevante') + ']'); dirs.push({ k, nome, subiu: hoje > med }); }\n  if (nivel !== 'normal' && ['sono_total', 'hrv', 'fc_repouso', 'resp'].indexOf(k) >= 0) sinais++;\n}\n// Oxigênio mínimo (a menor leitura do dia): a média esconde quedas pontuais. A leitura do pulso pode errar, mas abaixo de 91 % vale atenção.\nif (typeof H.spo2_min === 'number') {\n  const mn = H.spo2_min;\n  resumoNum.push('Oxigênio no sangue, menor leitura de hoje: ' + fmt(mn) + ' %');\n  if (mn <= 88) rel.push('Oxigênio no sangue: menor leitura de hoje ' + fmt(mn) + ' % [MUITO RELEVANTE]');\n  else if (mn <= 90) rel.push('SpO2 mínimo (menor leitura do dia) ' + fmt(mn) + ' %, abaixo de 91 % [MUITO RELEVANTE]');\n  else if (mn <= 92) rel.push('SpO2 mínimo (menor leitura do dia) ' + fmt(mn) + ' % [relevante]');\n}\n// No estilo do app Sinais Vitais da Apple: duas ou mais medidas da noite fora do seu intervalo típico (para mais ou para menos) ao mesmo tempo.\nconst VIT = [['fc_repouso', 'frequência cardíaca em repouso', 'bpm', 4], ['resp', 'frequência respiratória no sono', 'rpm', 1], ['spo2', 'oxigênio no sangue', '%', 2], ['x:apple_sleeping_wrist_temperature', 'temperatura do pulso no sono', '°C', 0.3], ['sono_total', 'duração do sono', 'min', 90]];\nconst fora = [];\nfor (const [k, nm, un, minimo] of VIT) {\n  const hojeV = H[k];\n  if (typeof hojeV !== 'number') continue;\n  const v = baseDe(k).map(d => S.dias[d][k]).filter(x => typeof x === 'number');\n  if (v.length < 14) continue;\n  const m = v.reduce((a, b) => a + b, 0) / v.length;\n  const dp = Math.sqrt(v.reduce((a, b) => a + (b - m) * (b - m), 0) / v.length);\n  const dif = hojeV - m;\n  if (dp > 0 && Math.abs(dif) / dp >= 1.5 && Math.abs(dif) >= minimo) fora.push(nm + ' ' + (dif > 0 ? 'acima' : 'abaixo') + ' do normal (' + fmt(hojeV) + (un ? ' ' + un : '') + ' contra média de ' + fmt(m) + ')');\n}\nif (fora.length >= 2) { rel.push('Vários sinais vitais fora do seu intervalo típico ao mesmo tempo, como no app Sinais Vitais da Apple: ' + fora.join('; ') + ' [MUITO RELEVANTE]'); sinais = Math.max(sinais, fora.length); }\n// demais métricas recebidas: compara com o padrão da própria pessoa (sem critério clínico); métrica sem dado é ignorada\nconst PT = { heart_rate: 'Frequência cardíaca média', walking_heart_rate_average: 'Frequência cardíaca ao caminhar', body_temperature: 'Temperatura corporal', apple_sleeping_wrist_temperature: 'Temperatura do pulso no sono', weight_body_mass: 'Peso', vo2_max: 'VO2 máximo', walking_speed: 'Velocidade de caminhada', cardio_recovery: 'Recuperação cardíaca', time_in_daylight: 'Tempo à luz do dia', apple_exercise_time: 'Minutos de exercício', apple_stand_hour: 'Horas em pé', flights_climbed: 'Andares subidos', walking_running_distance: 'Distância a pé', basal_energy_burned: 'Energia em repouso', breathing_disturbances: 'Distúrbios respiratórios no sono', headphone_audio_exposure: 'Volume nos fones', environmental_audio_exposure: 'Ruído do ambiente', pressao_sistolica: 'Pressão sistólica', pressao_diastolica: 'Pressão diastólica', walking_double_support_percentage: 'Apoio duplo ao caminhar', walking_asymmetry_percentage: 'Assimetria ao caminhar', atrial_fibrillation_burden: 'Carga de fibrilação atrial', physical_effort: 'Esforço físico', mindful_minutes: 'Minutos de atenção plena', walking_step_length: 'Comprimento do passo', stair_speed_up: 'Velocidade ao subir escadas', stair_speed_down: 'Velocidade ao descer escadas', apple_stand_time: 'Tempo em pé', walking_running_distance: 'Distância a pé' };\nconst chavesGen = new Set();\nfor (const d of dias.concat([ymd, ontem])) for (const k of Object.keys(S.dias[d] || {})) if (k.indexOf('x:') === 0) chavesGen.add(k);\nconst gen = []; let genAnalisadas = 0;\nfor (const k of chavesGen) {\n  const soma0 = (S.modo || {})[k] === 'soma';\n  const hoje = soma0 ? O[k] : pick(k);\n  const soma = soma0 || usaO.has(k);\n  if (typeof hoje !== 'number') continue;\n  const v = baseDe(k).map(d => S.dias[d][k]).filter(x => typeof x === 'number');\n  if (v.length < 5) continue;\n  genAnalisadas++;\n  const med = v.reduce((a, b) => a + b, 0) / v.length;\n  const dp = Math.sqrt(v.reduce((a, b) => a + (b - med) * (b - med), 0) / v.length);\n  const pct = med ? 100 * (hoje - med) / Math.abs(med) : 0;\n  const z = dp > 0 ? Math.abs(hoje - med) / dp : (hoje !== med ? 99 : 0);\n  const nm = k.slice(2);\n  const un = ((S.un || {})[k] || '').replace(/^count\\/min$/, 'bpm').replace(/^count$/, '');\n  const nome = PT[nm] || (nm.charAt(0).toUpperCase() + nm.slice(1).replace(/_/g, ' '));\n  const febre = nm === 'body_temperature' && hoje >= 37.8;\n  if (febre || (z >= 2.5 && Math.abs(pct) >= 15)) gen.push({ k, nome, un, hoje, med, pct, z: febre ? 100 : z, febre });\n  else outras.push(nome + ': ' + (soma ? 'ontem ' : 'hoje ') + fmt(hoje) + (un ? ' ' + un : '') + ', média ' + fmt(med) + ' (' + (pct >= 0 ? '+' : '') + Math.round(pct) + '%)');\n}\ngen.sort((a, b) => b.z - a.z);\nfor (const g of gen.slice(0, 5)) {\n  const txt = g.nome + ': ' + (ehOntem(g.k) ? 'ontem ' : 'hoje ') + fmt(g.hoje) + (g.un ? ' ' + g.un : '') + ', média de 30 dias ' + fmt(g.med) + ' (' + (g.pct >= 0 ? '+' : '') + Math.round(g.pct) + '%)';\n  rel.push(txt + (g.febre ? ' [MUITO RELEVANTE]' : ' [fora do seu padrão]')); resumoNum.push(txt); dirs.push({ k: g.k, nome: g.nome, subiu: g.hoje > g.med });\n}\nconst extra = genAnalisadas ? 'Outras métricas analisadas hoje: ' + genAnalisadas + ', com ' + gen.length + ' fora do seu padrão.' : '';\n// dados que só o Apple Watch gera: se sumiram há dias, o motivo mais provável é o relógio não ter sido usado ou sincronizado\nconst DO_RELOGIO = ['fc_repouso', 'hrv', 'resp', 'spo2', 'sono_total', 'sono_cama'];\nconst ultimoRel = dias.concat([ymd]).filter(d => DO_RELOGIO.some(k => typeof (S.dias[d] || {})[k] === 'number')).pop() || '';\nconst diasSemRel = ultimoRel ? Math.round((new Date(ymd + 'T12:00:00Z') - new Date(ultimoRel + 'T12:00:00Z')) / 86400000) : 99;\nconst semRelogio = diasSemRel >= 2;\nconst comBase = resumoNum.filter(x => x.indexOf('sem média') < 0).length;\nconst recebidoH = S.recebido ? (Date.now() - S.recebido) / 3600000 : null;\nlet aviso = '';\nif (!S.recebido) aviso = 'Ainda não recebi nenhum dado do iPhone.';\nelse if (recebidoH > 20) aviso = 'O iPhone não enviou dados novos há ' + Math.round(recebidoH) + ' horas; o resumo usa o que já tinha.';\nif (semRelogio) aviso += (aviso ? ' ' : '') + (ultimoRel ? 'Faz ' + diasSemRel + ' dias (desde ' + ultimoRel + ') que não chegam dados do Apple Watch: sono, pulso, variabilidade, respiração e oxigênio. O relógio provavelmente não foi usado ou não sincronizou.' : 'Nunca recebi dados do Apple Watch (sono, pulso, variabilidade, respiração e oxigênio).');\nelse if (typeof H.sono_total !== 'number') aviso += (aviso ? ' ' : '') + 'Não recebi o sono desta noite.';\n// marca se o resumo saiu sem o sono desta noite: quando o sono chegar, o fluxo refaz o resumo uma única vez\nif (!atrasado) S.semSonoEm = (typeof H.sono_total === 'number') ? '' : ymd;\nconst padrao = sinais >= 3 ? sinais + ' dos 4 sinais de recuperação (sono total, variabilidade, pulso em repouso, respiração no sono) pioraram juntos.' : rel.length ? 'Há sinais isolados, sem um padrão claro de recuperação ruim.' : 'Nada saiu do esperado.';\nconst semModelo = comBase === 0 && !outras.length;\nconst nHist = dias.length;\nconst prompt = 'Você escreve o resumo diário de saúde de um adulto, em português do Brasil. O texto será lido por um leitor de tela: só parágrafos curtos, sem listas, sem negrito, sem tabelas, sem símbolos.\\n\\n'\n  + 'REGRAS: as classificações abaixo já foram decididas e você não as discute. Fale só do que está em RELEVANTE e dê o sentido certo de cada variação (subiu ou caiu, como está escrito). Do que está em DENTRO DO NORMAL, diga numa frase que está normal. Não trate variação pequena como alerta. Itens \"de ontem\" são do dia anterior inteiro; os \"de hoje\" são do que já foi medido até agora. Se RELEVANTE estiver vazio, diga em uma frase que nada saiu do esperado e use o resto para manter hábitos, sem inventar problema. Se faltarem dados ou o histórico for curto, diga isso numa frase, sem dramatizar. Quando um item for \"de ontem\", escreva \"ontem\", nunca \"hoje\". Não atribua causas de comportamento como motivação ou preguiça, nem cite clima ou agenda. '\n  + 'Evite \"pode ser\" e \"talvez\": escolha a explicação mais provável e uma menos provável, dizendo qual é qual. Não diagnostique e não invente números. '\n  + 'Escreva exatamente três parágrafos curtos: (1) o que mudou, em uma ou duas frases; (2) a explicação mais provável e uma alternativa; (3) duas ações concretas para hoje, com horário ou quantidade, que um adulto saudável possa fazer sem risco. '\n  + (CONDICOES ? 'Condições da pessoa, que você deve respeitar nas sugestões: ' + CONDICOES + '. ' : '')\n  + 'Itens marcados \"fora do seu padrão\" são só desvios estatísticos em relação à média da própria pessoa, sem critério clínico: cite-os sem interpretá-los como doença. Não escreva sobre quando procurar um médico: isso é acrescentado depois.\\n\\nRELEVANTE:\\n' + rel.join('\\n') + '\\n\\nDENTRO DO NORMAL:\\n' + (ok.join('\\n') || '(nenhum)') + (semRelogio ? '\\n\\nATENÇÃO: não chegam dados do Apple Watch há ' + diasSemRel + ' dias. Passos e energia baixos podem refletir o relógio ou o celular fora do corpo, e não inatividade real: diga isso como a explicação mais provável e a inatividade real como a alternativa. Não comente sono, pulso, variabilidade, respiração nem oxigênio, que não foram medidos.' : '') + '\\n\\nNÃO RECEBIDOS: ' + (faltam.join(', ') || '(nada faltou)') + '\\nDIAS DE HISTÓRICO: ' + nHist + '\\n\\nPADRÃO GERAL: ' + padrao;\nreturn [{ json: { ymd, atrasado, rel, ok, resumoNum, outras, faltam, nHist, semRelogio, dirs, padrao, aviso, semModelo, comBase, req: { model: '__MODELO__', messages: [{ role: 'user', content: prompt }], max_tokens: 900, temperature: 0.2 } } }];"
+      }
+    },
+    {
+      "id": "precisadomodelo689",
+      "name": "Precisa do modelo?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        520,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "93aae0bc-9621-5746-897f-15d4634bd074",
+              "leftValue": "={{ !$json.semModelo }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "redigir710",
+      "name": "Redigir",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        780,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:9000/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer __LITELLM_KEY__"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.req) }}",
+        "options": {
+          "timeout": 900000
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "montar625",
+      "name": "Montar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const P = $('Preparar').first().json;\nconst bruto = $json && $json.choices && $json.choices[0] && $json.choices[0].message ? String($json.choices[0].message.content || '') : '';\nlet texto = bruto.replace(/<think>[\\s\\S]*?<\\/think>/gi, '').replace(/[*#`_>]/g, '').replace(/^\\s*[-•]\\s+/gm, '').trim();\n// verificação: texto com sentido trocado, vazio ou longo demais é descartado\nconst KEY = { sono_total: /\\bsono\\b(?! profundo| rem)/i, sono_profundo: /sono profundo/i, sono_rem: /\\brem\\b/i, fc_repouso: /(frequ[êe]ncia card[íi]aca|pulso|batimentos)[^.]{0,30}repouso|em repouso/i, hrv: /variabilidade|\\bhrv\\b/i, resp: /respira[çc][ãa]o|frequ[êe]ncia respirat/i };\nconst SOBE = /aument|sub(iu|iram|ir|indo)|elev|maior|acima|cresc/i, DESCE = /caiu|ca[íi]ram|cair|diminu|reduz|menor|abaixo|queda|baix/i;\nlet motivo = '';\nif (!P.semModelo) {\n  if (texto.length < 120) motivo = 'resposta vazia ou curta';\n  else if (texto.length > 1800) motivo = 'resposta longa demais';\n  else {\n    const frases = texto.split(/(?<=[.!?])\\s+/);\n    for (const f of frases) {\n      const tocados = Object.keys(KEY).filter(k => KEY[k].test(f));\n      if (tocados.length !== 1) continue;\n      const d = P.dirs.find(x => x.k === tocados[0]);\n      if (!d) continue;\n      if (d.subiu && DESCE.test(f) && !SOBE.test(f)) { motivo = 'sentido trocado em: ' + f.slice(0, 80); break; }\n      if (!d.subiu && SOBE.test(f) && !DESCE.test(f)) { motivo = 'sentido trocado em: ' + f.slice(0, 80); break; }\n    }\n  }\n}\nlet origem = 'modelo';\nif (P.semModelo || motivo) {\n  origem = P.semModelo ? 'regras' : 'regras (o texto do modelo foi descartado: ' + motivo + ')';\n  if (!P.rel.length && P.comBase >= 3) texto = 'Nada saiu do esperado em relação à sua média dos últimos 30 dias.';\n  else if (!P.rel.length) texto = 'Ainda estou formando a sua média de referência; os números abaixo são só registro.';\n  else texto = 'Mudanças relevantes em relação à sua média dos últimos 30 dias: ' + P.rel.map(x => x.replace(/ \\[[^\\]]*\\]$/, '')).join('; ') + '. ' + P.padrao;\n}\nconst SEGURANCA = 'Procure atendimento médico se houver febre acima de 37,8, falta de ar, dor no peito, palpitação forte, desmaio ou confusão. Este resumo não acompanha glicemia e não é diagnóstico.';\nlet numeros = P.resumoNum.length ? P.resumoNum.join('\\n\\n') : 'Sem números novos.';\nif ((P.outras || []).length) numeros += '\\n\\nOutras métricas, dentro do seu padrão:\\n' + P.outras.slice(0, 20).join('\\n\\n');\nif ((P.faltam || []).length) numeros += '\\n\\nSem dados recebidos: ' + P.faltam.join(', ') + '.';\nnumeros += '\\n\\nDias de histórico guardados: ' + (P.nHist || 0) + ' (a média usa até 30).';\nconst completo = (P.aviso ? P.aviso + '\\n\\n' : '') + texto + '\\n\\n' + SEGURANCA + '\\n\\nNúmeros do dia:\\n' + numeros + '\\n\\n(Texto: ' + origem + '.)';\nconst primeira = (texto.split(/(?<=[.!?])\\s+/)[0] || texto).slice(0, 240);\nconst linha = (P.atrasado ? 'Atualizado com os dados da noite. ' : '') + (P.aviso ? P.aviso + ' ' : '') + primeira + ' Detalhes no Notas.';\nconst md = '# Saúde ' + P.ymd + '\\n\\n' + completo.replace(/\\n{3,}/g, '\\n\\n');\nreturn [{ json: { titulo: 'Saúde ' + P.ymd, markdown: md, linha, origem } }];"
+      }
+    },
+    {
+      "id": "gravarnonotas413",
+      "name": "Gravar nos Avisos",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1300,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8003/avisos/gravar",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Heimdall-Token",
+              "value": "__AGENTE_TOKEN__"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ servico: 'saude', titulo: $json.titulo, markdown: $json.markdown }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "enviaraoresumo552",
+      "name": "Enviar ao resumo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1560,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:5678/webhook/heimdall-resumo",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify((() => { const P = $('Preparar').first().json; let h = new Date().getHours(); try { h = Number($now.toFormat('H')); } catch (e) {} return { slot: P.atrasado ? (h < 8 ? 'manha2' : h < 10 ? 'meio' : 'direto') : 'manha1', titulo: P.atrasado ? 'Saúde (atualizado)' : 'Saúde', nivel: 'passive', linha: $('Montar').first().json.linha }; })()) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "executaragora387",
+      "name": "Executar agora",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        220
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "receberdoiphone582",
+      "name": "Receber do iPhone",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        440
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "heimdall-saude",
+        "responseMode": "onReceived",
+        "options": {
+          "rawBody": false
+        }
+      },
+      "webhookId": "9955c508-6658-52e8-a909-f7852ffc4087"
+    },
+    {
+      "id": "guardardados265",
+      "name": "Guardar dados",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        440
+      ],
+      "parameters": {
+        "jsCode": "const sd = $getWorkflowStaticData('global');\nsd.saude = sd.saude || { dias: {}, recebido: 0, metricas: [] };\nconst it = $input.first().json;\nconst h = it.headers || {};\nconst tk = String(h['x-heimdall-saude'] || h['authorization'] || '').replace(/^Bearer\\s+/i, '').trim();\nif (tk !== '__SAUDE_TOKEN__') return [{ json: { ok: false, motivo: 'token inválido' } }];\nconst corpo = (it.body && typeof it.body === 'object') ? it.body : it;\nconst mets = (corpo.data && corpo.data.metrics) || corpo.metrics || [];\nif (!Array.isArray(mets) || !mets.length) return [{ json: { ok: false, motivo: 'sem metrics' } }];\nconst dia = p => String(p.date || p.sleepEnd || p.sleepStart || '').slice(0, 10);\nconst num = v => (typeof v === 'number' && isFinite(v)) ? v : (typeof v === 'string' && v.trim() !== '' && isFinite(Number(v)) ? Number(v) : null);\nconst val = p => { const q = num(p.qty); if (q !== null) return q; const a = num(p.Avg); if (a !== null) return a; const m = num(p.avg); return m; };\nconst porDia = {};\nconst spo2Min = {};   // menor leitura de oxigênio de cada dia (a média esconde quedas pontuais)\nconst reg = (d, k, v, modo, p) => {\n  if (!d || v === null || v === undefined) return;\n  const o = porDia[d] = porDia[d] || {};\n  const c = o[k] = o[k] || { s: 0, n: 0, min: null };\n  c.s += v; c.n += 1; c.min = c.min === null ? v : Math.min(c.min, v); c.modo = modo;\n  if (modo === 'soma') { const hh = String((p && p.date) || '').slice(11, 13); const h = /^\\d\\d$/.test(hh) ? hh : '00'; c.h = c.h || {}; c.h[h] = (c.h[h] || 0) + v; c.pts = (c.pts || 0) + 1; }\n};\nconst SOMA = /^(basal_energy_burned|flights_climbed|walking_running_distance|cycling_distance|swimming_distance|wheelchair_distance|push_count|swimming_stroke_count|apple_exercise_time|apple_move_time|apple_stand_time|apple_stand_hour|time_in_daylight|mindful_minutes|number_of_times_fallen|handwashing|toothbrushing|dietary_.*|carbohydrates|protein|total_fat|saturated_fat|caffeine|fiber|alcohol_consumption|inhaler_usage|insulin_delivery|uv_exposure)$/;\nconst nomes = [];\nfor (const m of mets) {\n  const nome = String(m.name || ''); nomes.push(nome);\n  const un = String(m.units || '').toLowerCase();\n  const pts = Array.isArray(m.data) ? m.data : [];\n  for (const p of pts) {\n    const d = dia(p);\n    if (nome === 'step_count') reg(d, 'passos', val(p), 'soma', p);\n    else if (nome === 'active_energy') { let v = val(p); if (v !== null && /kj/.test(un)) v = v / 4.184; reg(d, 'energia', v, 'soma', p); }\n    else if (nome === 'resting_heart_rate') reg(d, 'fc_repouso', val(p), 'media');\n    else if (nome === 'heart_rate_variability') reg(d, 'hrv', val(p), 'media');\n    else if (nome === 'respiratory_rate') reg(d, 'resp', val(p), 'media');\n    else if (nome === 'blood_oxygen_saturation') { let v = val(p); if (v !== null && v <= 1) v = v * 100; reg(d, 'spo2', v, 'media'); let mn = num(p.Min !== undefined ? p.Min : p.min); if (mn !== null && mn <= 1) mn = mn * 100; const cand = mn !== null ? mn : v; if (d && cand !== null) spo2Min[d] = spo2Min[d] === undefined ? cand : Math.min(spo2Min[d], cand); }\n    else if (nome === 'blood_glucose') { let v = val(p); if (v !== null && /mmol/.test(un)) v = v * 18.0182; reg(d, 'glicose', v, 'media'); }\n    else if (nome === 'sleep_analysis') {\n      const dd = String(p.sleepEnd || p.date || '').slice(0, 10);\n      const h2m = v => { const x = num(v); return x === null ? null : (x <= 24 ? x * 60 : x); };\n      let tot = h2m(p.totalSleep); if (tot === null) tot = h2m(p.asleep);\n      const deep = h2m(p.deep), rem = h2m(p.rem), core = h2m(p.core), cama = h2m(p.inBed);\n      if (tot === null && (deep !== null || rem !== null || core !== null)) tot = (deep || 0) + (rem || 0) + (core || 0);\n      if ((tot === null || tot <= 0) && cama !== null && cama > 0) { const o = porDia[dd] = porDia[dd] || {}; o.sono_cama = { s: cama, n: 1, modo: 'ultimo' }; }\n      if (tot !== null && tot > 0) { const o = porDia[dd] = porDia[dd] || {}; o.sono_total = { s: tot, n: 1, modo: 'ultimo' }; if (deep !== null) o.sono_profundo = { s: deep, n: 1, modo: 'ultimo' }; if (rem !== null) o.sono_rem = { s: rem, n: 1, modo: 'ultimo' }; }\n    }\n    else if (nome) {\n      // qualquer outra métrica que chegar: guarda o valor do dia para comparar com o padrão da própria pessoa\n      sd.saude.un = sd.saude.un || {};\n      if (nome === 'blood_pressure') {\n        const sis = num(p.systolic), dia2 = num(p.diastolic);\n        if (sis !== null) reg(d, 'x:pressao_sistolica', sis, 'media');\n        if (dia2 !== null) reg(d, 'x:pressao_diastolica', dia2, 'media');\n        sd.saude.un['x:pressao_sistolica'] = 'mmHg'; sd.saude.un['x:pressao_diastolica'] = 'mmHg';\n        continue;\n      }\n      let v = val(p); if (v === null) continue;\n      if (nome === 'body_temperature' && /f/.test(un) && !/c/.test(un)) v = (v - 32) * 5 / 9;\n      reg(d, 'x:' + nome, v, SOMA.test(nome) ? 'soma' : 'media', p);\n      sd.saude.un['x:' + nome] = (nome === 'body_temperature') ? '°C' : String(m.units || '');\n    }\n  }\n}\nfor (const d of Object.keys(porDia)) {\n  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(d)) continue;\n  sd.saude.dias[d] = sd.saude.dias[d] || {};\n  for (const k of Object.keys(porDia[d])) {\n    const c = porDia[d][k];\n    let v = c.modo === 'soma' ? c.s : c.s / c.n;\n    if (c.modo === 'soma' && c.h) {\n      // o envio de hora em hora traz só as últimas horas: guarda cada hora já recebida e soma todas, em vez de trocar o total do dia pelo do último envio\n      sd.saude.horas = sd.saude.horas || {};\n      const H = sd.saude.horas[d + '|' + k] = sd.saude.horas[d + '|' + k] || { h: {}, dia: 0 };\n      if (c.pts === 1 && c.h['00'] !== undefined) H.dia = Math.max(H.dia, c.h['00']);   // um único ponto à meia-noite: total do dia inteiro (envio com agrupamento por dia)\n      else Object.keys(c.h).forEach(hh => { H.h[hh] = Math.max(H.h[hh] || 0, c.h[hh]); });\n      v = Math.max(H.dia, Object.keys(H.h).reduce((a, hh) => a + H.h[hh], 0));\n    }\n    sd.saude.dias[d][k] = k.indexOf('x:') === 0 ? Math.round(v * 100) / 100 : Math.round(v * 10) / 10;\n    if (k.indexOf('x:') === 0) { sd.saude.modo = sd.saude.modo || {}; sd.saude.modo[k] = c.modo; }\n    if (k === 'glicose') sd.saude.dias[d].glicose_min = Math.round(c.min);\n  }\n  if (spo2Min[d] !== undefined) { const mi = Math.round(spo2Min[d] * 10) / 10, an = sd.saude.dias[d].spo2_min; sd.saude.dias[d].spo2_min = typeof an === 'number' ? Math.min(an, mi) : mi; }\n}\nconst chaves = Object.keys(sd.saude.dias).sort();\nwhile (chaves.length > 75) delete sd.saude.dias[chaves.shift()];\nif (sd.saude.horas) { const vivos = new Set(Object.keys(sd.saude.dias)); Object.keys(sd.saude.horas).forEach(k => { if (!vivos.has(k.split('|')[0])) delete sd.saude.horas[k]; }); }\nsd.saude.recebido = Date.now();\nsd.saude.metricas = nomes.slice(0, 120);\nconst UN = { passos: 'count', energia: 'kcal', fc_repouso: 'bpm', hrv: 'ms', resp: 'rpm', spo2: '%', spo2_min: '%', glicose: 'mg/dL', glicose_min: 'mg/dL', sono_total: 'min', sono_profundo: 'min', sono_rem: 'min', sono_cama: 'min' };\nconst registros = [];\nfor (const d of Object.keys(porDia)) {\n  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(d)) continue;\n  const o = sd.saude.dias[d] || {};\n  for (const k of Object.keys(o)) { if (typeof o[k] === 'number') registros.push({ dia: d, metrica: k, valor: o[k], unidade: UN[k] || ((sd.saude.un || {})[k]) || '' }); }\n}\nreturn [{ json: { ok: true, dias: Object.keys(porDia).length, registros } }];"
+      }
+    },
+    {
+      "id": "resumoatrasado1",
+      "name": "Resumo atrasado?",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// O resumo das 5h50 pode sair antes de o iPhone sincronizar. Quando o sono desta noite chega depois, manda o resumo de novo, uma única vez por dia.\nconst sd = $getWorkflowStaticData('global');\nconst S = sd.saude || {};\nlet ymd = new Date().toISOString().slice(0, 10);\ntry { if (typeof $now !== 'undefined' && $now) ymd = $now.toFormat('yyyy-LL-dd'); } catch (e) {}\nconst H = (S.dias || {})[ymd] || {};\nconst temSinal = ['hrv', 'fc_repouso', 'resp', 'spo2'].some(k => typeof H[k] === 'number');\nif (S.semSonoEm === ymd && typeof H.sono_total === 'number' && temSinal) { S.semSonoEm = ''; return [{ json: { atrasado: true } }]; }\nreturn [];"
+      }
+    },
+    {
+      "id": "gravarnobanco411",
+      "name": "Gravar no banco",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        440
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8003/banco/gravar",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Heimdall-Token",
+              "value": "__AGENTE_TOKEN__"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ tabela: 'saude_diaria', registros: $json.registros || [] }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      }
+    },
+    {
+      "id": "guardarresumonoban209",
+      "name": "Guardar resumo no banco",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1040,
+        220
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8003/banco/gravar",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Heimdall-Token",
+              "value": "__AGENTE_TOKEN__"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ tabela: 'saude_resumos', registros: [{ dia: new Date().toISOString().slice(0, 10), titulo: $json.titulo, texto: $json.markdown }] }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      }
+    },
+    {
+      "id": "itenstriagem7721",
+      "name": "Itens de triagem",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1560,
+        440
+      ],
+      "parameters": {
+        "jsCode": "// Sinais \"MUITO RELEVANTES\" do dia viram um item da triagem (alto; crítico se envolver febre ou oxigênio). Não é diagnóstico.\nconst P = $('Preparar').first().json;\nconst fortes = (P.rel || []).filter(x => /\\[MUITO RELEVANTE\\]$/.test(x)).map(x => x.replace(/ \\[MUITO RELEVANTE\\]$/, ''));\nif (!fortes.length) return [];\nconst grave = fortes.some(x => !/^Vários sinais vitais/.test(x) && /febre|temperatura corporal|oxig[eê]nio|satura/i.test(x));\nreturn [{ json: { id: 'saude|' + P.ymd, titulo: 'Saúde: ' + fortes.length + ' sinal(is) muito fora do padrão', resumo: fortes.join('; ').slice(0, 650) + '. Resumo completo na pasta Saúde do Notas. Isto não é diagnóstico: se houver sintomas, procure atendimento.', nivel: grave ? 'critico' : 'alto', fonte: 'saude' } }];"
+      }
+    },
+    {
+      "id": "criartriagem7722",
+      "name": "Criar triagem",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1820,
+        440
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8003/triagem/criar",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Heimdall-Token",
+              "value": "__AGENTE_TOKEN__"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 60000
+        }
+      }
+    },
+    {
+      "id": "separartreinos731",
+      "name": "Separar treinos e ECG",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        640
+      ],
+      "parameters": {
+        "jsCode": "// Separa o que é novo no Health Auto Export (treinos, ECG, frequência cardíaca, sintomas, humor, medicamentos, avisos do relógio) e manda ao agente do Mac.\nconst it = $input.first().json;\nconst h = it.headers || {};\nconst tk = String(h['x-heimdall-saude'] || h['authorization'] || '').replace(/^Bearer\\s+/i, '').trim();\nif (tk !== '__SAUDE_TOKEN__') return [];\nconst corpo = (it.body && typeof it.body === 'object') ? it.body : it;\nconst d = (corpo.data && typeof corpo.data === 'object') ? corpo.data : corpo;\nconst CHAVES = ['workouts', 'ecg', 'symptoms', 'stateOfMind', 'medications', 'heartRateNotifications', 'cycleTracking'];\nconst o = {};\nfor (const k of CHAVES) { if (Array.isArray(d[k]) && d[k].length) o[k] = d[k]; }\nconst fc = Array.isArray(d.metrics) ? d.metrics.filter(m => m && m.name === 'heart_rate') : [];\nif (fc.length) o.metrics = fc;\nif (!Object.keys(o).length) return [];\nreturn [{ json: { corpo: { data: o } } }];"
+      }
+    },
+    {
+      "id": "enviartreinos732",
+      "name": "Enviar treinos e ECG ao agente",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        640
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8003/saude/hae",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Heimdall-Token",
+              "value": "__AGENTE_TOKEN__"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.corpo) }}",
+        "options": {
+          "timeout": 180000
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Todo dia às 5h50": {
+      "main": [
+        [
+          {
+            "node": "Preparar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar": {
+      "main": [
+        [
+          {
+            "node": "Precisa do modelo?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Precisa do modelo?": {
+      "main": [
+        [
+          {
+            "node": "Redigir",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Montar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Redigir": {
+      "main": [
+        [
+          {
+            "node": "Montar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar": {
+      "main": [
+        [
+          {
+            "node": "Gravar nos Avisos",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Guardar resumo no banco",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Itens de triagem",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gravar nos Avisos": {
+      "main": [
+        [
+          {
+            "node": "Enviar ao resumo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Executar agora": {
+      "main": [
+        [
+          {
+            "node": "Preparar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Receber do iPhone": {
+      "main": [
+        [
+          {
+            "node": "Guardar dados",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Separar treinos e ECG",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar dados": {
+      "main": [
+        [
+          {
+            "node": "Gravar no banco",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Resumo atrasado?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resumo atrasado?": {
+      "main": [
+        [
+          {
+            "node": "Preparar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Itens de triagem": {
+      "main": [
+        [
+          {
+            "node": "Criar triagem",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Separar treinos e ECG": {
+      "main": [
+        [
+          {
+            "node": "Enviar treinos e ECG ao agente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo",
+    "errorWorkflow": "hdFalhaAviso0001"
+  }
+}

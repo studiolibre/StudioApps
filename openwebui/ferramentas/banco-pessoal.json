@@ -1,0 +1,16 @@
+[
+ {
+  "type": "mcp",
+  "url": "http://host.docker.internal:8004/mcp",
+  "spec_type": "url",
+  "spec": "",
+  "path": "openapi.json",
+  "auth_type": "none",
+  "key": "",
+  "info": {
+   "id": "banco-pessoal",
+   "name": "Alerts (banco pessoal)",
+   "description": "Banco pessoal em modo leitura: diários oficiais, e-mails, privacidade, avisos, Second Brain e métricas de saúde simples. Só para o administrador."
+  }
+ }
+]

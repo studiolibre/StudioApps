@@ -1,0 +1,113 @@
+# Todos os modelos usam o prefixo ollama_chat/ (endpoint /api/chat do Ollama),
+# que é o que suporta tool calling. O prefixo ollama/ usa /api/generate e não suporta.
+#
+# IMPORTANTE: o modelo só chama ferramentas se o template dele no Ollama tiver
+# suporte a tools. Verifique com:  ollama show NOME --template   (procure por .Tools)
+# Marquei como false os que muito provavelmente não têm; ajuste depois de testar.
+
+model_list:
+  - model_name: gemma-4-uncensored
+    litellm_params:
+      model: ollama_chat/eriktonon/gemma4-uncensored
+      api_base: http://localhost:11434
+      num_ctx: 8192
+      keep_alive: "2m"   # modelo do chat Conversas: libera a memória pouco depois do uso, como os demais
+    model_info:
+      supports_function_calling: true
+
+  # Base do modelo Conversas do Open WebUI. Local, é o mesmo gemma de cima; com HEIMDALL_NUVEM=1 o heimdall_litellm.py troca este nome
+  # pelo modelo da nuvem (Qwen3 30B), com ferramentas (SearXNG), e deixa este local como volta ("conversas-local").
+  - model_name: conversas
+    litellm_params:
+      model: ollama_chat/eriktonon/gemma4-uncensored
+      api_base: http://localhost:11434
+      num_ctx: 8192
+      keep_alive: "2m"
+    model_info:
+      supports_function_calling: true
+
+  - model_name: dolphin3-cyber-8b
+    litellm_params:
+      model: ollama_chat/mparvin/dolphin3-cyber-8b-gguf:q8_0
+      api_base: http://localhost:11434
+      num_ctx: 8192
+      keep_alive: "30s"   # 8,5 GB: sai da memória logo depois das tarefas de segurança
+    model_info:
+      supports_function_calling: false   # no teste de 02/11 não chamou ferramentas; uso só para texto
+
+  - model_name: deepseek-coder-v2:16b
+    litellm_params:
+      model: ollama_chat/deepseek-coder-v2:16b
+      api_base: http://localhost:11434
+      num_ctx: 8192   # o GitOps pede respostas de até 3000 tokens; 8192 comporta o trecho, o diff e a resposta
+      keep_alive: "30s"   # libera a memória logo depois da análise do GitOps
+    model_info:
+      supports_function_calling: true
+
+  # Mesma família, sem etapa de raciocínio: responde em cerca de metade do tempo.
+  # Confirme com "ollama show qwen3-vl:8b-instruct" se aparecem vision e tools.
+  - model_name: qwen3-vl-instruct
+    litellm_params:
+      model: ollama_chat/qwen3-vl:8b-instruct
+      api_base: http://localhost:11434
+      num_ctx: 8192
+      keep_alive: "2m"   # modelo dos fluxos: libera a memória pouco depois do último uso
+    model_info:
+      supports_function_calling: true
+      supports_vision: true
+
+  # Modelo pequeno e rápido (3 GB) para os resumos do Heimdall News. No teste com um parágrafo, resumiu certo em português.
+  # Para baixar: ollama pull gemma3:4b
+  - model_name: gemma3-4b
+    litellm_params:
+      model: ollama_chat/gemma3:4b
+      api_base: http://localhost:11434
+      num_ctx: 8192
+      keep_alive: "2m"   # libera a memória pouco depois do último uso
+
+  # Llama 3.1 de 8B: aceita ferramentas (o template do Ollama traz .Tools) e respondeu bem em português.
+  - model_name: llama-3.1-8b
+    litellm_params:
+      model: ollama_chat/llama3.1:8b
+      api_base: http://localhost:11434
+      num_ctx: 8192
+      keep_alive: "2m"
+    model_info:
+      supports_function_calling: true
+
+# Servidor MCP unificado (heimdall_mcp.py). O LiteLLM o expõe em
+# http://<host>:9000/mcp para clientes como o open-client.
+mcp_servers:
+  # Ferramentas do Mac (arquivos, métricas, memória, documentos): só administrador.
+  heimdall:
+    url: http://localhost:8000/mcp
+    transport: http
+  # Ferramentas seguras (web, cálculo, RSS etc.): podem ser compartilhadas.
+  heimdall_public:
+    url: http://localhost:8001/mcp
+    transport: http
+
+  # Documentação oficial da AWS (servidor MCP da AWS Labs, rodado via uvx).
+  # Requer o uv instalado no Mac:  brew install uv
+  aws_docs:
+    transport: stdio
+    command: uvx
+    args: ["awslabs.aws-documentation-mcp-server@latest"]
+    env:
+      FASTMCP_LOG_LEVEL: "ERROR"
+      AWS_DOCUMENTATION_PARTITION: "aws"
+
+# Pesquisa na web nativa do LiteLLM (é a seção "pesquisa" do app, separada do MCP).
+# O SearXNG precisa ter o formato JSON habilitado; o start_heimdall.sh já cuida disso.
+search_tools:
+  - search_tool_name: searxng-search
+    litellm_params:
+      search_provider: searxng
+      api_base: http://localhost:8080
+
+litellm_settings:
+  drop_params: true
+
+general_settings:
+  # Definida pelo start_heimdall.sh (arquivo .env). Não escreva a chave aqui.
+  master_key: os.environ/LITELLM_MASTER_KEY
