@@ -59,9 +59,9 @@ def abrir_ok(req, timeout):
 
 r = nv.chat("sistema", "usuario", max_tokens=500, env=LIGADO, abrir=abrir_ok)
 confere("devolve o texto sem espaços", r == "resposta", r)
-confere("usa o gateway studio no endereço compatível", visto["url"] == "https://gateway.ai.cloudflare.com/v1/" + "a" * 32 + "/studio/compat/chat/completions", visto["url"])
+confere("usa o gateway studiolibre no endereço compatível", visto["url"] == "https://gateway.ai.cloudflare.com/v1/" + "a" * 32 + "/studiolibre/compat/chat/completions", visto["url"])
 confere("envia as duas autorizações", visto["h"].get("authorization") == "Bearer segredo-de-teste" and visto["h"].get("cf-aig-authorization") == "Bearer segredo-de-teste")
-confere("tem User-Agent próprio (evita o erro 1010)", visto["h"].get("user-agent") == "studio/1.0")
+confere("tem User-Agent próprio (evita o erro 1010)", visto["h"].get("user-agent") == "StudioLibre/1.0")
 confere("modelo padrão é o gpt-oss-120b", visto["corpo"]["model"] == "workers-ai/@cf/openai/gpt-oss-120b", visto["corpo"]["model"])
 confere("dá folga de tokens para o raciocínio", visto["corpo"]["max_tokens"] == 1500, visto["corpo"]["max_tokens"])
 confere("modelo trocável pelo .env", True if nv.chat("s", "u", env={**LIGADO, "STUDIO_NUVEM_MODELO": "workers-ai/@cf/meta/llama-3.3-70b-instruct-fp8-fast"}, abrir=abrir_ok) and visto["corpo"]["model"].endswith("llama-3.3-70b-instruct-fp8-fast") else False)

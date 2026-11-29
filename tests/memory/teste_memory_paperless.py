@@ -16,7 +16,7 @@ TMP = _Path(tempfile.mkdtemp())
 os.environ["STUDIO_DB_DIR"] = str(TMP / "db")
 
 BD = {"tags": {}, "document_types": {}, "correspondents": {}, "docs": {}, "mail_accounts": {}, "mail_rules": {}, "prox": 1, "pedidos": [],
-      "users": {"studio": {"id": 1, "username": "studio", "password": "segredo", "is_superuser": True}}}
+      "users": {"studiolibre": {"id": 1, "username": "studiolibre", "password": "segredo", "is_superuser": True}}}
 
 
 def novo_id():
@@ -173,7 +173,7 @@ class H(BaseHTTPRequestHandler):
 srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 os.environ["STUDIO_PAPERLESS_URL"] = f"http://127.0.0.1:{srv.server_address[1]}"
-os.environ["STUDIO_PAPERLESS_USER"] = "studio"
+os.environ["STUDIO_PAPERLESS_USER"] = "studiolibre"
 os.environ["STUDIO_PAPERLESS_SENHA"] = "segredo"
 os.environ["STUDIO_PAPERLESS_SECRET"] = "chave-de-teste"
 os.environ["STUDIO_HUB_MOTOR"] = "paperless"
@@ -269,8 +269,8 @@ ent0 = L.pasta_entrada()
 ent0.mkdir(parents=True, exist_ok=True)
 (ent0 / "nota_dono.txt").write_bytes(b"texto do dono")
 confere("pasta de entrada do dono é própria e o Memory envia ao Paperless", "consume" not in str(ent0) and L.processar_entrada(usar_ia=False)["novos"] == 1 and L.listar()[1] == 2)
-confere("dono tem usuário comum, sem exclusão, e o administrador não é dono dos documentos", "studio-dono" in BD["users"] and not BD["users"]["studio-dono"]["is_superuser"]
-        and "delete_document" not in BD["users"]["studio-dono"]["user_permissions"] and BD["docs"][did]["owner"] == BD["users"]["studio-dono"]["id"] != 1)
+confere("dono tem usuário comum, sem exclusão, e o administrador não é dono dos documentos", "studiolibre-dono" in BD["users"] and not BD["users"]["studiolibre-dono"]["is_superuser"]
+        and "delete_document" not in BD["users"]["studiolibre-dono"]["user_permissions"] and BD["docs"][did]["owner"] == BD["users"]["studiolibre-dono"]["id"] != 1)
 
 # --- e-mail: a senha vem só do .env
 os.environ.pop("STUDIO_HUB_EMAIL_SENHA", None)
@@ -285,15 +285,15 @@ confere("regra lê só a pasta e marca A revisar", regra["folder"] == "Heimdall"
 P.email_configurar("imap.exemplo.com", "pessoa@exemplo.com", "Outra", "")
 confere("repetir atualiza em vez de duplicar", len(BD["mail_accounts"]) == 1 and len(BD["mail_rules"]) == 1 and next(iter(BD["mail_rules"].values()))["folder"] == "Outra")
 est = P.email_estado()
-confere("regra e conta pertencem ao dono", conta["owner"] == regra["owner"] == BD["users"]["studio-dono"]["id"])
+confere("regra e conta pertencem ao dono", conta["owner"] == regra["owner"] == BD["users"]["studiolibre-dono"]["id"])
 confere("estado do e-mail lista conta e regra e não mostra a senha", est["contas"] == ["StudioLibre pessoa@exemplo.com"] and est["regras"][0]["pasta"] == "Outra" and "senha-app" not in json.dumps(est))
 
 # --- convidado: usuário próprio, só vê o que é dele, e o dono não mistura
 marca = banco._PESSOA_DIR.set(TMP / "people" / "ana")
 confere("convidado começa sem documentos", L.listar()[1] == 0 and L.estado()["documentos"] == 0)
 rc = L.adicionar("segredo_ana.pdf", b"%PDF ana", usar_ia=False)
-confere("usuário do convidado criado sem exclusão, comum (não administrador)", "studio-ana" in BD["users"] and not BD["users"]["studio-ana"]["is_superuser"]
-        and "delete_document" not in BD["users"]["studio-ana"]["user_permissions"], BD["users"].get("studio-ana"))
+confere("usuário do convidado criado sem exclusão, comum (não administrador)", "studiolibre-ana" in BD["users"] and not BD["users"]["studiolibre-ana"]["is_superuser"]
+        and "delete_document" not in BD["users"]["studiolibre-ana"]["user_permissions"], BD["users"].get("studiolibre-ana"))
 confere("convidado vê o próprio documento", L.listar()[1] == 1 and L.obter(rc["id"])["titulo"] == "segredo_ana")
 confere("convidado não vê documento do dono", L.obter(did) == {} and L.arquivo(did) == ("", b""))
 confere("convidado não altera documento do dono", "não encontrado" in erro(L.atualizar, did, "Invasão", "", "", "", ""))
@@ -303,7 +303,7 @@ confere("etiquetas do convidado são só dele", all(x["nome"] != "trabalho" for 
 os.environ["STUDIO_HUB_EMAIL_SENHA"] = "senha-do-dono"
 confere("convidado não herda a senha de e-mail do dono", "senha de aplicativo" in erro(P.email_configurar, "imap.exemplo.com", "ana@exemplo.com", "Heimdall") and not P.senha_do_env())
 P.email_configurar("imap.exemplo.com", "ana@exemplo.com", "Ana", "", "senha-da-ana")
-ana = BD["users"]["studio-ana"]["id"]
+ana = BD["users"]["studiolibre-ana"]["id"]
 conta_ana = next(c for c in BD["mail_accounts"].values() if c["owner"] == ana)
 confere("convidado conecta o próprio e-mail, com a própria senha, em conta dele", conta_ana["password"] == "senha-da-ana" and conta_ana["username"] == "ana@exemplo.com"
         and next(r for r in BD["mail_rules"].values() if r["owner"] == ana)["folder"] == "Ana")
@@ -326,8 +326,12 @@ marca_bia = banco._PESSOA_DIR.set(TMP / "people" / "bia")
 BD["users"]["heimdall-bia"] = {"id": novo_id(), "username": "heimdall-bia", "password": P._senha_pessoa("bia"), "is_superuser": False, "user_permissions": []}
 id_bia = BD["users"]["heimdall-bia"]["id"]
 L.listar()
-confere("usuário antigo foi renomeado para studio-bia, com o mesmo id e sem duplicar", "heimdall-bia" not in BD["users"] and BD["users"].get("studio-bia", {}).get("id") == id_bia
+confere("usuário antigo foi renomeado para studiolibre-bia, com o mesmo id e sem duplicar", "heimdall-bia" not in BD["users"] and BD["users"].get("studiolibre-bia", {}).get("id") == id_bia
         and sum(1 for x in BD["users"] if x.endswith("-bia")) == 1, list(BD["users"]))
+marca_cia = banco._PESSOA_DIR.set(TMP / "people" / "cia")
+BD["users"]["studio-cia"] = {"id": novo_id(), "username": "studio-cia", "password": P._senha_pessoa("cia"), "is_superuser": False, "user_permissions": []}
+L.listar()
+confere("usuário do nome intermediário studio-cia também é renomeado", "studio-cia" not in BD["users"] and "studiolibre-cia" in BD["users"])
 
 srv.shutdown()
 print(f"\n{falhas} falha(s)")

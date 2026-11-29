@@ -36,7 +36,7 @@ def _pessoa() -> str:
 
 
 def _usuario() -> str:
-    return f"studio-{_pessoa() or 'dono'}"
+    return f"studiolibre-{_pessoa() or 'dono'}"
 
 
 def _senha_pessoa(pessoa: str) -> str:
@@ -63,7 +63,7 @@ def _login(usuario: str, senha: str) -> str:
 def _token(renovar: bool = False, admin: bool = False) -> str:
     """Token do usuário em atendimento. Cada pessoa (dono e convidados) tem o seu usuário comum, criado na primeira vez pela conta de administração do .env (que só serve para isso)."""
     pessoa = _pessoa() or "dono"
-    usuario = os.environ.get("STUDIO_PAPERLESS_USER", "studio") if admin else f"studio-{pessoa}"
+    usuario = os.environ.get("STUDIO_PAPERLESS_USER", "studiolibre") if admin else f"studiolibre-{pessoa}"
     if _estado["tokens"].get(usuario) and not renovar:
         return _estado["tokens"][usuario]
     senha = os.environ.get("STUDIO_PAPERLESS_SENHA", "") if admin else _senha_pessoa(pessoa)
@@ -75,9 +75,12 @@ def _token(renovar: bool = False, admin: bool = False) -> str:
         except urllib.error.HTTPError:
             if admin:
                 raise
-            antigo = f"heimdall-{pessoa}"   # nome antes da troca: o usuário existente (com os documentos dele) é renomeado, nunca duplicado
-            r = _req("GET", "/api/users/", {"username": antigo}, admin=True)
-            achado = [u for u in (r.get("results", []) if isinstance(r, dict) else []) if u.get("username") == antigo]
+            achado = []
+            for antigo in (f"heimdall-{pessoa}", f"studio-{pessoa}"):   # nomes anteriores: o usuário existente (com os documentos dele) é renomeado, nunca duplicado
+                r = _req("GET", "/api/users/", {"username": antigo}, admin=True)
+                achado = [u for u in (r.get("results", []) if isinstance(r, dict) else []) if u.get("username") == antigo]
+                if achado:
+                    break
             if achado:
                 _req("PATCH", f"/api/users/{achado[0]['id']}/", corpo={"username": usuario}, admin=True)
             else:

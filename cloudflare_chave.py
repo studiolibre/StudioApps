@@ -58,11 +58,11 @@ def _post(caminho: str, token: str, corpo: dict) -> str:
 
 def _post_gateway(conta: str, token: str, modelo: str) -> str:
     """Uma chamada mínima pelo gateway de IA \"studio\" (endereço compatível com OpenAI). Custa uma fração de centavo."""
-    url = f"https://gateway.ai.cloudflare.com/v1/{conta}/studio/compat/chat/completions"
+    url = f"https://gateway.ai.cloudflare.com/v1/{conta}/studiolibre/compat/chat/completions"
     corpo = {"model": modelo, "messages": [{"role": "user", "content": "Responda só: ok"}], "max_tokens": 64}
     req = urllib.request.Request(url, data=json.dumps(corpo).encode(), method="POST", headers={
         "Authorization": "Bearer " + token, "cf-aig-authorization": "Bearer " + token, "Content-Type": "application/json",
-        "User-Agent": "studio/1.0"})  # sem isto o endereço do gateway recusa o Python padrão (erro 1010)
+        "User-Agent": "StudioLibre/1.0"})  # sem isto o endereço do gateway recusa o Python padrão (erro 1010)
     try:
         with urllib.request.urlopen(req, timeout=90) as r:
             dados = json.loads(r.read(200000))

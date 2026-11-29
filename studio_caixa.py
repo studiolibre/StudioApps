@@ -23,7 +23,7 @@ from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
 URL_PADRAO = "https://heimdall-caixa.mbolonhinic.workers.dev"
-USER_AGENT = "studio/1.0"
+USER_AGENT = "StudioLibre/1.0"
 CHAVES = ("STUDIO_CAIXA", "STUDIO_CAIXA_URL", "STUDIO_CAIXA_TOKEN", "STUDIO_CAIXA_MEU_NOME", "CLOUDFLARE_API_TOKEN")
 PASTA = studio_pastas.db_mailbox(AQUI)
 
