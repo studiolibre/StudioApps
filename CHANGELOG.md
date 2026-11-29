@@ -2,6 +2,12 @@
 
 Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recurso novo ganha um bloco "## AAAA-MM-DD - título" com itens iniciados por hífen, acima dos anteriores. As páginas do site são geradas deste arquivo.
 
+## 2026-11-29 - Nome Studio no banco, nos backups e nos avisos
+- O banco pessoal passa a se chamar studio.db. Na primeira subida, o banco existente de cada pessoa é renomeado sozinho, com uma cópia de segurança ao lado, sem apagar nada.
+- Os backups e as cópias diárias novas usam o nome Studio; os anteriores continuam na lista e podem ser restaurados.
+- O chat aparece como Studio Chat, o rodapé dos serviços mostra o aviso de direitos reservados e os avisos do celular ficam no grupo Studio.
+- Saem os cabeçalhos e nomes de segredo antigos dos atalhos e do Worker de continuidade.
+
 ## 2026-11-29 - Nome Studio nos conectores e no acesso
 - As pastas do cofre do Second Brain passam a ter o mesmo nome das pastas do app Notas. O conteúdo existente é movido automaticamente, sem perda.
 - Os conectores MCP passam a se chamar StudioLibre, Studio Mac, Studio Public e Studio Data, e o calendário e a lista de lembretes criados no Mac passam a se chamar Studio Events. Os aplicativos e as políticas de acesso na nuvem também usam o nome Studio.

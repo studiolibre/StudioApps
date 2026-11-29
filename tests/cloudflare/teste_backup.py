@@ -193,7 +193,7 @@ def _mini(caminho, valor):
 _mini(D.DB_DIR / "learn.db", "estudo-do-dono")
 _mini(D.pasta_pessoas() / "convidada-1" / "learn.db", "estudo-da-convidada")
 (D.DB_DIR / "Estranho.DB").write_text("x")
-ok([x.name for x in B.outros_bancos(D.DB_DIR)] == ["learn.db"], "outros bancos: só *.db de nome simples, sem o heimdall.db")
+ok([x.name for x in B.outros_bancos(D.DB_DIR)] == ["learn.db"], "outros bancos: só *.db de nome simples, sem o studio.db")
 (TMP / "finance").mkdir(exist_ok=True)
 _mini(TMP / "finance" / "financas.db", "saldo-do-dono")
 ok([x.name for x in B.bancos_extras_do_dono()] == ["financas.db", "learn.db"], "bancos extras do dono: os da pasta db/ e os da pasta do Finance")

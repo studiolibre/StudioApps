@@ -19,7 +19,7 @@ import studio_pastas
 
 DONO = "dono"
 ID_RE = re.compile(r"^p[0-9a-f]{12}$")
-_atual = contextvars.ContextVar("heimdall_pessoa", default=DONO)
+_atual = contextvars.ContextVar("studio_pessoa", default=DONO)
 
 
 class ErroPessoa(Exception):

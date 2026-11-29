@@ -297,7 +297,7 @@ os.environ.pop("STUDIO_SAUDE_PENDENTE_DIAS")
 # banco novo e vazio: relatórios não quebram
 os.environ["STUDIO_DB_DIR"] = str(TMP / "vazio")
 banco.DB_DIR = TMP / "vazio"
-banco.DB_PATH = banco.DB_DIR / "heimdall.db"
+banco.DB_PATH = banco.DB_DIR / "studio.db"
 confere("banco vazio: mensagens úteis", "Nenhum treino" in hs.relatorio_treinos() and "Nenhum ECG" in hs.relatorio_ecg() and "Sem dados" in hs.relatorio_fc())
 print("Tudo certo." if not falhas else f"{falhas} falha(s).")
 sys.exit(1 if falhas else 0)

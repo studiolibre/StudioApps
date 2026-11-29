@@ -183,7 +183,7 @@ _cp = dict(csrf=_ss["csrf"], tipo="alergia", texto="dipirona")
 st, _, _ = pedir("/perfil/adicionar", _ck2, dados=_up.urlencode(_cp).encode())
 confere("convidado: o perfil dele vai para db/people/<id>/ e não aparece no do dono",
         st == 303 and not [r for r in _cl.perfil_listar() if r["texto"] == "dipirona"] and "dipirona" in pedir("/perfil", _ck2)[1]
-        and (ps.banco.pasta_da_pessoa("p0123456789ab") / "heimdall.db").exists(), st)
+        and (ps.banco.pasta_da_pessoa("p0123456789ab") / "studio.db").exists(), st)
 _cp = dict(csrf=_ss["csrf"], id="1", acao="aceitar")
 st, _, _ = pedir("/sugestoes/acao", _ck2, dados=_up.urlencode(_cp).encode())
 confere("convidado: não cria evento nem lembrete no Mac do dono", not _enviados[1:], _enviados)

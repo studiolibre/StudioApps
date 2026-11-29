@@ -11,6 +11,7 @@ finance/inbox/importados para imported e revisar para review; os documentos de s
 (entrada para inbox, arquivados para archive, revisar para review).
 """
 import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -35,6 +36,54 @@ def finance(raiz: Path = AQUI) -> Path:
 def db(raiz: Path = AQUI) -> Path:
     """Banco pessoal (heimdall.db, caixa_recebidos, documentos...). Era banco/."""
     return migrar(raiz, "banco", "db")
+
+
+NOME_BANCO = "studio.db"
+_BANCO_ANTIGO = "heimdall.db"
+
+
+def migrar_banco(pasta: Path) -> None:
+    """Banco pessoal: heimdall.db vira studio.db na mesma pasta (e as cópias diárias heimdall-AAAA-MM-DD.db viram studio-...).
+    Antes de renomear, o conteúdo do log (WAL) é gravado no arquivo principal e fica uma cópia de segurança heimdall.db.antes-do-studio.
+    Nada é sobrescrito nem apagado: se studio.db já existe, o antigo fica onde está."""
+    pasta = Path(pasta)
+    antigo, novo = pasta / _BANCO_ANTIGO, pasta / NOME_BANCO
+    try:
+        if antigo.is_file() and not novo.exists():
+            import sqlite3
+            try:
+                con = sqlite3.connect(antigo, timeout=5)
+                con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+                con.close()
+            except sqlite3.Error:
+                pass
+            seguranca = pasta / (_BANCO_ANTIGO + ".antes-do-studio")
+            if not seguranca.exists():
+                shutil.copy2(antigo, seguranca)
+            for sufixo in ("-wal", "-shm"):
+                a = pasta / (_BANCO_ANTIGO + sufixo)
+                if a.is_file() and not (pasta / (NOME_BANCO + sufixo)).exists():
+                    os.replace(a, pasta / (NOME_BANCO + sufixo))
+            os.replace(antigo, novo)
+        copias = pasta / "copies"
+        if copias.is_dir():
+            for c in copias.glob("heimdall-*.db"):
+                destino = copias / ("studio-" + c.name[len("heimdall-"):])
+                if not destino.exists():
+                    os.replace(c, destino)
+    except OSError as ex:
+        sys.stderr.write(f"studio_pastas: não consegui migrar o banco em {pasta}: {ex}\n")
+
+
+def migrar_bancos(raiz: Path) -> None:
+    """O banco do dono (raiz) e o de cada pessoa (raiz/people/<id>)."""
+    raiz = Path(raiz)
+    migrar_banco(raiz)
+    gente = raiz / "people"
+    if gente.is_dir():
+        for d in gente.iterdir():
+            if d.is_dir():
+                migrar_banco(d)
 
 
 COFRE_RENOMEADAS = {"heimdall-privacidade": "monitor-de-privacidade", "heimdall-digest": "digest", "heimdall-cerebro": "second-brain"}

@@ -3,7 +3,7 @@
 
 Fontes (só leitura; nada é apagado nem movido, as cópias originais continuam onde estão):
   1. As notas de estudo do cofre (brain/<tema>/*.md, com o áudio em brain/<tema>/audio/*.m4a) que o fluxo das 6h, 13h e 20h gravava.
-  2. A tabela estudos do banco principal (db/heimdall.db), para o que não tiver nota.
+  2. A tabela estudos do banco principal (db/studio.db), para o que não tiver nota.
 Destino: a tabela estudos do Learn (estado importado), na pasta do Learn cujo nome, sem acento e com hífens, é o tema da nota. Tema sem pasta
 no Learn é só avisado. Pode rodar de novo: o que já foi importado (campo chave) é pulado.
 
@@ -136,7 +136,7 @@ def notas_do_cofre(cofre: Path = None) -> tuple:
 
 def linhas_do_banco(arq: Path = None) -> list:
     """Linhas da tabela estudos do banco principal, só leitura. Lista vazia se não existir."""
-    arq = arq or (dados.pasta_dados_base() / "heimdall.db")
+    arq = arq or (dados.pasta_dados_base() / studio_pastas.NOME_BANCO)
     if not Path(arq).is_file():
         return []
     try:

@@ -2,7 +2,7 @@
 """Documentos clínicos do StudioLibre: exames de laboratório, receitas e encaminhamentos.
 
 Você solta o PDF (ou a foto) na pasta de entrada do Mac ou o compartilha pelo iPhone; o StudioLibre lê o texto no próprio Mac,
-separa os dados e os guarda no banco pessoal (heimdall.db) para cruzar com o que vem do relógio. Nada sai do Mac.
+separa os dados e os guarda no banco pessoal (studio.db) para cruzar com o que vem do relógio. Nada sai do Mac.
 
 Como a leitura é confiável:
 1. O texto sai do PDF (pdftotext ou pypdf). Se o PDF é imagem, ou se o arquivo é foto, o tesseract faz o reconhecimento (OCR).
@@ -420,7 +420,7 @@ def _ocr(dados: bytes, nome: str) -> str:
     if not tess:
         raise ErroExames("O documento é uma imagem e não achei o tesseract para lê-lo. Instale com: brew install tesseract tesseract-lang poppler")
     ext = Path(nome).suffix.lower()
-    with tempfile.TemporaryDirectory(prefix="heimdall-ocr-") as pasta:
+    with tempfile.TemporaryDirectory(prefix="studio-ocr-") as pasta:
         d = Path(pasta)
         if ext == ".pdf":
             exe = shutil.which("pdftoppm")

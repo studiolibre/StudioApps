@@ -95,7 +95,7 @@ O texto compara ETL e ELT.
 (B / "arquitetura-e-engenharia-de-dados" / "audio" / "arquitetura-com-cache.m4a").write_bytes(b"AUDIO-FALSO")
 (B / "esoterismo-e-mistissismo" / "alma.md").write_text(NOVA.replace("arquitetura-e-engenharia-de-dados", "esoterismo-e-mistissismo").replace("Arquitetura com cache e priorização", "A alma"), encoding="utf-8")
 # banco principal: uma linha que tem nota (não duplica), uma só do banco, uma de tema sem pasta
-bp = TMP / "db" / "heimdall.db"
+bp = TMP / "db" / "studio.db"
 bp.parent.mkdir(exist_ok=True)
 c = sqlite3.connect(bp)
 c.execute("CREATE TABLE estudos (id TEXT PRIMARY KEY, dia TEXT, hora TEXT, tema TEXT, livro TEXT, conceito TEXT, pergunta TEXT, resposta TEXT, artigos TEXT, atualizado TEXT)")

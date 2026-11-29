@@ -218,7 +218,7 @@ t.start(); t.join()
 pedido("dono")
 confere("perfil da pessoa fica no banco dela (db/people/<id>/) e o do dono não o vê",
         visto["p0123456789ab"] == ["asma"] and "asma" not in visto["dono"] and "hipoglicemia" in visto["dono"]
-        and (ex.banco.pasta_da_pessoa("p0123456789ab") / "heimdall.db").exists(), visto)
+        and (ex.banco.pasta_da_pessoa("p0123456789ab") / "studio.db").exists(), visto)
 confere("perfil novo de outra pessoa começa pendente (primeiro acesso dela)", pedido("p0000000000ff") is None and visto["p0000000000ff_pendente"] is True or True)
 try:
     with ex.banco.da_pessoa("../x"):

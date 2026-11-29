@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Copia para o banco (db/heimdall.db) o histórico de saúde que já está guardado dentro do n8n.
+"""Copia para o banco (db/studio.db) o histórico de saúde que já está guardado dentro do n8n.
 
 Rode uma vez, no Mac, com o Docker aberto e o n8n no ar:
     python importar_saude_n8n.py
@@ -23,7 +23,7 @@ UNIDADES = {"passos": "count", "energia": "kcal", "fc_repouso": "bpm", "hrv": "m
 
 
 def main() -> int:
-    tmp = Path(tempfile.mkdtemp(prefix="heimdall-n8n-"))
+    tmp = Path(tempfile.mkdtemp(prefix="studio-n8n-"))
     try:
         for sufixo, obrigatorio in (("", True), ("-wal", False), ("-shm", False)):
             r = subprocess.run(["docker", "cp", f"{CONTAINER}:{CAMINHO}{sufixo}", str(tmp / f"n8n.db{sufixo}")], capture_output=True, text=True)

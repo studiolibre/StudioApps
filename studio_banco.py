@@ -5,7 +5,7 @@ Guarda no Mac, fora do n8n e fora do Git, o histórico que hoje se perde ou fica
 saúde por dia, menções dos diários oficiais e análises do Second Brain. O agente (studio_agente.py)
 expõe isto em /banco/*; o n8n grava, e o chat e os painéis futuros consultam.
 
-Arquivo: STUDIO_DB_DIR/heimdall.db (padrão: ./banco/heimdall.db). Cópia diária em db/copies (7 últimas).
+Arquivo: STUDIO_DB_DIR/studio.db (padrão: ./db/studio.db). Cópia diária em db/copies (7 últimas).
 Leitura livre só por SELECT (consulta_sql): conexão somente leitura + autorizador que recusa qualquer outra coisa.
 """
 import contextlib
@@ -23,7 +23,8 @@ from pathlib import Path
 
 PROJECT_DIR = Path(__file__).resolve().parent
 DB_DIR = Path(os.environ.get("STUDIO_DB_DIR", str(studio_pastas.db(PROJECT_DIR)))).expanduser()
-DB_PATH = DB_DIR / "heimdall.db"
+studio_pastas.migrar_bancos(DB_DIR)   # heimdall.db vira studio.db (com cópia de segurança) antes de qualquer uso
+DB_PATH = DB_DIR / studio_pastas.NOME_BANCO
 _RAIZ = DB_DIR   # a pasta de base não muda, mesmo quando banco.pessoa() troca DB_DIR
 _trava = threading.Lock()
 
@@ -448,7 +449,7 @@ def pasta_da_pessoa(nome: str) -> Path:
 
 @contextlib.contextmanager
 def pessoa(nome: str, padrao: str = ""):
-    """Dentro do bloco, TODO o módulo (e quem usa banco.DB_PATH) trabalha no banco da pessoa: db/people/<nome>/heimdall.db, com cópia diária própria.
+    """Dentro do bloco, TODO o módulo (e quem usa banco.DB_PATH) trabalha no banco da pessoa: db/people/<nome>/studio.db, com cópia diária própria.
     Se `nome` for o do dono (`padrao`) ou vazio, nada muda e vale o banco de sempre. Troca variáveis do módulo: use só em processo próprio
     (o studio mailbox pull), nunca dentro do agente, que atende vários pedidos ao mesmo tempo."""
     global DB_DIR, DB_PATH
@@ -460,14 +461,14 @@ def pessoa(nome: str, padrao: str = ""):
         antes = (DB_DIR, DB_PATH)
         destino.mkdir(parents=True, exist_ok=True)
         os.chmod(destino, 0o700)
-        DB_DIR, DB_PATH = destino, destino / "heimdall.db"
+        DB_DIR, DB_PATH = destino, destino / studio_pastas.NOME_BANCO
         try:
             yield
         finally:
             DB_DIR, DB_PATH = antes
 
 
-_PESSOA_DIR = contextvars.ContextVar("heimdall_pessoa_dir", default=None)
+_PESSOA_DIR = contextvars.ContextVar("studio_pessoa_dir", default=None)
 
 
 def pasta_em_uso() -> Path:
@@ -478,7 +479,7 @@ def pasta_em_uso() -> Path:
 def caminho() -> Path:
     """Arquivo do banco em uso (o da pessoa dentro de da_pessoa(), senão DB_PATH)."""
     d = _PESSOA_DIR.get()
-    return (d / "heimdall.db") if d else DB_PATH
+    return (d / studio_pastas.NOME_BANCO) if d else DB_PATH
 
 
 @contextlib.contextmanager
@@ -507,6 +508,7 @@ def conectar(somente_leitura: bool = False) -> sqlite3.Connection:
         con = sqlite3.connect(f"file:{caminho()}?mode=ro", uri=True, timeout=10)
     else:
         pasta_em_uso().mkdir(parents=True, exist_ok=True)
+        studio_pastas.migrar_banco(pasta_em_uso())   # banco restaurado ou copiado com o nome antigo
         con = sqlite3.connect(caminho(), timeout=10)
         con.execute("PRAGMA journal_mode=WAL")
     con.row_factory = sqlite3.Row
@@ -534,7 +536,7 @@ def _copia_diaria() -> None:
     destino = studio_pastas.migrar(pasta_em_uso(), "copias", "copies")
     try:
         destino.mkdir(parents=True, exist_ok=True)
-        hoje = destino / f"heimdall-{datetime.now():%Y-%m-%d}.db"
+        hoje = destino / f"studio-{datetime.now():%Y-%m-%d}.db"
         if hoje.exists():
             return
         origem = conectar()
@@ -546,7 +548,7 @@ def _copia_diaria() -> None:
                 copia.close()
         finally:
             origem.close()
-        antigas = sorted(destino.glob("heimdall-*.db"))[:-7]
+        antigas = sorted(destino.glob("studio-*.db"))[:-7]
         for a in antigas:
             a.unlink()
     except Exception:  # noqa: BLE001 - a cópia nunca pode derrubar o agente

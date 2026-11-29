@@ -51,22 +51,22 @@ def banco(p, linhas):
 ENV = {"STUDIO_CONTINUIDADE": "1", "STUDIO_CONTINUIDADE_SENHA": "senha-de-teste", "STUDIO_R2_ENDPOINT": "https://x", "STUDIO_R2_BUCKET": "b",
        "STUDIO_R2_KEY_ID": "k", "STUDIO_R2_SECRET": "s"}
 raiz = Path(tempfile.mkdtemp())
-banco(raiz / "db" / "heimdall.db", ["segredo-de-saude-123"])
+banco(raiz / "db" / "studio.db", ["segredo-de-saude-123"])
 banco(raiz / "finance" / "financas.db", ["saldo-9999"])
 (raiz / "db" / "leia.txt").write_text("fora")
-confere("arquivos da cópia: só bancos e configurações de avisos", hc.arquivos(raiz) == ["db/heimdall.db", "finance/financas.db"], hc.arquivos(raiz))
+confere("arquivos da cópia: só bancos e configurações de avisos", hc.arquivos(raiz) == ["db/studio.db", "finance/financas.db"], hc.arquivos(raiz))
 raiz_p = Path(tempfile.mkdtemp())
-banco(raiz_p / "db" / "heimdall.db", ["dono"])
-banco(raiz_p / "db" / "people" / "convidada-1" / "heimdall.db", ["dado-da-convidada"])
-banco(raiz_p / "db" / "people" / "convidada-1" / "copies" / "heimdall-2026-11-25.db", ["copia-local"])
+banco(raiz_p / "db" / "studio.db", ["dono"])
+banco(raiz_p / "db" / "people" / "convidada-1" / "studio.db", ["dado-da-convidada"])
+banco(raiz_p / "db" / "people" / "convidada-1" / "copies" / "studio-2026-11-25.db", ["copia-local"])
 confere("o banco de cada pessoa entra na cópia; as cópias locais dela, não",
-        hc.arquivos(raiz_p) == ["db/heimdall.db", "db/people/convidada-1/heimdall.db"], hc.arquivos(raiz_p))
+        hc.arquivos(raiz_p) == ["db/people/convidada-1/studio.db", "db/studio.db"], hc.arquivos(raiz_p))
 
 r = hc.enviar(raiz, dict(ENV, STUDIO_CONTINUIDADE="0"), S3Falso())
 confere("interruptor desligado não envia nada", r.get("desligado") is True)
 s3 = S3Falso()
 r = hc.enviar(raiz, ENV, s3)
-confere("primeiro envio manda os dois bancos e o manifesto", sorted(r["enviados"]) == ["db/heimdall.db", "finance/financas.db"] and s3.puts == 3, (r, s3.puts))
+confere("primeiro envio manda os dois bancos e o manifesto", sorted(r["enviados"]) == ["db/studio.db", "finance/financas.db"] and s3.puts == 3, (r, s3.puts))
 confere("nada vai em texto claro para o R2", not any(b"segredo-de-saude-123" in v or b"saldo-9999" in v or b"SQLite format" in v for v in s3.o.values()))
 puts = s3.puts
 r = hc.enviar(raiz, ENV, s3)
@@ -80,7 +80,7 @@ s3a = S3Falso()
 confere("envio automático desligado não faz nada", hc.uma_rodada(raiz, dict(ENV, STUDIO_CONTINUIDADE="0"), s3a) is None and s3a.puts == 0)
 confere("dentro do contêiner de continuidade não envia", hc.uma_rodada(raiz, dict(ENV, STUDIO_CONTINUIDADE_MODO="1"), s3a) is None and s3a.puts == 0)
 ra = hc.uma_rodada(raiz, ENV, s3a)
-confere("envio automático manda o que mudou", ra["ok"] and sorted(ra["enviados"]) == ["db/heimdall.db", "finance/financas.db"], ra)
+confere("envio automático manda o que mudou", ra["ok"] and sorted(ra["enviados"]) == ["db/studio.db", "finance/financas.db"], ra)
 confere("envio automático seguinte não reenvia o que não mudou", hc.uma_rodada(raiz, ENV, s3a)["enviados"] == [])
 confere("falha no envio automático vira resultado, não exceção", hc.uma_rodada(raiz, dict(ENV, STUDIO_CONTINUIDADE_SENHA=""), s3a)["ok"] is False)
 confere("intervalo: padrão 60 min, mínimo 5, máximo 1440, valor ruim volta ao padrão", hc.intervalo_s({}) == 3600 and hc.intervalo_s({"STUDIO_CONTINUIDADE_INTERVALO_MIN": "1"}) == 300
@@ -97,15 +97,15 @@ rr = hc.restaurar(destino, ENV, s3)
 con = sqlite3.connect(destino / "finance" / "financas.db")
 linhas = [x[0] for x in con.execute("SELECT v FROM t ORDER BY rowid")]
 con.close()
-confere("restauração devolve os dados do Mac", rr["ok"] and linhas == ["saldo-9999", "novo-lancamento"] and (destino / "db" / "heimdall.db").exists(), (rr, linhas))
-confere("a cópia restaurada passa na integridade", sqlite3.connect(destino / "db" / "heimdall.db").execute("PRAGMA integrity_check").fetchone()[0] == "ok")
+confere("restauração devolve os dados do Mac", rr["ok"] and linhas == ["saldo-9999", "novo-lancamento"] and (destino / "db" / "studio.db").exists(), (rr, linhas))
+confere("a cópia restaurada passa na integridade", sqlite3.connect(destino / "db" / "studio.db").execute("PRAGMA integrity_check").fetchone()[0] == "ok")
 
 try:
     hc.restaurar(Path(tempfile.mkdtemp()), dict(ENV, STUDIO_CONTINUIDADE_SENHA="outra"), s3)
     confere("senha errada não restaura", False)
 except Exception:  # noqa: BLE001
     confere("senha errada não restaura", True)
-chave = hc._chave_objeto("db/heimdall.db")
+chave = hc._chave_objeto("db/studio.db")
 s3.o[chave] = s3.o[hc._chave_objeto("finance/financas.db")]   # objeto trocado: a soma não confere
 destino2 = Path(tempfile.mkdtemp())
 try:

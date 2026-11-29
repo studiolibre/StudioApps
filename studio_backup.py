@@ -6,7 +6,7 @@ criptografa com AES-256-GCM (chave derivada da senha com scrypt) e grava em um o
   - uma pasta (por exemplo no iCloud Drive: o Mac já sincroniza para fora dele);
   - um bucket do Cloudflare R2 (API compatível com S3, via boto3).
 Mantém as 14 cópias mais recentes e a mais nova de cada um dos 6 últimos meses.
-O banco de cada pessoa (db/people/<id>/heimdall.db) tem cópias próprias, na subpasta people/<id>/ de cada destino,
+O banco de cada pessoa (db/people/<id>/studio.db) tem cópias próprias, na subpasta people/<id>/ de cada destino,
 com a mesma senha e a mesma retenção, contadas separadamente das do dono.
 Os demais bancos da mesma pasta (learn.db, avisos_saude.db...) e os da pasta do Finance (financas.db, avisos_financas.db) também entram,
 cada um na subpasta com o nome dele (learn/, financas/; para uma pessoa, people/<id>/learn/). As cópias locais (copies/) não entram.
@@ -45,7 +45,7 @@ import studio_banco as banco
 PROJECT_DIR = Path(__file__).resolve().parent
 MAGIA = b"HDBK1"
 EXT = ".db.hdbk"
-PADRAO_NOME = re.compile(r"^heimdall-(\d{4})-(\d{2})-(\d{2})T(\d{4})\.db\.hdbk$")
+PADRAO_NOME = re.compile(r"^(?:heimdall|studio)-(\d{4})-(\d{2})-(\d{2})T(\d{4})\.db\.hdbk$")
 MANTER_RECENTES = 14
 MANTER_MESES = 6
 _trava = threading.Lock()
@@ -113,7 +113,7 @@ class DestinoPasta:
         os.replace(tmp, self.pasta / nome)
 
     def listar(self):
-        return sorted(p.name for p in self.pasta.glob("heimdall-*" + EXT)) if self.pasta.is_dir() else []
+        return sorted(p.name for p in self.pasta.glob("*-*" + EXT) if PADRAO_NOME.match(p.name)) if self.pasta.is_dir() else []
 
     def ler(self, nome):
         return (self.pasta / nome).read_bytes()
@@ -145,16 +145,19 @@ class DestinoR2:
         self.c.put_object(Bucket=self.bucket, Key=self.prefixo + nome, Body=blob)
 
     def listar(self):
-        nomes, token = [], None
-        while True:
-            kw = {"Bucket": self.bucket, "Prefix": self.prefixo + "heimdall-"}
-            if token:
-                kw["ContinuationToken"] = token
-            r = self.c.list_objects_v2(**kw)
-            nomes += [o["Key"][len(self.prefixo):] for o in r.get("Contents", []) if o["Key"].endswith(EXT)]
-            if not r.get("IsTruncated"):
-                return sorted(nomes)
-            token = r.get("NextContinuationToken")
+        nomes = []
+        for marca in ("heimdall-", "studio-"):   # backups feitos antes da troca de nome continuam na lista
+            token = None
+            while True:
+                kw = {"Bucket": self.bucket, "Prefix": self.prefixo + marca}
+                if token:
+                    kw["ContinuationToken"] = token
+                r = self.c.list_objects_v2(**kw)
+                nomes += [o["Key"][len(self.prefixo):] for o in r.get("Contents", []) if o["Key"].endswith(EXT)]
+                if not r.get("IsTruncated"):
+                    break
+                token = r.get("NextContinuationToken")
+        return sorted(nomes)
 
     def ler(self, nome):
         return self.c.get_object(Bucket=self.bucket, Key=self.prefixo + nome)["Body"].read()
@@ -204,10 +207,10 @@ _NOME_BANCO = re.compile(r"^[a-z0-9_]{1,40}\.db$")
 
 
 def outros_bancos(pasta: Path) -> list:
-    """Bancos SQLite da pasta além do heimdall.db (learn.db, avisos_saude.db...), em ordem. Só nomes simples; nada de subpastas."""
+    """Bancos SQLite da pasta além do studio.db (learn.db, avisos_saude.db...), em ordem. Só nomes simples; nada de subpastas."""
     if not Path(pasta).is_dir():
         return []
-    return sorted(p for p in Path(pasta).iterdir() if p.is_file() and not p.is_symlink() and _NOME_BANCO.match(p.name) and p.name != "heimdall.db")
+    return sorted(p for p in Path(pasta).iterdir() if p.is_file() and not p.is_symlink() and _NOME_BANCO.match(p.name) and p.name != "studio.db")
 
 
 def _copia_de_arquivo(arquivo: Path) -> bytes:
@@ -235,7 +238,7 @@ def _pasta_finance() -> Path:
 
 
 def bancos_extras_do_dono() -> list:
-    """Bancos do dono além do heimdall.db: os outros da pasta db/ (learn.db...) e os da pasta do Finance. Nome repetido: vale o da pasta db/."""
+    """Bancos do dono além do studio.db: os outros da pasta db/ (learn.db...) e os da pasta do Finance. Nome repetido: vale o da pasta db/."""
     achados = {}
     for arq in outros_bancos(banco.DB_DIR) + outros_bancos(_pasta_finance()):
         achados.setdefault(arq.stem, arq)
@@ -277,11 +280,11 @@ def _copia_consistente() -> bytes:
 
 
 def pessoas() -> list:
-    """Identificadores das pessoas que já têm banco próprio (db/people/<id>/heimdall.db), em ordem."""
+    """Identificadores das pessoas que já têm banco próprio (db/people/<id>/studio.db), em ordem."""
     raiz = banco.pasta_pessoas()
     if not raiz.is_dir():
         return []
-    return sorted(p.name for p in raiz.iterdir() if banco.nome_de_pessoa_valido(p.name) and (p / "heimdall.db").is_file())
+    return sorted(p.name for p in raiz.iterdir() if banco.nome_de_pessoa_valido(p.name) and (p / "studio.db").is_file())
 
 
 def _enviar(dests, nome, blob):
@@ -328,7 +331,7 @@ def fazer(env=None, cliente_r2=None, agora=None):
         raise RuntimeError("nenhum destino configurado (STUDIO_BACKUP_DESTINO ou as variáveis STUDIO_R2_*)")
     with _trava:
         agora = agora or datetime.now()
-        nome = f"heimdall-{agora:%Y-%m-%dT%H%M}{EXT}"
+        nome = f"studio-{agora:%Y-%m-%dT%H%M}{EXT}"
         blob = cifrar(_copia_consistente(), senha)
         res = _enviar(dests, nome, blob)
         outros = _copias_dos_outros(dests, bancos_extras_do_dono(), nome, senha)
