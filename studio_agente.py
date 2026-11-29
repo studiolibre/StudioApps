@@ -1331,7 +1331,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(corpo)
 
     def _autorizado(self) -> bool:
-        enviado = self.headers.get("X-Studio-Token", "") or self.headers.get("X-Heimdall-Token", "")  # o nome antigo vale até os fluxos do n8n serem reimportados (studio flows)
+        enviado = self.headers.get("X-Studio-Token", "")
         return bool(TOKEN) and hmac.compare_digest(enviado.encode(), TOKEN.encode())
 
     def do_GET(self):
@@ -1386,7 +1386,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _autorizado_envio(self) -> bool:
         """O código de envio do atalho do iPhone vale só para /saude/documento; o token do agente também vale."""
-        enviado = self.headers.get("X-Studio-Upload", "") or self.headers.get("X-Heimdall-Upload", "")  # atalhos do iPhone já configurados com o nome antigo
+        enviado = self.headers.get("X-Studio-Upload", "")
         return self._autorizado() or (len(TOKEN_UPLOAD) >= 16 and hmac.compare_digest(enviado.encode(), TOKEN_UPLOAD.encode()))
 
     def _receber_documento(self):
@@ -1395,7 +1395,7 @@ class Handler(BaseHTTPRequestHandler):
             if tam <= 0 or tam > MAX_CORPO_DOC:
                 return self._json(413, {"erro": "arquivo ausente ou maior que 25 MB"})
             dados = self.rfile.read(tam)
-            nome = urllib.parse.unquote(self.headers.get("X-Studio-Nome") or self.headers.get("X-Heimdall-Nome") or "documento")[:120]
+            nome = urllib.parse.unquote(self.headers.get("X-Studio-Nome") or "documento")[:120]
             r = exames.receber(dados, nome)
             threading.Thread(target=_ler_documentos, daemon=True).start()   # lê já, sem esperar o minuto da vigia
             return self._json(200, {"ok": True, "arquivo": r["arquivo"], "mensagem": "Recebido. O StudioLibre vai ler o documento; você será avisado quando houver o que conferir."})

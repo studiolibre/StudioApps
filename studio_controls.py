@@ -1149,7 +1149,7 @@ class Painel(nuvem.ManipuladorBase):
             self._enviar(403, pagina("Acesso negado", "<p>Entre pelo Cloudflare Access com a conta de dono.</p>"))
             return
         sess = None
-        ajax = (self.headers.get("X-Studio-Ajax") or self.headers.get("X-Heimdall-Ajax")) == "1"
+        ajax = self.headers.get("X-Studio-Ajax") == "1"
         try:
             if rota == "/entrar":
                 self._entrar(metodo)

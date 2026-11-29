@@ -14,11 +14,10 @@ const FALHAS_DO_MAC = new Set([502, 503, 504, 520, 521, 522, 523, 524, 525, 526,
 const ESPERA_MAC_MS = 4000;          // quanto esperar o Mac antes de considerar que caiu
 const PAUSA_SONDA_MS = 30000;        // depois de uma queda, vai direto ao contêiner por 30 s antes de sondar o Mac de novo
 const SEM_PROPAGAR = new Set(["/entrar", "/sair"]);   // únicos envios aceitos em modo somente leitura (login e logout; a sessão não grava no banco)
-// Nomes (sem o prefixo STUDIO_) dos segredos do Worker, repassados ao contêiner. Até a troca dos segredos o Worker aceita também o nome antigo (HEIMDALL_*; o acesso era CLOUD_*).
+// Nomes (sem o prefixo STUDIO_) dos segredos do Worker, repassados ao contêiner.
 const SEGREDOS = ["CONTINUIDADE_SENHA", "R2_ENDPOINT", "R2_BUCKET", "R2_KEY_ID", "R2_SECRET", "ACESSO_SENHA_HASH", "ACESSO_TOTP_SEGREDO", "ACESSO_SESSAO_HORAS",
   "CFACCESS_AUD", "CFACCESS_EMAILS", "CFACCESS_EQUIPE", "CFACCESS_CONVIDADOS"];
-const NOME_ANTIGO = { ACESSO_SENHA_HASH: "CLOUD_SENHA_HASH", ACESSO_TOTP_SEGREDO: "CLOUD_TOTP_SEGREDO", ACESSO_SESSAO_HORAS: "CLOUD_SESSAO_HORAS" };
-function seg(env, nome) { return env["STUDIO_" + nome] || env["HEIMDALL_" + (NOME_ANTIGO[nome] || nome)] || ""; }
+function seg(env, nome) { return env["STUDIO_" + nome] || ""; }
 const PORTA_SAUDE = 8080;
 
 let foraAte = 0;   // por isolate: até quando pular a sonda ao Mac
@@ -221,11 +220,11 @@ export async function viaContainer(original, env, ctx) {
   } catch (e) {
     return paginaIndisponivel(String(e.message || e).slice(0, 120));
   }
-  const copia = (resp.headers.get("X-Studio-Copia") || resp.headers.get("X-Heimdall-Copia") || "");
+  const copia = (resp.headers.get("X-Studio-Copia") || "");
   const tipo = resp.headers.get("Content-Type") || "";
   const saida = new Response(resp.body, resp);
   saida.headers.set("X-Studio-Modo", "continuidade");
-  saida.headers.delete("X-Studio-Copia"); saida.headers.delete("X-Heimdall-Copia");
+  saida.headers.delete("X-Studio-Copia");
   if (!tipo.includes("text/html")) return saida;
   return new HTMLRewriter().on("body", { element(el) { el.prepend(aviso(copia), { html: true }); } }).transform(saida);
 }
@@ -303,7 +302,7 @@ export class Continuidade extends DurableObject {
         try {
           const r = await c.getTcpPort(PORTA_SAUDE).fetch("http://container/health", { signal: AbortSignal.timeout(1000) });
           if (r.ok) {
-            this.copia = (r.headers.get("X-Studio-Copia") || r.headers.get("X-Heimdall-Copia") || "");
+            this.copia = (r.headers.get("X-Studio-Copia") || "");
             if (this.copia) await this.ctx.storage.put("copia", this.copia);
             return;
           }

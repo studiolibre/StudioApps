@@ -141,7 +141,6 @@ confere("o token de leitura não é repassado ao contêiner", !fonte.slice(fonte
 W.reiniciarMemoria();
 const respAv = (corpo, status = 200) => async (url, init) => { respAv.url = url; return new Response(JSON.stringify(corpo), { status }); };
 const E2 = { STUDIO_CF_LEITURA_TOKEN: "tk", CLOUDFLARE_ACCOUNT_ID: "ct" };
-confere("segredo com o nome antigo (HEIMDALL_*) ainda vale até a troca", (await W.avisosCloudflare({ HEIMDALL_CF_LEITURA_TOKEN: "tk", CLOUDFLARE_ACCOUNT_ID: "ct" }, respAv({ result: [] }))).ok);
 W.reiniciarMemoria();
 let av = await W.avisosCloudflare(E2, respAv({ result: [
   { name: "Origem fora", alert_type: "health_check_status_notification", alert_body: "O Mac <b>caiu</b>", sent: "2026-11-23T21:00:00Z" },

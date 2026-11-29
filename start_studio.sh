@@ -840,7 +840,7 @@ if [ "$WANT_WEBUI" = "1" ]; then
         -e OPENAI_API_BASE_URL="http://host.docker.internal:$LLM_PORT/v1" \
         -e OPENAI_API_KEY="$LITELLM_MASTER_KEY" \
         -e ENABLE_OLLAMA_API=false \
-        -e WEBUI_NAME="${STUDIO_WEBUI_NAME:-Studio Chat}" \
+        -e WEBUI_NAME="$([ -z "${STUDIO_WEBUI_NAME:-}" ] || [ "${STUDIO_WEBUI_NAME}" = "Heimdall-ai" ] && echo "Studio Chat" || echo "$STUDIO_WEBUI_NAME")" \
         -v open-webui:/app/backend/data \
         ghcr.io/open-webui/open-webui:main > /dev/null
     # Opcional (STUDIO_WEBUI_STRIP_SUFFIX=1 no .env): tira o sufixo " (Open WebUI)" que o programa
