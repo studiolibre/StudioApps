@@ -43,7 +43,7 @@ def _ler_env() -> dict:
 
 def verificar() -> None:
     env = _ler_env()
-    h, seg = env.get("HEIMDALL_CLOUD_SENHA_HASH", ""), env.get("HEIMDALL_CLOUD_TOTP_SEGREDO", "")
+    h, seg = env.get("STUDIO_ACESSO_SENHA_HASH", ""), env.get("STUDIO_ACESSO_TOTP_SEGREDO", "")
     print("Senha gravada no .env:", "sim" if h.startswith("pbkdf2-sha256:") else "NÃO (ou em formato inválido): rode --tudo")
     print("Chave do código gravada no .env:", "sim" if seg else "NÃO: rode --codigo")
     if not h or not seg:

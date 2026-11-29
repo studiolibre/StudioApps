@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 lerenv() { grep -E "^$1=" .env | tail -1 | cut -d= -f2- | sed -e "s/^['\"]//" -e "s/['\"]$//"; }
 TOKEN="$(lerenv CLOUDFLARE_API_TOKEN)"; CONTA="$(lerenv CLOUDFLARE_ACCOUNT_ID)"
 [ -n "$TOKEN" ] && [ -n "$CONTA" ] || { echo "Faltam CLOUDFLARE_API_TOKEN e CLOUDFLARE_ACCOUNT_ID no .env."; exit 1; }
-EMAIL="${HEIMDALL_CF_ALERTA_EMAIL:-$(lerenv HEIMDALL_CF_ALERTA_EMAIL)}"; EMAIL="${EMAIL:-mbolonhinic@gmail.com}"
+EMAIL="${STUDIO_CF_ALERTA_EMAIL:-$(lerenv STUDIO_CF_ALERTA_EMAIL)}"; EMAIL="${EMAIL:-mbolonhinic@gmail.com}"
 URL="https://api.cloudflare.com/client/v4/accounts/$CONTA/billing/spend-policies"
 export TOKEN URL EMAIL VER="${1:-}"
 python3 - <<'PY'

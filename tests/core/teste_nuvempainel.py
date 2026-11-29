@@ -62,7 +62,7 @@ def abrir_paygo(req, timeout):
                                        {"ServiceName": "Containers", "BilledCost": 0.25}]}).encode())
 
 
-c = n.consumo({**ENV, "HEIMDALL_CF_LEITURA_TOKEN": "leitura"}, abrir_paygo)
+c = n.consumo({**ENV, "STUDIO_CF_LEITURA_TOKEN": "leitura"}, abrir_paygo)
 confere("consumo soma por serviço e usa o token de leitura", c["ok"] and abs(c["total"] - 6.75) < 1e-9 and c["itens"][0]["servico"] == "Workers Standard" and visto["auth2"] == "Bearer leitura" and visto["url2"].endswith("/billing/usage/paygo"), c)
 confere("consumo sem token de leitura usa o do .env", n.consumo(ENV, abrir_paygo)["ok"] and visto["auth2"] == "Bearer t")
 confere("consumo: 403 e 404 em português, sem valor inventado", "Faturamento" in n.consumo(ENV, abrir_403)["erro"] and not n.consumo(ENV, lambda r, t: (_ for _ in ()).throw(urllib.error.HTTPError(r.full_url, 404, "x", {}, None)))["ok"])

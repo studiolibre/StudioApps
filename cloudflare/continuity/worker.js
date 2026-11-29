@@ -14,9 +14,11 @@ const FALHAS_DO_MAC = new Set([502, 503, 504, 520, 521, 522, 523, 524, 525, 526,
 const ESPERA_MAC_MS = 4000;          // quanto esperar o Mac antes de considerar que caiu
 const PAUSA_SONDA_MS = 30000;        // depois de uma queda, vai direto ao contêiner por 30 s antes de sondar o Mac de novo
 const SEM_PROPAGAR = new Set(["/entrar", "/sair"]);   // únicos envios aceitos em modo somente leitura (login e logout; a sessão não grava no banco)
-const SEGREDOS = ["HEIMDALL_CONTINUIDADE_SENHA", "HEIMDALL_R2_ENDPOINT", "HEIMDALL_R2_BUCKET", "HEIMDALL_R2_KEY_ID", "HEIMDALL_R2_SECRET",
-  "HEIMDALL_CLOUD_SENHA_HASH", "HEIMDALL_CLOUD_TOTP_SEGREDO", "HEIMDALL_CLOUD_SESSAO_HORAS", "HEIMDALL_CFACCESS_AUD", "HEIMDALL_CFACCESS_EMAILS",
-  "HEIMDALL_CFACCESS_EQUIPE", "HEIMDALL_CFACCESS_CONVIDADOS"];
+// Nomes (sem o prefixo STUDIO_) dos segredos do Worker, repassados ao contêiner. Até a troca dos segredos o Worker aceita também o nome antigo (HEIMDALL_*; o acesso era CLOUD_*).
+const SEGREDOS = ["CONTINUIDADE_SENHA", "R2_ENDPOINT", "R2_BUCKET", "R2_KEY_ID", "R2_SECRET", "ACESSO_SENHA_HASH", "ACESSO_TOTP_SEGREDO", "ACESSO_SESSAO_HORAS",
+  "CFACCESS_AUD", "CFACCESS_EMAILS", "CFACCESS_EQUIPE", "CFACCESS_CONVIDADOS"];
+const NOME_ANTIGO = { ACESSO_SENHA_HASH: "CLOUD_SENHA_HASH", ACESSO_TOTP_SEGREDO: "CLOUD_TOTP_SEGREDO", ACESSO_SESSAO_HORAS: "CLOUD_SESSAO_HORAS" };
+function seg(env, nome) { return env["STUDIO_" + nome] || env["HEIMDALL_" + (NOME_ANTIGO[nome] || nome)] || ""; }
 const PORTA_SAUDE = 8080;
 
 let foraAte = 0;   // por isolate: até quando pular a sonda ao Mac
@@ -83,8 +85,8 @@ function b64u(s) { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length 
 // Confere o token de identidade do Cloudflare Access (cabeçalho Cf-Access-Jwt-Assertion): assinatura RS256, validade e AUD. Sem configuração, recusa.
 export async function verificarAccess(request, env, buscar = fetch) {
   const jwt = request.headers.get("Cf-Access-Jwt-Assertion") || "";
-  const auds = String(env.HEIMDALL_CFACCESS_AUD || "").split(",").map((a) => a.trim()).filter(Boolean);
-  let equipe = String(env.HEIMDALL_CFACCESS_EQUIPE || "").trim().toLowerCase();   // o mesmo nome do resto do Heimdall: a parte antes de .cloudflareaccess.com
+  const auds = String(seg(env, "CFACCESS_AUD")).split(",").map((a) => a.trim()).filter(Boolean);
+  let equipe = String(seg(env, "CFACCESS_EQUIPE")).trim().toLowerCase();   // o mesmo nome do resto do Heimdall: a parte antes de .cloudflareaccess.com
   if (!jwt || !auds.length || !/^[a-z0-9][a-z0-9-]{0,62}(\.cloudflareaccess\.com)?$/.test(equipe)) return false;
   if (!equipe.includes(".")) equipe += ".cloudflareaccess.com";
   const partes = jwt.split(".");
@@ -111,7 +113,7 @@ export async function verificarAccess(request, env, buscar = fetch) {
 // Consumo do mês corrente (API de uso faturável da Cloudflare, beta). Usa um token SÓ de leitura (Faturamento: leitura), guardado como segredo do Worker
 // e nunca repassado ao contêiner. Se a API não estiver liberada para a conta ou o token faltar, devolve o motivo em vez de inventar valor.
 export async function consumoMes(env, buscar = fetch) {
-  const token = env.HEIMDALL_CF_LEITURA_TOKEN, conta = env.CLOUDFLARE_ACCOUNT_ID;
+  const token = seg(env, "CF_LEITURA_TOKEN"), conta = env.CLOUDFLARE_ACCOUNT_ID;
   if (!token || !conta) return { ok: false, erro: "Token de leitura de faturamento não configurado na nuvem." };
   if (CONSUMO.dados && Date.now() - CONSUMO.quando < 300000) return CONSUMO.dados;
   let dados;
@@ -133,7 +135,7 @@ export async function consumoMes(env, buscar = fetch) {
 
 // Últimos avisos enviados pela Cloudflare à conta (histórico de notificações). Mesmo token de leitura (Conta, Notificações, Leitura).
 export async function avisosCloudflare(env, buscar = fetch) {
-  const token = env.HEIMDALL_CF_LEITURA_TOKEN, conta = env.CLOUDFLARE_ACCOUNT_ID;
+  const token = seg(env, "CF_LEITURA_TOKEN"), conta = env.CLOUDFLARE_ACCOUNT_ID;
   if (!token || !conta) return { ok: false, erro: "Token de leitura não configurado na nuvem." };
   if (AVISOS.dados && Date.now() - AVISOS.quando < 300000) return AVISOS.dados;
   let dados;
@@ -283,8 +285,8 @@ export class Continuidade extends DurableObject {
 
   segredos() {
     const e = {};
-    for (const nome of SEGREDOS) if (this.env[nome]) e[nome] = this.env[nome];
-    e.HEIMDALL_CONTINUIDADE_MODO = "1";
+    for (const nome of SEGREDOS) { const v = seg(this.env, nome); if (v) e["STUDIO_" + nome] = v; }
+    e.STUDIO_CONTINUIDADE_MODO = "1";
     return e;
   }
 

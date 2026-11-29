@@ -493,7 +493,7 @@ def pg_configuracoes(q: dict, sess: dict) -> tuple:
     corpo = ("<p>Aqui ficam todas as configurações do StudioLibre, as que estão no arquivo .env e as outras opções que o código aceita, em grupos por serviço: abra o grupo para ver as variáveis. "
              "Os valores aparecem por inteiro, inclusive senhas e chaves: só quem entrou neste painel vê. Salvar grava na hora, mas cada serviço só lê o valor novo quando for reiniciado "
              "(aba Serviços) ou quando você reiniciar tudo (aba Manutenção). Antes de cada mudança o arquivo é copiado para .env.bak. "
-             "Cuidado com HEIMDALL_CLOUD_SENHA_HASH e HEIMDALL_CLOUD_TOTP_SEGREDO: se errar, você perde o acesso a este painel.</p>"
+             "Cuidado com STUDIO_ACESSO_SENHA_HASH e STUDIO_ACESSO_TOTP_SEGREDO: se errar, você perde o acesso a este painel.</p>"
              '<p><label for="filtro-cfg">Filtrar pelo nome (abre os grupos que têm o que você procura)</label> <input type="search" id="filtro-cfg" autocomplete="off"></p>'
              + '<p id="resultado-config" role="status"></p>'
              f'<div id="configuracoes" data-csrf="{e(sess["csrf"])}">'
@@ -528,7 +528,7 @@ def pg_usuarios(q: dict, sess: dict) -> tuple:
     marca = '<span data-mudou hidden></span>' if sess.pop("_mudou_usuarios", False) else ""
     corpo = (marca + "<p>Os donos entram em todos os serviços. Convidados entram só nos que você marcar. Health, Finance e Controls são só de donos e não aparecem na escolha. "
              "A lista fica no .env e vale no StudioLibre depois de reiniciar (o botão Recarregar StudioLibre, no fim da página, faz isso).</p>"
-             f"<h2>Donos</h2><p>{e(', '.join(st['donos']) or 'nenhum dono cadastrado (HEIMDALL_CFACCESS_EMAILS em Ajustes)')}</p>"
+             f"<h2>Donos</h2><p>{e(', '.join(st['donos']) or 'nenhum dono cadastrado (STUDIO_CFACCESS_EMAILS em Ajustes)')}</p>"
              f"<h2>Convidados</h2>{tabela}"
              f'<h2>Adicionar ou trocar um convidado</h2><form method="post" action="/usuarios/adicionar"><input type="hidden" name="csrf" value="{csrf}">'
              '<p><label for="usr-email">E-mail do convidado (o mesmo da conta Microsoft ou do código por e-mail)</label> <input type="email" id="usr-email" name="email" autocomplete="off" required></p>'

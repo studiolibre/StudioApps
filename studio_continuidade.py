@@ -9,10 +9,10 @@ No contêiner (a imagem chama sozinha na subida):
     python3 studio_continuidade.py restaurar [PASTA]   baixa e decifra a última cópia para PASTA (padrão: a pasta do projeto)
 
 Como funciona: cada banco SQLite (db/*.db, db/people/*/*.db, finance/*.db) vira uma cópia consistente (SQLite .backup, com conferência de integridade),
-é cifrado no próprio Mac (a senha HEIMDALL_CONTINUIDADE_SENHA nunca vai ao R2) e gravado em continuidade/. Um manifesto cifrado lista os
+é cifrado no próprio Mac (a senha STUDIO_CONTINUIDADE_SENHA nunca vai ao R2) e gravado em continuidade/. Um manifesto cifrado lista os
 arquivos, o tamanho e a soma de conferência de cada um. Na restauração toda soma é conferida antes de gravar; nada que já exista é apagado.
 A nuvem só lê esta cópia: o Mac continua sendo a fonte (as alterações feitas na nuvem durante uma queda entram na fase do diário de alterações).
-Variáveis: HEIMDALL_R2_ENDPOINT, HEIMDALL_R2_BUCKET, HEIMDALL_R2_KEY_ID, HEIMDALL_R2_SECRET (as mesmas do backup) e HEIMDALL_CONTINUIDADE_SENHA.
+Variáveis: STUDIO_R2_ENDPOINT, STUDIO_R2_BUCKET, STUDIO_R2_KEY_ID, STUDIO_R2_SECRET (as mesmas do backup) e STUDIO_CONTINUIDADE_SENHA.
 """
 import hashlib
 import json
@@ -41,7 +41,7 @@ def ligado(env=None) -> bool:
 def modo_continuidade(env=None) -> bool:
     """True dentro do contêiner de continuidade: os serviços só leem a cópia e não rodam coletores nem vigias que gravariam no banco restaurado."""
     e = os.environ if env is None else env
-    return str(e.get("HEIMDALL_CONTINUIDADE_MODO", "0")).strip() == "1"
+    return str(e.get("STUDIO_CONTINUIDADE_MODO", "0")).strip() == "1"
 
 
 def arquivos(raiz: Path = PROJECT_DIR) -> list:
@@ -87,8 +87,8 @@ def _soma(b: bytes) -> str:
 def cliente_r2(env=None, cliente=None):
     """(cliente S3, bucket) do R2, ou (None, "") se faltar configuração."""
     e = os.environ if env is None else env
-    cfg = {k: e.get(v, "").strip() for k, v in (("endpoint", "HEIMDALL_R2_ENDPOINT"), ("bucket", "HEIMDALL_R2_BUCKET"),
-                                                ("key_id", "HEIMDALL_R2_KEY_ID"), ("secret", "HEIMDALL_R2_SECRET"))}
+    cfg = {k: e.get(v, "").strip() for k, v in (("endpoint", "STUDIO_R2_ENDPOINT"), ("bucket", "STUDIO_R2_BUCKET"),
+                                                ("key_id", "STUDIO_R2_KEY_ID"), ("secret", "STUDIO_R2_SECRET"))}
     if not all(cfg.values()):
         return None, ""
     if cliente is None:
@@ -110,12 +110,12 @@ def enviar(raiz: Path = PROJECT_DIR, env=None, cliente=None, agora=None) -> dict
     e = os.environ if env is None else env
     if not ligado(e):
         return {"ok": True, "desligado": True, "aviso": "STUDIO_CONTINUIDADE está desligado; nada foi enviado."}
-    senha = e.get("HEIMDALL_CONTINUIDADE_SENHA", "")
+    senha = e.get("STUDIO_CONTINUIDADE_SENHA", "")
     if not senha:
-        raise RuntimeError("falta HEIMDALL_CONTINUIDADE_SENHA no .env (rode: python3 studio_continuidade.py preparar)")
+        raise RuntimeError("falta STUDIO_CONTINUIDADE_SENHA no .env (rode: python3 studio_continuidade.py preparar)")
     c, bucket = cliente_r2(e, cliente)
     if c is None:
-        raise RuntimeError("faltam as variáveis HEIMDALL_R2_* no .env")
+        raise RuntimeError("faltam as variáveis STUDIO_R2_* no .env")
     antes = _ler_manifesto(c, bucket, senha).get("arquivos", {})
     novos, enviados, iguais = {}, [], []
     for rel in arquivos(raiz):
@@ -139,12 +139,12 @@ def enviar(raiz: Path = PROJECT_DIR, env=None, cliente=None, agora=None) -> dict
 def restaurar(destino: Path = PROJECT_DIR, env=None, cliente=None) -> dict:
     """Baixa, decifra e confere a última cópia, e grava em `destino`. Só grava depois de conferir tudo. Devolve {ok, quando, arquivos}."""
     e = os.environ if env is None else env
-    senha = e.get("HEIMDALL_CONTINUIDADE_SENHA", "")
+    senha = e.get("STUDIO_CONTINUIDADE_SENHA", "")
     if not senha:
-        raise RuntimeError("falta HEIMDALL_CONTINUIDADE_SENHA")
+        raise RuntimeError("falta STUDIO_CONTINUIDADE_SENHA")
     c, bucket = cliente_r2(e, cliente)
     if c is None:
-        raise RuntimeError("faltam as variáveis HEIMDALL_R2_*")
+        raise RuntimeError("faltam as variáveis STUDIO_R2_*")
     manifesto = _ler_manifesto(c, bucket, senha)
     if not manifesto.get("arquivos"):
         raise RuntimeError("não há cópia de continuidade no R2")
@@ -169,9 +169,9 @@ def restaurar(destino: Path = PROJECT_DIR, env=None, cliente=None) -> dict:
 def status(env=None, cliente=None) -> dict:
     e = os.environ if env is None else env
     c, bucket = cliente_r2(e, cliente)
-    if c is None or not e.get("HEIMDALL_CONTINUIDADE_SENHA"):
-        return {"ok": False, "erro": "configuração incompleta (HEIMDALL_R2_* e HEIMDALL_CONTINUIDADE_SENHA)"}
-    m = _ler_manifesto(c, bucket, e["HEIMDALL_CONTINUIDADE_SENHA"])
+    if c is None or not e.get("STUDIO_CONTINUIDADE_SENHA"):
+        return {"ok": False, "erro": "configuração incompleta (STUDIO_R2_* e STUDIO_CONTINUIDADE_SENHA)"}
+    m = _ler_manifesto(c, bucket, e["STUDIO_CONTINUIDADE_SENHA"])
     return {"ok": bool(m), "quando": m.get("quando", ""), "arquivos": sorted(m.get("arquivos", {}))}
 
 
@@ -190,10 +190,10 @@ def _env_atual() -> dict:
 
 
 def intervalo_s(env=None) -> int:
-    """Segundos entre dois envios automáticos: HEIMDALL_CONTINUIDADE_INTERVALO_MIN (padrão 60; mínimo 5; máximo 1440)."""
+    """Segundos entre dois envios automáticos: STUDIO_CONTINUIDADE_INTERVALO_MIN (padrão 60; mínimo 5; máximo 1440)."""
     e = _env_atual() if env is None else env
     try:
-        m = int(str(e.get("HEIMDALL_CONTINUIDADE_INTERVALO_MIN", INTERVALO_PADRAO_MIN)).strip())
+        m = int(str(e.get("STUDIO_CONTINUIDADE_INTERVALO_MIN", INTERVALO_PADRAO_MIN)).strip())
     except ValueError:
         m = INTERVALO_PADRAO_MIN
     return max(5, min(1440, m)) * 60
@@ -211,7 +211,7 @@ def uma_rodada(raiz: Path = PROJECT_DIR, env=None, cliente=None):
 
 
 def vigiar(dormir=time.sleep, rodadas=None) -> None:
-    """Laço do agente do Mac: envia à nuvem só os bancos que mudaram, a cada HEIMDALL_CONTINUIDADE_INTERVALO_MIN minutos, enquanto STUDIO_CONTINUIDADE=1."""
+    """Laço do agente do Mac: envia à nuvem só os bancos que mudaram, a cada STUDIO_CONTINUIDADE_INTERVALO_MIN minutos, enquanto STUDIO_CONTINUIDADE=1."""
     feitas = 0
     while rodadas is None or feitas < rodadas:
         r = uma_rodada()
@@ -224,15 +224,15 @@ def vigiar(dormir=time.sleep, rodadas=None) -> None:
 
 def _preparar() -> int:
     backup._carregar_env()
-    if os.environ.get("HEIMDALL_CONTINUIDADE_SENHA"):
+    if os.environ.get("STUDIO_CONTINUIDADE_SENHA"):
         print("A senha das cópias de continuidade já existe no .env.")
         return 0
     import studio_config
-    motivo = studio_config.salvar("HEIMDALL_CONTINUIDADE_SENHA", secrets.token_urlsafe(32))
+    motivo = studio_config.salvar("STUDIO_CONTINUIDADE_SENHA", secrets.token_urlsafe(32))
     if motivo:
         print("Não consegui gravar no .env:", motivo)
         return 1
-    print("Senha criada no .env (HEIMDALL_CONTINUIDADE_SENHA). Guarde também fora do Mac: sem ela a cópia não pode ser lida.")
+    print("Senha criada no .env (STUDIO_CONTINUIDADE_SENHA). Guarde também fora do Mac: sem ela a cópia não pode ser lida.")
     return 0
 
 

@@ -56,8 +56,8 @@ c.ARQUIVO.write_text("HEIMDALL_CLOUD_PORT='8010'\nHEIMDALL_CLOUD_HOSTS='cloud.st
 trocadas = c.renomear_antigas()
 lido = {d["nome"]: d["valor"] for d in c.ler()}
 confere("renomear_antigas: troca porta e endereços pelos nomes do Lab", lido.get("STUDIO_LAB_PORT") == "8010" and lido.get("STUDIO_LAB_HOSTS") == "lab.studiolibre.io,localhost" and "HEIMDALL_CLOUD_PORT" not in lido, str(lido))
-confere("renomear_antigas: senha e código continuam com o nome de sempre", lido.get("HEIMDALL_CLOUD_SENHA_HASH") == "x" and lido.get("HEIMDALL_CLOUD_TOTP_SEGREDO") == "y")
-confere("renomear_antigas: se o novo já existe, vale o novo e o antigo sai", lido.get("STUDIO_LAB_MAX_MB") == "9" and "HEIMDALL_CLOUD_MAX_MB" not in lido and len(trocadas) == 3, str(trocadas))
+confere("renomear_antigas: senha e código viram STUDIO_ACESSO_*", lido.get("STUDIO_ACESSO_SENHA_HASH") == "x" and lido.get("STUDIO_ACESSO_TOTP_SEGREDO") == "y" and "HEIMDALL_CLOUD_SENHA_HASH" not in lido)
+confere("renomear_antigas: se o novo já existe, vale o novo e o antigo sai", lido.get("STUDIO_LAB_MAX_MB") == "9" and "HEIMDALL_CLOUD_MAX_MB" not in lido and len(trocadas) == 5, str(trocadas))
 c.ARQUIVO.write_text("STUDIO_LAB_HOSTS='cloud.studiolibre.io,lab.studiolibre.io,localhost'\nSTUDIO_HUB_HOSTS=memory.studiolibre.io\nSTUDIO_NEWS_HOSTS='news.studiolibre.io'\n", encoding="utf-8")
 t2 = c.renomear_antigas()
 l2 = {d["nome"]: d["valor"] for d in c.ler()}
@@ -71,7 +71,7 @@ lido = {d["nome"]: d["valor"] for d in c.ler()}
 confere("variáveis do serviço Notes aposentado saem do .env; as demais ficam", sorted(rem) == ["STUDIO_NOTAS_HOSTS", "STUDIO_NOTAS_PORT"] and "STUDIO_NOTAS_PORT" not in lido and lido.get("STUDIO_NOTAS_RAIZ") == "Studio Hub" and lido.get("STUDIO_LAB_PORT") == "8010", str(lido))
 
 _op = c.opcoes_do_codigo()
-for _n in ("STUDIO_CONTINUIDADE", "HEIMDALL_CONTINUIDADE_SENHA", "HEIMDALL_CF_ALERTA_EMAIL"):
+for _n in ("STUDIO_CONTINUIDADE", "STUDIO_CONTINUIDADE_SENHA", "STUDIO_CF_ALERTA_EMAIL"):
     confere(f"catálogo inclui {_n}", _n in _op)
 confere("senha da continuidade é segredo", c.e_segredo("HEIMDALL_CONTINUIDADE_SENHA"))
 print("\nTUDO OK" if not falhas else f"\n{falhas} FALHA(S)")

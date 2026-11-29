@@ -191,7 +191,7 @@ FONTES = {"fontes": [
 os.environ.update({
     "STUDIO_DB_DIR": str(RAIZ / "banco"), "STUDIO_NEWS_FONTES": str(RAIZ / "fontes.json"), "STUDIO_NEWS_RSS_TOKEN": TOKEN,
     "STUDIO_NEWS_LLM_URL": f"http://127.0.0.1:{P_LLM}/v1/chat/completions", "LITELLM_MASTER_KEY": CHAVE_LLM,
-    "STUDIO_NEWS_RESUMOS_POR_CICLO": "6", "HEIMDALL_CLOUD_TOTP_SEGREDO": SEGREDO, "NO_PROXY": "127.0.0.1,localhost", "no_proxy": "127.0.0.1,localhost",
+    "STUDIO_NEWS_RESUMOS_POR_CICLO": "6", "STUDIO_ACESSO_TOTP_SEGREDO": SEGREDO, "NO_PROXY": "127.0.0.1,localhost", "no_proxy": "127.0.0.1,localhost",
     "STUDIO_NEWS_MODELO": "modelo-de-teste", "STUDIO_NEWS_URL": "https://news.exemplo.test", "STUDIO_NEWS_FUSO": "America/Sao_Paulo",
 })
 sys.path.insert(0, str(RAIZ))

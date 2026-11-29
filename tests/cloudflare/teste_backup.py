@@ -112,7 +112,7 @@ ok(len(B.listar(env)[next(iter(B.listar(env)))]) <= 20, "a pasta é podada pela 
 
 # 5. R2 simulado + pasta; falha de um destino não impede o outro
 s3 = FakeS3()
-env2 = dict(env, HEIMDALL_R2_ENDPOINT="https://x", HEIMDALL_R2_BUCKET="b", HEIMDALL_R2_KEY_ID="k", HEIMDALL_R2_SECRET="s")
+env2 = dict(env, STUDIO_R2_ENDPOINT="https://x", STUDIO_R2_BUCKET="b", STUDIO_R2_KEY_ID="k", STUDIO_R2_SECRET="s")
 r = B.fazer(env2, cliente_r2=s3, agora=base + timedelta(days=100))
 ok(r["ok"] and r["nome"] in s3.o and len(r["destinos"]) == 2, "envia ao R2 e à pasta")
 ok(b"Teste" not in s3.o[r["nome"]], "o que vai ao R2 está criptografado")

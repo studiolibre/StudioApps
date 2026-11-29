@@ -48,8 +48,8 @@ def banco(p, linhas):
     con.close()
 
 
-ENV = {"STUDIO_CONTINUIDADE": "1", "HEIMDALL_CONTINUIDADE_SENHA": "senha-de-teste", "HEIMDALL_R2_ENDPOINT": "https://x", "HEIMDALL_R2_BUCKET": "b",
-       "HEIMDALL_R2_KEY_ID": "k", "HEIMDALL_R2_SECRET": "s"}
+ENV = {"STUDIO_CONTINUIDADE": "1", "STUDIO_CONTINUIDADE_SENHA": "senha-de-teste", "STUDIO_R2_ENDPOINT": "https://x", "STUDIO_R2_BUCKET": "b",
+       "STUDIO_R2_KEY_ID": "k", "STUDIO_R2_SECRET": "s"}
 raiz = Path(tempfile.mkdtemp())
 banco(raiz / "db" / "heimdall.db", ["segredo-de-saude-123"])
 banco(raiz / "finance" / "financas.db", ["saldo-9999"])
@@ -78,13 +78,13 @@ confere("só o banco que mudou é reenviado", r["enviados"] == ["finance/financa
 # envio automático (agente do Mac)
 s3a = S3Falso()
 confere("envio automático desligado não faz nada", hc.uma_rodada(raiz, dict(ENV, STUDIO_CONTINUIDADE="0"), s3a) is None and s3a.puts == 0)
-confere("dentro do contêiner de continuidade não envia", hc.uma_rodada(raiz, dict(ENV, HEIMDALL_CONTINUIDADE_MODO="1"), s3a) is None and s3a.puts == 0)
+confere("dentro do contêiner de continuidade não envia", hc.uma_rodada(raiz, dict(ENV, STUDIO_CONTINUIDADE_MODO="1"), s3a) is None and s3a.puts == 0)
 ra = hc.uma_rodada(raiz, ENV, s3a)
 confere("envio automático manda o que mudou", ra["ok"] and sorted(ra["enviados"]) == ["db/heimdall.db", "finance/financas.db"], ra)
 confere("envio automático seguinte não reenvia o que não mudou", hc.uma_rodada(raiz, ENV, s3a)["enviados"] == [])
-confere("falha no envio automático vira resultado, não exceção", hc.uma_rodada(raiz, dict(ENV, HEIMDALL_CONTINUIDADE_SENHA=""), s3a)["ok"] is False)
-confere("intervalo: padrão 60 min, mínimo 5, máximo 1440, valor ruim volta ao padrão", hc.intervalo_s({}) == 3600 and hc.intervalo_s({"HEIMDALL_CONTINUIDADE_INTERVALO_MIN": "1"}) == 300
-        and hc.intervalo_s({"HEIMDALL_CONTINUIDADE_INTERVALO_MIN": "99999"}) == 86400 and hc.intervalo_s({"HEIMDALL_CONTINUIDADE_INTERVALO_MIN": "x"}) == 3600)
+confere("falha no envio automático vira resultado, não exceção", hc.uma_rodada(raiz, dict(ENV, STUDIO_CONTINUIDADE_SENHA=""), s3a)["ok"] is False)
+confere("intervalo: padrão 60 min, mínimo 5, máximo 1440, valor ruim volta ao padrão", hc.intervalo_s({}) == 3600 and hc.intervalo_s({"STUDIO_CONTINUIDADE_INTERVALO_MIN": "1"}) == 300
+        and hc.intervalo_s({"STUDIO_CONTINUIDADE_INTERVALO_MIN": "99999"}) == 86400 and hc.intervalo_s({"STUDIO_CONTINUIDADE_INTERVALO_MIN": "x"}) == 3600)
 _dormiu = []
 _real = hc.uma_rodada
 hc.uma_rodada = lambda *a, **k: None   # o laço do teste nunca envia nada de verdade
@@ -101,7 +101,7 @@ confere("restauração devolve os dados do Mac", rr["ok"] and linhas == ["saldo-
 confere("a cópia restaurada passa na integridade", sqlite3.connect(destino / "db" / "heimdall.db").execute("PRAGMA integrity_check").fetchone()[0] == "ok")
 
 try:
-    hc.restaurar(Path(tempfile.mkdtemp()), dict(ENV, HEIMDALL_CONTINUIDADE_SENHA="outra"), s3)
+    hc.restaurar(Path(tempfile.mkdtemp()), dict(ENV, STUDIO_CONTINUIDADE_SENHA="outra"), s3)
     confere("senha errada não restaura", False)
 except Exception:  # noqa: BLE001
     confere("senha errada não restaura", True)
@@ -121,7 +121,7 @@ except RuntimeError as ex:
 st = hc.status(ENV, s3)
 confere("status mostra a data e os arquivos", st["ok"] and st["quando"] and "finance/financas.db" in st["arquivos"], st)
 try:
-    hc.enviar(raiz, dict(ENV, HEIMDALL_CONTINUIDADE_SENHA=""), s3)
+    hc.enviar(raiz, dict(ENV, STUDIO_CONTINUIDADE_SENHA=""), s3)
     confere("sem senha o envio falha", False)
 except RuntimeError:
     confere("sem senha o envio falha", True)

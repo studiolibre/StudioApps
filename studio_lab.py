@@ -22,7 +22,7 @@ Configuração (tudo no .env):
     python3 studio_lab.py                   sobe o painel (o start_studio.sh faz isso sozinho se houver senha e código)
 
 Variáveis opcionais: STUDIO_LAB_PORT (8010), STUDIO_LAB_HOST (127.0.0.1), STUDIO_LAB_ENDPOINT
-(http://127.0.0.1:4566), STUDIO_LAB_HOSTS (lab.studiolibre.io,localhost,127.0.0.1), HEIMDALL_CLOUD_SESSAO_HORAS (8),
+(http://127.0.0.1:4566), STUDIO_LAB_HOSTS (lab.studiolibre.io,localhost,127.0.0.1), STUDIO_ACESSO_SESSAO_HORAS (8),
 STUDIO_LAB_MAX_MB (50, tamanho máximo de envio ao S3).
 
 Usa a biblioteca padrão do Python e o boto3 (já está no requirements.txt).
@@ -87,9 +87,9 @@ ENDPOINT = os.environ.get("STUDIO_LAB_ENDPOINT", "http://127.0.0.1:4566").rstrip
 REGIAO = os.environ.get("STUDIO_LAB_REGIAO", "us-east-1")
 HOSTS_OK = {h.strip().lower() for h in os.environ.get("STUDIO_LAB_HOSTS", "lab.studiolibre.io,localhost,127.0.0.1").split(",") if h.strip()}
 HOSTS_OK |= __import__("studio_links").hosts_padrao("lab")
-SENHA_HASH = os.environ.get("HEIMDALL_CLOUD_SENHA_HASH", "")
-TOTP_SEGREDO = os.environ.get("HEIMDALL_CLOUD_TOTP_SEGREDO", "")
-SESSAO_SEG = int(float(os.environ.get("HEIMDALL_CLOUD_SESSAO_HORAS", "8")) * 3600)
+SENHA_HASH = os.environ.get("STUDIO_ACESSO_SENHA_HASH", "")
+TOTP_SEGREDO = os.environ.get("STUDIO_ACESSO_TOTP_SEGREDO", "")
+SESSAO_SEG = int(float(os.environ.get("STUDIO_ACESSO_SESSAO_HORAS", "8")) * 3600)
 OCIOSA_SEG = 2 * 3600  # sem usar por 2 horas, a sessão cai
 MAX_ENVIO = int(float(os.environ.get("STUDIO_LAB_MAX_MB", "50")) * 1024 * 1024)
 ITERACOES = 600_000
@@ -292,7 +292,7 @@ def encerrar_sessao(token: str) -> None:
 def entrada_por_access(cabecalhos, servico: str = None):
     """Sessão nova se o pedido trouxe um token válido do Cloudflare Access (aprovado no Microsoft Authenticator); senão None.
     Dono: sessão de todos os painéis. Convidado: sessão só do serviço liberado para ele.
-    Desligado por padrão: só vale com HEIMDALL_CFACCESS_EQUIPE, _AUD e _EMAILS no .env (ver studio_cfaccess.py)."""
+    Desligado por padrão: só vale com STUDIO_CFACCESS_EQUIPE, _AUD e _EMAILS no .env (ver studio_cfaccess.py)."""
     try:
         import studio_cfaccess as cfa
         email, papel = cfa.identificar(cabecalhos, servico)
@@ -1396,13 +1396,13 @@ def definir_acesso(modo: str) -> None:
             sys.exit("Senha curta demais. Use pelo menos 14 caracteres (uma frase longa serve). Nada foi gravado.")
         if getpass.getpass("Repita a senha: ") != s1:
             sys.exit("As senhas não são iguais. Nada foi gravado.")
-        pares["HEIMDALL_CLOUD_SENHA_HASH"] = hash_senha(s1)
+        pares["STUDIO_ACESSO_SENHA_HASH"] = hash_senha(s1)
     segredo = ""
     if modo in ("tudo", "codigo"):
         segredo = novo_segredo_totp()
-        pares["HEIMDALL_CLOUD_TOTP_SEGREDO"] = segredo
+        pares["STUDIO_ACESSO_TOTP_SEGREDO"] = segredo
     env_gravar(pares)
-    print("Gravado no .env (permissão 600)." + (" A senha fica guardada só como hash." if "HEIMDALL_CLOUD_SENHA_HASH" in pares else ""))
+    print("Gravado no .env (permissão 600)." + (" A senha fica guardada só como hash." if "STUDIO_ACESSO_SENHA_HASH" in pares else ""))
     if modo == "senha":
         print("O código de 6 dígitos continua o mesmo.")
     if segredo:

@@ -61,7 +61,7 @@ confere("avisos escapam HTML", !W.aviso('<script>x</script>').includes("<script>
 // --- páginas de fora do ar, painel e Access ---
 macStatus = 200;
 const FORA = JSON.stringify({ "chat.x.tech": "Chat" });
-const envN = (extra = {}) => env({ FORA, PAINEL: "controls.x.tech", HEIMDALL_CFACCESS_AUD: "aud1", HEIMDALL_CFACCESS_EQUIPE: "equipe", ...extra });
+const envN = (extra = {}) => env({ FORA, PAINEL: "controls.x.tech", STUDIO_CFACCESS_AUD: "aud1", STUDIO_CFACCESS_EQUIPE: "equipe", ...extra });
 W.reiniciarMemoria();
 r = await W.default.fetch(pedir("https://chat.x.tech/"), envN(), ctx);
 confere("chat com o Mac no ar é repassado", (await r.text()) === "do mac");
@@ -89,8 +89,8 @@ confere("Access: token vencido é recusado", !(await W.verificarAccess(await com
 const outra = await crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign", "verify"]);
 const falso = pedir("https://controls.x.tech/", { headers: { "Cf-Access-Jwt-Assertion": await jwt({ aud: ["aud1"], exp: futuro }, outra.privateKey) } });
 confere("Access: assinatura falsa é recusada", !(await W.verificarAccess(falso, eA, buscaCerts)));
-confere("Access: nome de equipe com formato estranho é recusado (nada de endereço fora de cloudflareaccess.com)", !(await W.verificarAccess(await comJwt({ aud: ["aud1"], exp: futuro }), envN({ HEIMDALL_CFACCESS_EQUIPE: "evil.com/x" }), buscaCerts)));
-confere("Access: sem cabeçalho ou sem configuração é recusado", !(await W.verificarAccess(pedir("https://controls.x.tech/"), eA, buscaCerts)) && !(await W.verificarAccess(await comJwt({ aud: ["aud1"], exp: futuro }), envN({ HEIMDALL_CFACCESS_AUD: "" }), buscaCerts)));
+confere("Access: nome de equipe com formato estranho é recusado (nada de endereço fora de cloudflareaccess.com)", !(await W.verificarAccess(await comJwt({ aud: ["aud1"], exp: futuro }), envN({ STUDIO_CFACCESS_EQUIPE: "evil.com/x" }), buscaCerts)));
+confere("Access: sem cabeçalho ou sem configuração é recusado", !(await W.verificarAccess(pedir("https://controls.x.tech/"), eA, buscaCerts)) && !(await W.verificarAccess(await comJwt({ aud: ["aud1"], exp: futuro }), envN({ STUDIO_CFACCESS_AUD: "" }), buscaCerts)));
 
 // painel
 W.reiniciarMemoria(); macLanca = true;
@@ -122,7 +122,7 @@ confere("POST do Controls do Mac passa direto ao Mac", (await r.text()) === "do 
 // consumo do mês
 W.reiniciarMemoria();
 const respPaygo = (corpo, status = 200) => async (url, init) => { respPaygo.visto = { url, auth: init.headers.Authorization }; return new Response(JSON.stringify(corpo), { status }); };
-let cm = await W.consumoMes({ HEIMDALL_CF_LEITURA_TOKEN: "tk", CLOUDFLARE_ACCOUNT_ID: "ct" }, respPaygo({ result: [
+let cm = await W.consumoMes({ STUDIO_CF_LEITURA_TOKEN: "tk", CLOUDFLARE_ACCOUNT_ID: "ct" }, respPaygo({ result: [
   { ServiceName: "Workers Standard", BilledCost: 5 }, { ServiceName: "Containers", BilledCost: 1.25 }, { ServiceName: "Containers", BilledCost: 0.5 }] }));
 confere("consumo: soma por serviço, ordena e traz o teto", cm.ok && cm.total === 6.75 && cm.itens[0].servico === "Workers Standard" && cm.itens[1].custo === 1.75 && cm.teto === 15, JSON.stringify(cm));
 confere("consumo: usa a conta e o token de leitura", respPaygo.visto.url.includes("/accounts/ct/billing/usage/paygo") && respPaygo.visto.auth === "Bearer tk");
@@ -132,15 +132,17 @@ confere("consumo: perto do teto avisa", W.blocoConsumo({ ok: true, total: 13, it
 W.reiniciarMemoria();
 confere("consumo: sem token explica o que falta", (await W.consumoMes({}, respPaygo({}))).erro.includes("não configurado"));
 W.reiniciarMemoria();
-confere("consumo: 403 vira aviso de permissão", (await W.consumoMes({ HEIMDALL_CF_LEITURA_TOKEN: "tk", CLOUDFLARE_ACCOUNT_ID: "ct" }, respPaygo({}, 403))).erro.includes("Faturamento"));
+confere("consumo: 403 vira aviso de permissão", (await W.consumoMes({ STUDIO_CF_LEITURA_TOKEN: "tk", CLOUDFLARE_ACCOUNT_ID: "ct" }, respPaygo({}, 403))).erro.includes("Faturamento"));
 W.reiniciarMemoria();
-confere("consumo: API não liberada (404) explica sem inventar valor", (await W.consumoMes({ HEIMDALL_CF_LEITURA_TOKEN: "tk", CLOUDFLARE_ACCOUNT_ID: "ct" }, respPaygo({}, 404))).erro.includes("beta"));
+confere("consumo: API não liberada (404) explica sem inventar valor", (await W.consumoMes({ STUDIO_CF_LEITURA_TOKEN: "tk", CLOUDFLARE_ACCOUNT_ID: "ct" }, respPaygo({}, 404))).erro.includes("beta"));
 W.reiniciarMemoria();
 confere("o token de leitura não é repassado ao contêiner", !fonte.slice(fonte.indexOf("const SEGREDOS"), fonte.indexOf("const PORTA_SAUDE")).includes("LEITURA_TOKEN"));
 // avisos da Cloudflare
 W.reiniciarMemoria();
 const respAv = (corpo, status = 200) => async (url, init) => { respAv.url = url; return new Response(JSON.stringify(corpo), { status }); };
-const E2 = { HEIMDALL_CF_LEITURA_TOKEN: "tk", CLOUDFLARE_ACCOUNT_ID: "ct" };
+const E2 = { STUDIO_CF_LEITURA_TOKEN: "tk", CLOUDFLARE_ACCOUNT_ID: "ct" };
+confere("segredo com o nome antigo (HEIMDALL_*) ainda vale até a troca", (await W.avisosCloudflare({ HEIMDALL_CF_LEITURA_TOKEN: "tk", CLOUDFLARE_ACCOUNT_ID: "ct" }, respAv({ result: [] }))).ok);
+W.reiniciarMemoria();
 let av = await W.avisosCloudflare(E2, respAv({ result: [
   { name: "Origem fora", alert_type: "health_check_status_notification", alert_body: "O Mac <b>caiu</b>", sent: "2026-11-23T21:00:00Z" },
   { alert_type: "universal_ssl_event_type", sent: "2026-11-23T22:00:00Z", description: "Certificado" }] }));

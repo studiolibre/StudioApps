@@ -135,23 +135,20 @@ def remover(nome: str) -> str:
     return ""
 
 
-# Nomes que mudaram: o Cloud virou Lab (23/11/2026). A senha, o código e a duração da sessão (HEIMDALL_CLOUD_SENHA_HASH, _TOTP_SEGREDO e _SESSAO_HORAS)
-# servem a todos os sites e mantêm o nome.
+# Nomes que mudaram: o Cloud virou Lab (23/11/2026) e a senha, o código e a duração da sessão, que servem a todos os sites, viraram STUDIO_ACESSO_*.
 RENOMEADAS = {f"HEIMDALL_CLOUD_{x}": f"STUDIO_LAB_{x}" for x in ("HOST", "PORT", "ENDPOINT", "REGIAO", "HOSTS", "MAX_MB")}
-
-
-MANTER_HEIMDALL = ("CFACCESS_", "CF_", "R2_", "CLOUD_", "CONTINUIDADE_")   # nomes que o Worker e o GitHub também conhecem: só trocam na fase 4 da renomeação
+RENOMEADAS.update({f"{p}_CLOUD_{x}": f"STUDIO_ACESSO_{x}" for p in ("HEIMDALL", "STUDIO") for x in ("SENHA_HASH", "TOTP_SEGREDO", "SESSAO_HORAS")})
 
 
 def novo_nome(nome: str) -> str:
     """O nome novo de uma variável do .env, ou "" se ela não muda. HEIMDALL_X vira STUDIO_X; MEMORY e LIBRARY viram HUB (Studio Hub);
-    os nomes de MANTER_HEIMDALL ficam como estão, salvo os do Lab em RENOMEADAS."""
+    as senhas e os endereços do Cloud seguem RENOMEADAS."""
     if nome in RENOMEADAS:
         return RENOMEADAS[nome]
     if not nome.startswith("HEIMDALL_"):
         return ""
     resto = nome[len("HEIMDALL_"):]
-    if not resto or resto.startswith(MANTER_HEIMDALL):
+    if not resto:
         return ""
     for velho in ("MEMORY", "LIBRARY"):
         if resto == velho or resto.startswith(velho + "_"):
@@ -230,8 +227,8 @@ def e_segredo(nome: str) -> bool:
 
 # Opções que não valem mais: não aparecem na lista de Ajustes (quem ainda as tem no .env pode apagá-las à mão ou deixar).
 OBSOLETAS = {"STUDIO_WEBUI_SEM_SENHA"}
-PREFIXOS = ("STUDIO_", "HEIMDALL_")   # HEIMDALL_ só nos nomes que o Worker e o GitHub também conhecem (CFACCESS, CF, R2, CLOUD, CONTINUIDADE), até a fase 4
-_SH_SIMPLES = re.compile(r"\$\{?((?:STUDIO|HEIMDALL)_[A-Z0-9_]+)")
+PREFIXOS = ("STUDIO_",)
+_SH_SIMPLES = re.compile(r"\$\{?(STUDIO_[A-Z0-9_]+)")
 _cache = {"quando": 0.0, "dados": {}}
 
 
@@ -245,7 +242,7 @@ def _padrao_legivel(bruto) -> str:
 
 
 def opcoes_do_codigo() -> dict:
-    """{NOME: valor padrão} das variáveis HEIMDALL_* que os scripts do StudioLibre leem. Guardado por 60 s."""
+    """{NOME: valor padrão} das variáveis STUDIO_* que os scripts do StudioLibre leem. Guardado por 60 s."""
     if time.time() - _cache["quando"] < 60 and _cache["dados"]:
         return _cache["dados"]
     achadas: dict = {}

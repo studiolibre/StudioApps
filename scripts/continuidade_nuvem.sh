@@ -7,7 +7,7 @@
 #   ligar      reimplanta com CONTINUIDADE=1
 cd "$(dirname "$0")/.."
 CONFIG=wrangler.jsonc   # relativo à pasta cloudflare/continuity, onde o Wrangler roda (assim ele não lê o .env da raiz, que tem o CLOUDFLARE_API_TOKEN restrito)
-NOMES="HEIMDALL_CONTINUIDADE_SENHA HEIMDALL_R2_ENDPOINT HEIMDALL_R2_BUCKET HEIMDALL_R2_KEY_ID HEIMDALL_R2_SECRET HEIMDALL_CLOUD_SENHA_HASH HEIMDALL_CLOUD_TOTP_SEGREDO HEIMDALL_CLOUD_SESSAO_HORAS HEIMDALL_CFACCESS_AUD HEIMDALL_CFACCESS_EMAILS HEIMDALL_CFACCESS_EQUIPE HEIMDALL_CFACCESS_CONVIDADOS HEIMDALL_CF_LEITURA_TOKEN CLOUDFLARE_ACCOUNT_ID"
+NOMES="STUDIO_CONTINUIDADE_SENHA STUDIO_R2_ENDPOINT STUDIO_R2_BUCKET STUDIO_R2_KEY_ID STUDIO_R2_SECRET STUDIO_ACESSO_SENHA_HASH STUDIO_ACESSO_TOTP_SEGREDO STUDIO_ACESSO_SESSAO_HORAS STUDIO_CFACCESS_AUD STUDIO_CFACCESS_EMAILS STUDIO_CFACCESS_EQUIPE STUDIO_CFACCESS_CONVIDADOS STUDIO_CF_LEITURA_TOKEN CLOUDFLARE_ACCOUNT_ID"
 lerenv() { grep -E "^$1=" .env 2>/dev/null | tail -1 | cut -d= -f2- | sed -e "s/^['\"]//" -e "s/['\"]$//"; }
 PY=venv/bin/python; [ -x "$PY" ] || PY=python3   # o mesmo Python do StudioLibre (tem boto3 e cryptography)
 # O Wrangler usa o login da sua conta (npx wrangler login). O CLOUDFLARE_API_TOKEN do shell é um token restrito (faturamento, análises) e não tem permissão de Workers, por isso é ignorado aqui.

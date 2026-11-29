@@ -40,7 +40,7 @@ def carregar_env() -> None:
             continue
         chave, valor = linha.split("=", 1)
         chave, valor = chave.strip(), valor.strip()
-        if not chave.startswith(("STUDIO_ACCOUNT_", "HEIMDALL_CFACCESS_")):
+        if not chave.startswith(("STUDIO_ACCOUNT_", "STUDIO_CFACCESS_")):
             continue
         if len(valor) >= 2 and valor[0] == valor[-1] and valor[0] in "'\"":
             valor = valor[1:-1]

@@ -51,9 +51,9 @@ def politicas(env: dict = None, abrir=None) -> dict:
 
 def consumo(env: dict = None, abrir=None) -> dict:
     """Consumo faturável do mês corrente (API de uso da Cloudflare, beta): {ok, total, itens: [{servico, custo}], teto} ou {ok: False, erro}.
-    Usa o token de leitura HEIMDALL_CF_LEITURA_TOKEN, ou o CLOUDFLARE_API_TOKEN se o de leitura não existir."""
+    Usa o token de leitura STUDIO_CF_LEITURA_TOKEN, ou o CLOUDFLARE_API_TOKEN se o de leitura não existir."""
     e = _env() if env is None else env
-    token = (e.get("HEIMDALL_CF_LEITURA_TOKEN") or e.get("CLOUDFLARE_API_TOKEN") or "").strip()
+    token = (e.get("STUDIO_CF_LEITURA_TOKEN") or e.get("CLOUDFLARE_API_TOKEN") or "").strip()
     conta = e.get("CLOUDFLARE_ACCOUNT_ID", "").strip()
     if not token or not conta:
         return {"ok": False, "erro": "Faltam o token e CLOUDFLARE_ACCOUNT_ID no .env."}
@@ -77,7 +77,7 @@ def consumo(env: dict = None, abrir=None) -> dict:
 def avisos(env: dict = None, abrir=None, limite: int = 15) -> dict:
     """Últimos avisos enviados pela Cloudflare à conta (histórico de notificações: queda, certificado, erro). Token: Conta, Notificações, Leitura."""
     e = _env() if env is None else env
-    token = (e.get("HEIMDALL_CF_LEITURA_TOKEN") or e.get("CLOUDFLARE_API_TOKEN") or "").strip()
+    token = (e.get("STUDIO_CF_LEITURA_TOKEN") or e.get("CLOUDFLARE_API_TOKEN") or "").strip()
     conta = e.get("CLOUDFLARE_ACCOUNT_ID", "").strip()
     if not token or not conta:
         return {"ok": False, "erro": "Faltam o token e CLOUDFLARE_ACCOUNT_ID no .env."}
@@ -100,7 +100,7 @@ def avisos(env: dict = None, abrir=None, limite: int = 15) -> dict:
 def estado(env: dict = None, abrir=None, cliente=None, com_nuvem: bool = True) -> dict:
     """Tudo o que a aba mostra. Cada parte falha sozinha, sem derrubar a página."""
     e = _env() if env is None else env
-    saida = {"ligado": continuidade.ligado(e), "senha": bool(e.get("HEIMDALL_CONTINUIDADE_SENHA")), "painel": PAINEL_NUVEM, "teto": TETO_MENSAL}
+    saida = {"ligado": continuidade.ligado(e), "senha": bool(e.get("STUDIO_CONTINUIDADE_SENHA")), "painel": PAINEL_NUVEM, "teto": TETO_MENSAL}
     try:
         saida["copia"] = continuidade.status({**e, "STUDIO_CONTINUIDADE": "1"}, cliente) if saida["senha"] else {"ok": False, "erro": "A senha da continuidade ainda não foi criada (studio continuity --prepare)."}
     except Exception as ex:  # a nuvem pode estar fora; a página continua

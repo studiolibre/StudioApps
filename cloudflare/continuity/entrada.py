@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Ponto de entrada do contêiner de continuidade: restaura a última cópia dos bancos, sobe os sites que não dependem do Mac e responde /health na porta 8080.
 
-Roda dentro da imagem (/app). Os sites sobem em modo de leitura (HEIMDALL_CONTINUIDADE_MODO=1): sem coletores nem vigias que gravariam no banco restaurado.
+Roda dentro da imagem (/app). Os sites sobem em modo de leitura (STUDIO_CONTINUIDADE_MODO=1): sem coletores nem vigias que gravariam no banco restaurado.
 Se a restauração falhar, sai com erro: o Worker de entrada mostra a página de indisponibilidade em vez de servir dados vazios.
 """
 import os
@@ -49,12 +49,12 @@ def _servir_saude() -> None:
 
 
 def subir(modulo: str, var: str, porta: int) -> subprocess.Popen:
-    env = dict(os.environ, **{var: str(porta), "HEIMDALL_CONTINUIDADE_MODO": "1"})
+    env = dict(os.environ, **{var: str(porta), "STUDIO_CONTINUIDADE_MODO": "1"})
     return subprocess.Popen([sys.executable, str(RAIZ / modulo)], cwd=str(RAIZ), env=env)
 
 
 def main() -> int:
-    os.environ["HEIMDALL_CONTINUIDADE_MODO"] = "1"
+    os.environ["STUDIO_CONTINUIDADE_MODO"] = "1"
     threading.Thread(target=_servir_saude, daemon=True).start()
     import studio_continuidade as hc
     try:

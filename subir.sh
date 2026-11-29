@@ -91,7 +91,7 @@ montar_lista() {
     EMU_SOB_DEMANDA=0
     if [ "${STUDIO_AWS_EMULATOR_INICIO:-demanda}" = "demanda" ] && docker ps -a --format '{{.Names}}' 2>/dev/null | grep -qE '^(localstack|moto)$'; then EMU_SOB_DEMANDA=1; fi
     case "${STUDIO_AWS_EMULATOR:-auto}" in off) ;; *) [ "$EMU_SOB_DEMANDA" = "1" ] || LISTA+=("Emulador de AWS|tcp|4566") ;; esac
-    if [ -n "$HEIMDALL_CLOUD_SENHA_HASH" ] && [ -n "$HEIMDALL_CLOUD_TOTP_SEGREDO" ]; then
+    if [ -n "$STUDIO_ACESSO_SENHA_HASH" ] && [ -n "$STUDIO_ACESSO_TOTP_SEGREDO" ]; then
         case "${STUDIO_AWS_EMULATOR:-auto}" in off) ;; *) LISTA+=("Studio Lab|http|http://127.0.0.1:${STUDIO_LAB_PORT:-8010}/saude") ;; esac
         [ "${STUDIO_LEARN:-0}" = "1" ] && LISTA+=("Studio Learn|http|http://127.0.0.1:${STUDIO_LEARN_PORT:-8019}/saude")
         [ "${STUDIO_TRADING:-0}" = "1" ] && LISTA+=("Studio Trading|http|http://127.0.0.1:${STUDIO_TRADING_PORT:-8020}/saude")

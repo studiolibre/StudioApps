@@ -14,8 +14,8 @@ cada um na subpasta com o nome dele (learn/, financas/; para uma pessoa, people/
 Configuração (no .env, nunca no Git):
     STUDIO_BACKUP_SENHA   senha das cópias (gerada por:  python3 studio_backup.py preparar)
     STUDIO_BACKUP_DESTINO pasta de destino (opcional), ex.: ~/Library/Mobile Documents/com~apple~CloudDocs/Heimdall-backup
-    HEIMDALL_R2_ENDPOINT    https://<id da conta>.r2.cloudflarestorage.com   (opcional, junto com as três abaixo)
-    HEIMDALL_R2_BUCKET, HEIMDALL_R2_KEY_ID, HEIMDALL_R2_SECRET
+    STUDIO_R2_ENDPOINT    https://<id da conta>.r2.cloudflarestorage.com   (opcional, junto com as três abaixo)
+    STUDIO_R2_BUCKET, STUDIO_R2_KEY_ID, STUDIO_R2_SECRET
 
 Uso:
     python3 studio_backup.py preparar            gera a senha no .env (se ainda não existir)
@@ -172,8 +172,8 @@ def destinos(env=None, cliente_r2=None):
     lista = []
     if e.get("STUDIO_BACKUP_DESTINO", "").strip():
         lista.append(DestinoPasta(e["STUDIO_BACKUP_DESTINO"].strip()))
-    r2 = {"endpoint": e.get("HEIMDALL_R2_ENDPOINT", "").strip(), "bucket": e.get("HEIMDALL_R2_BUCKET", "").strip(),
-          "key_id": e.get("HEIMDALL_R2_KEY_ID", "").strip(), "secret": e.get("HEIMDALL_R2_SECRET", "").strip()}
+    r2 = {"endpoint": e.get("STUDIO_R2_ENDPOINT", "").strip(), "bucket": e.get("STUDIO_R2_BUCKET", "").strip(),
+          "key_id": e.get("STUDIO_R2_KEY_ID", "").strip(), "secret": e.get("STUDIO_R2_SECRET", "").strip()}
     if all(r2.values()):
         lista.append(DestinoR2(r2, cliente_r2))
     return lista
@@ -325,7 +325,7 @@ def fazer(env=None, cliente_r2=None, agora=None):
         raise RuntimeError("falta STUDIO_BACKUP_SENHA no .env (rode: python3 studio_backup.py preparar)")
     dests = destinos(e, cliente_r2)
     if not dests:
-        raise RuntimeError("nenhum destino configurado (STUDIO_BACKUP_DESTINO ou as variáveis HEIMDALL_R2_*)")
+        raise RuntimeError("nenhum destino configurado (STUDIO_BACKUP_DESTINO ou as variáveis STUDIO_R2_*)")
     with _trava:
         agora = agora or datetime.now()
         nome = f"heimdall-{agora:%Y-%m-%dT%H%M}{EXT}"

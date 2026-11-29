@@ -16,12 +16,12 @@ def definir(nome, valor):
     linhas.append(f"{nome}={valor}")
 definir("STUDIO_TRADING", "1")
 definir("STUDIO_HUB", "1")
-atual = next((l.split("=", 1)[1].strip().strip("\"'") for l in linhas if l.startswith("HEIMDALL_CFACCESS_AUD=")), "")
+atual = next((l.split("=", 1)[1].strip().strip("\"'") for l in linhas if l.startswith("STUDIO_CFACCESS_AUD=")), "")
 lista = [x for x in atual.split(",") if x]
 for a in AUDS:
     if a not in lista:
         lista.append(a)
-definir("HEIMDALL_CFACCESS_AUD", ",".join(lista))
+definir("STUDIO_CFACCESS_AUD", ",".join(lista))
 open(".env", "w", encoding="utf-8").write("\n".join(linhas) + "\n")
 print("Trading e Hub ligados e identificadores do Access gravados.")
 PY

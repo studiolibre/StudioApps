@@ -9,13 +9,13 @@ e, estando tudo certo, abrem a sessão sem pedir senha nem código de 6 dígitos
 
 Fica DESLIGADO até você preencher três valores no .env:
 
-    HEIMDALL_CFACCESS_EQUIPE   nome da equipe no Cloudflare Zero Trust (a parte antes de .cloudflareaccess.com)
-    HEIMDALL_CFACCESS_AUD      "AUD tag" do aplicativo do Access; com mais de um aplicativo, separe as tags por vírgula
-    HEIMDALL_CFACCESS_EMAILS   e-mails de dono (entram em todos os painéis), separados por vírgula
+    STUDIO_CFACCESS_EQUIPE   nome da equipe no Cloudflare Zero Trust (a parte antes de .cloudflareaccess.com)
+    STUDIO_CFACCESS_AUD      "AUD tag" do aplicativo do Access; com mais de um aplicativo, separe as tags por vírgula
+    STUDIO_CFACCESS_EMAILS   e-mails de dono (entram em todos os painéis), separados por vírgula
 
 Opcional, para outras pessoas com acesso só a alguns painéis (use os nomes lab, notas, news, saude, jogos, finance):
 
-    HEIMDALL_CFACCESS_CONVIDADOS   ana@exemplo.com=jogos;beto@exemplo.com=jogos+finance
+    STUDIO_CFACCESS_CONVIDADOS   ana@exemplo.com=jogos;beto@exemplo.com=jogos+finance
 
 Mesmo que o Cloudflare deixe um convidado passar por engano em outro nome, o painel confere de novo e recusa.
 
@@ -48,13 +48,13 @@ _cache = {"chaves": {}, "quando": 0.0, "tentou": 0.0, "equipe": ""}
 
 def config() -> dict:
     """Lê do ambiente a cada chamada (o .env é carregado pelo subir.sh antes dos serviços)."""
-    equipe = os.environ.get("HEIMDALL_CFACCESS_EQUIPE", "").strip().lower()
+    equipe = os.environ.get("STUDIO_CFACCESS_EQUIPE", "").strip().lower()
     if equipe.endswith(".cloudflareaccess.com"):
         equipe = equipe[: -len(".cloudflareaccess.com")]
-    auds = {a.strip() for a in os.environ.get("HEIMDALL_CFACCESS_AUD", "").split(",") if a.strip()}
-    donos = {e.strip().lower() for e in os.environ.get("HEIMDALL_CFACCESS_EMAILS", "").split(",") if e.strip()}
+    auds = {a.strip() for a in os.environ.get("STUDIO_CFACCESS_AUD", "").split(",") if a.strip()}
+    donos = {e.strip().lower() for e in os.environ.get("STUDIO_CFACCESS_EMAILS", "").split(",") if e.strip()}
     convidados = {}
-    for item in os.environ.get("HEIMDALL_CFACCESS_CONVIDADOS", "").split(";"):
+    for item in os.environ.get("STUDIO_CFACCESS_CONVIDADOS", "").split(";"):
         if "=" not in item:
             continue
         email, servicos = item.split("=", 1)
@@ -184,13 +184,13 @@ def email_do_pedido(cabecalhos, servico: str = None) -> str:
 
 
 def _carregar_env() -> None:
-    """Quando rodado no Terminal (que não carrega o .env), lê só as variáveis HEIMDALL_CFACCESS_* do .env ao lado deste arquivo."""
+    """Quando rodado no Terminal (que não carrega o .env), lê só as variáveis STUDIO_CFACCESS_* do .env ao lado deste arquivo."""
     caminho = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
     try:
         with open(caminho, encoding="utf-8") as f:
             for linha in f:
                 nome, sep, valor = linha.strip().partition("=")
-                if sep and nome.startswith("HEIMDALL_CFACCESS_") and nome not in os.environ:
+                if sep and nome.startswith("STUDIO_CFACCESS_") and nome not in os.environ:
                     os.environ[nome] = valor.strip().strip("'\"")
     except OSError:
         pass
@@ -216,7 +216,7 @@ def _status() -> None:
 def _verificar() -> None:
     _carregar_env()
     if not ativo():
-        print("Desligado: preencha HEIMDALL_CFACCESS_EQUIPE, _AUD e _EMAILS no .env.")
+        print("Desligado: preencha STUDIO_CFACCESS_EQUIPE, _AUD e _EMAILS no .env.")
         return
     token = getpass.getpass("Cole o token (cookie CF_Authorization), sem aparecer na tela: ")
     email = verificar_jwt(token)

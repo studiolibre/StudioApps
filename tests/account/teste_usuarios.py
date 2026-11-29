@@ -26,7 +26,7 @@ def confere(nome, ok, extra=""):
 
 hcf.ARQUIVO = Path(tempfile.mkdtemp()) / ".env"
 CONTA = "a" * 32
-hcf.ARQUIVO.write_text(f"HEIMDALL_CFACCESS_EMAILS='dono@x.com'\nCLOUDFLARE_ACCOUNT_ID='{CONTA}'\n", encoding="utf-8")
+hcf.ARQUIVO.write_text(f"STUDIO_CFACCESS_EMAILS='dono@x.com'\nCLOUDFLARE_ACCOUNT_ID='{CONTA}'\n", encoding="utf-8")
 confere("sem token, diz o que falta", "STUDIO_CLOUDFLARE_ACCESS_TOKEN" in u.configurado())
 hcf.salvar("STUDIO_CLOUDFLARE_ACCESS_TOKEN", "tok")
 confere("com token e conta, está configurado", u.configurado() == "")
@@ -114,7 +114,7 @@ pn = next(x for x in ESTADO["pols"] if x["name"] == "Heimdall: Games")
 confere("a política de Games tem dono e Ana", sorted(i["email"]["email"] for i in pn["include"]) == ["ana@x.com", "dono@x.com"])
 confere("toda política exige o Authenticator (MFA) e todo aplicativo novo só aceita o login da Microsoft, direto", all(x["require"] == [{"auth_method": {"auth_method": "mfa"}}] for x in ESTADO["pols"])
         and all(a["allowed_idps"] == ["ms1"] and a["auto_redirect_to_identity"] for a in ESTADO["apps"]))
-confere("os AUDs dos aplicativos vão para HEIMDALL_CFACCESS_AUD", len([x for x in {d["nome"]: d["valor"] for d in hcf.ler()}["HEIMDALL_CFACCESS_AUD"].split(",")]) == 14)
+confere("os AUDs dos aplicativos vão para STUDIO_CFACCESS_AUD", len([x for x in {d["nome"]: d["valor"] for d in hcf.ler()}["STUDIO_CFACCESS_AUD"].split(",")]) == 14)
 confere("de novo: nada a fazer", all(i["acao"] == "nada" for i in u.plano()))
 
 # remover a Ana: a política do Lab perde o e-mail e as sessões dela são revogadas

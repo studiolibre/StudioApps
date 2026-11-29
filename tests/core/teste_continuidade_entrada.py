@@ -58,7 +58,7 @@ import studio_continuidade as hc  # noqa: E402
 dados = tempfile.mkdtemp()
 p_saude, p_fin = porta_livre(), porta_livre()
 os.environ.update({"STUDIO_RAIZ": str(RAIZ), "STUDIO_SAUDE_PORTA": str(p_saude), "STUDIO_FINANCE_DIR": dados,
-                   "HEIMDALL_CLOUD_SENHA_HASH": "pbkdf2$teste", "HEIMDALL_CLOUD_TOTP_SEGREDO": "JBSWY3DPEHPK3PXP"})
+                   "STUDIO_ACESSO_SENHA_HASH": "pbkdf2$teste", "STUDIO_ACESSO_TOTP_SEGREDO": "JBSWY3DPEHPK3PXP"})
 spec = importlib.util.spec_from_file_location("entrada", RAIZ / "cloudflare" / "continuity" / "entrada.py")
 entrada = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(entrada)
@@ -82,7 +82,7 @@ confere("/health fica pronto e informa a data da cópia", espera(lambda: pegar(f
 st, cab = pegar(f"http://127.0.0.1:{p_saude}/health")
 confere("o cabeçalho X-Heimdall-Copia leva a data da cópia", cab.get("X-Heimdall-Copia") == "2026-11-23T21:00:00+00:00", cab)
 confere("o site do Finance responde dentro do contêiner", espera(lambda: pegar(f"http://127.0.0.1:{p_fin}/saude")[0] == 200), pegar(f"http://127.0.0.1:{p_fin}/saude"))
-confere("o modo continuidade está ligado nos filhos", os.environ.get("HEIMDALL_CONTINUIDADE_MODO") == "1")
+confere("o modo continuidade está ligado nos filhos", os.environ.get("STUDIO_CONTINUIDADE_MODO") == "1")
 for f in list(entrada.FILHOS.values()):
     f.terminate()
     f.wait(5)

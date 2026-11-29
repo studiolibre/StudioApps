@@ -546,7 +546,7 @@ fi
 
 # --- Studio Lab (painel web do emulador de AWS): sobe sozinho se houver senha e código no .env ---
 # Para configurar: python3 studio_acesso.py --tudo. Escuta só em 127.0.0.1; o acesso público vem do túnel Cloudflare.
-if [ -n "$HEIMDALL_CLOUD_SENHA_HASH" ] && [ -n "$HEIMDALL_CLOUD_TOTP_SEGREDO" ] && [ "$AWS_EMU" != "off" ]; then
+if [ -n "$STUDIO_ACESSO_SENHA_HASH" ] && [ -n "$STUDIO_ACESSO_TOTP_SEGREDO" ] && [ "$AWS_EMU" != "off" ]; then
     if [ -f studio_lab.py ]; then
         STUDIO_LAB_PORT="$LAB_PORT" "$VENV_PYTHON" studio_lab.py > "$(nova_log lab_debug)" 2>&1 &
         COUNTER=0
@@ -564,7 +564,7 @@ fi
 
 # --- Studio Learn (plataforma de estudos; fase 1: pastas com categoria e tipo, importação de documentos) ---
 # Desligado por padrão: ligue com STUDIO_LEARN=1 no .env (studio env --set STUDIO_LEARN 1). Mesmo login do Studio Lab.
-if [ "${STUDIO_LEARN:-0}" = "1" ] && [ -n "$HEIMDALL_CLOUD_SENHA_HASH" ] && [ -n "$HEIMDALL_CLOUD_TOTP_SEGREDO" ]; then
+if [ "${STUDIO_LEARN:-0}" = "1" ] && [ -n "$STUDIO_ACESSO_SENHA_HASH" ] && [ -n "$STUDIO_ACESSO_TOTP_SEGREDO" ]; then
     if [ -f studio_learn.py ]; then
         STUDIO_LEARN_PORT="$LEARN_PORT" "$VENV_PYTHON" studio_learn.py > "$(nova_log learn_debug)" 2>&1 &
         COUNTER=0
@@ -582,7 +582,7 @@ fi
 
 # --- Studio Trading (mesa de operações em simulação) ---
 # Desligado por padrão: ligue com STUDIO_TRADING=1 no .env (studio env --set STUDIO_TRADING 1). Mesmo login do Studio Lab.
-if [ "${STUDIO_TRADING:-0}" = "1" ] && [ -n "$HEIMDALL_CLOUD_SENHA_HASH" ] && [ -n "$HEIMDALL_CLOUD_TOTP_SEGREDO" ]; then
+if [ "${STUDIO_TRADING:-0}" = "1" ] && [ -n "$STUDIO_ACESSO_SENHA_HASH" ] && [ -n "$STUDIO_ACESSO_TOTP_SEGREDO" ]; then
     if [ -f studio_trading.py ]; then
         STUDIO_TRADING_PORT="$TRADING_PORT" "$VENV_PYTHON" studio_trading.py > "$(nova_log trading_debug)" 2>&1 &
         COUNTER=0
@@ -600,7 +600,7 @@ fi
 
 # --- Studio Miner (acompanhamento de fontes públicas por área da vida) ---
 # Ligado por padrão: desligue com STUDIO_MINER=0 no .env (studio env --set STUDIO_MINER 0). Mesmo login do Studio Lab.
-if [ "${STUDIO_MINER:-1}" = "1" ] && [ -n "$HEIMDALL_CLOUD_SENHA_HASH" ] && [ -n "$HEIMDALL_CLOUD_TOTP_SEGREDO" ]; then
+if [ "${STUDIO_MINER:-1}" = "1" ] && [ -n "$STUDIO_ACESSO_SENHA_HASH" ] && [ -n "$STUDIO_ACESSO_TOTP_SEGREDO" ]; then
     if [ -f studio_miner.py ]; then
         STUDIO_MINER_PORT="$MINER_PORT" "$VENV_PYTHON" studio_miner.py > "$(nova_log miner_debug)" 2>&1 &
         COUNTER=0
@@ -618,7 +618,7 @@ fi
 
 # --- Studio Hub (acervo pesquisável; antes se chamava Library) ---
 # Desligado por padrão: ligue com STUDIO_HUB=1 no .env (studio env --set STUDIO_HUB 1; o nome antigo STUDIO_HUB=1 continua valendo). Mesmo login do Studio Lab.
-if [ "${STUDIO_HUB:-${STUDIO_HUB:-0}}" = "1" ] && [ -n "$HEIMDALL_CLOUD_SENHA_HASH" ] && [ -n "$HEIMDALL_CLOUD_TOTP_SEGREDO" ]; then
+if [ "${STUDIO_HUB:-${STUDIO_HUB:-0}}" = "1" ] && [ -n "$STUDIO_ACESSO_SENHA_HASH" ] && [ -n "$STUDIO_ACESSO_TOTP_SEGREDO" ]; then
     if [ "${STUDIO_HUB_MOTOR:-${STUDIO_HUB_MOTOR:-interno}}" = "paperless" ] && command -v docker > /dev/null 2>&1 && [ -f paperless/docker-compose.yml ]; then
         docker compose -f paperless/docker-compose.yml --env-file .env up -d > "$(nova_log paperless_debug)" 2>&1 || echo "Aviso: não consegui subir o Paperless-ngx (motor do Hub). Veja logs/paperless_debug.log."
     fi
@@ -640,7 +640,7 @@ fi
 # --- Studio News (notícias das últimas 24 h com resumo de IA e feeds RSS): mesmo login do Studio Lab ---
 # Atualiza sozinho de 30 em 30 minutos. Escuta só em 127.0.0.1; o acesso de fora, se você quiser, vem do túnel Cloudflare (news.studiolibre.io).
 # Os resumos usam o LiteLLM (porta $LLM_PORT): enquanto ele não estiver no ar, as matérias ficam na fila e o serviço tenta de novo na próxima atualização.
-if [ -n "$HEIMDALL_CLOUD_SENHA_HASH" ] && [ -n "$HEIMDALL_CLOUD_TOTP_SEGREDO" ]; then
+if [ -n "$STUDIO_ACESSO_SENHA_HASH" ] && [ -n "$STUDIO_ACESSO_TOTP_SEGREDO" ]; then
     if [ -f studio_news.py ]; then
         STUDIO_NEWS_PORT="$NEWS_PORT" "$VENV_PYTHON" studio_news.py > "$(nova_log news_debug)" 2>&1 &
         COUNTER=0
@@ -661,7 +661,7 @@ fi
 
 # --- Studio Health (painel com as análises do app Saúde, somente leitura): mesmo login do Studio Lab ---
 # Escuta só em 127.0.0.1; o acesso de fora, se você quiser, vem do túnel Cloudflare (health.studiolibre.io).
-if [ -n "$HEIMDALL_CLOUD_SENHA_HASH" ] && [ -n "$HEIMDALL_CLOUD_TOTP_SEGREDO" ]; then
+if [ -n "$STUDIO_ACESSO_SENHA_HASH" ] && [ -n "$STUDIO_ACESSO_TOTP_SEGREDO" ]; then
     if [ -f studio_painel_saude.py ]; then
         STUDIO_SAUDE_PAINEL_PORT="$SAUDE_PAINEL_PORT" "$VENV_PYTHON" studio_painel_saude.py > "$(nova_log saude_painel_debug)" 2>&1 &
         COUNTER=0
@@ -679,7 +679,7 @@ fi
 
 # --- Controls (terminal completo e painel de serviços): mesmo login do Studio Lab ---
 # Escuta só em 127.0.0.1; o acesso de fora vem do túnel Cloudflare (controls.studiolibre.io), atrás do Cloudflare Access. Quem entra manda no Mac.
-if [ -n "$HEIMDALL_CLOUD_SENHA_HASH" ] && [ -n "$HEIMDALL_CLOUD_TOTP_SEGREDO" ]; then
+if [ -n "$STUDIO_ACESSO_SENHA_HASH" ] && [ -n "$STUDIO_ACESSO_TOTP_SEGREDO" ]; then
     if [ -f studio_controls.py ]; then
         if nc -z localhost $CONTROLS_PORT > /dev/null 2>&1; then
             echo "     Controls já estava no ar (foi ele quem pediu esta subida)."
@@ -701,7 +701,7 @@ fi
 
 # --- Studio Games (jogos leves para leitor de tela, no navegador): mesmo login do Studio Lab ---
 # Escuta só em 127.0.0.1; o acesso de fora, se você quiser, vem do túnel Cloudflare (games.studiolibre.io).
-if [ -n "$HEIMDALL_CLOUD_SENHA_HASH" ] && [ -n "$HEIMDALL_CLOUD_TOTP_SEGREDO" ]; then
+if [ -n "$STUDIO_ACESSO_SENHA_HASH" ] && [ -n "$STUDIO_ACESSO_TOTP_SEGREDO" ]; then
     if [ -f studio_jogos.py ]; then
         STUDIO_JOGOS_PORT="$JOGOS_PORT" "$VENV_PYTHON" studio_jogos.py > "$(nova_log jogos_debug)" 2>&1 &
         COUNTER=0
@@ -736,7 +736,7 @@ fi
 # --- Studio Finance (extratos, categorias e tendências): mesmo login do Studio Lab ---
 # Escuta só em 127.0.0.1; o acesso de fora, se você quiser, vem do túnel Cloudflare (finance.studiolibre.io).
 # Os dados ficam em finance/ (fora do git) e nunca saem do Mac.
-if [ -n "$HEIMDALL_CLOUD_SENHA_HASH" ] && [ -n "$HEIMDALL_CLOUD_TOTP_SEGREDO" ]; then
+if [ -n "$STUDIO_ACESSO_SENHA_HASH" ] && [ -n "$STUDIO_ACESSO_TOTP_SEGREDO" ]; then
     if [ -f studio_finance.py ]; then
         STUDIO_FINANCE_PORT="$FINANCE_PORT" "$VENV_PYTHON" studio_finance.py > "$(nova_log finance_debug)" 2>&1 &
         COUNTER=0

@@ -2,6 +2,9 @@
 
 Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recurso novo ganha um bloco "## AAAA-MM-DD - título" com itens iniciados por hífen, acima dos anteriores. As páginas do site são geradas deste arquivo.
 
+## 2026-11-28 - Nomes do StudioLibre nas configurações
+- As configurações de acesso, de continuidade na nuvem e do Lab passam a usar o nome StudioLibre. As configurações existentes são atualizadas automaticamente, com cópia de segurança, e nada deixa de funcionar durante a troca.
+
 ## 2026-11-28 - Catálogo de comandos do dono
 - O documento aberto por `studio help --doc` passa a ser o catálogo de comandos do studio, só do dono e fora do site público: todos os comandos em cinco grupos, com índice, busca por comando, opção ou texto, tabelas de opções com a forma longa e a curta, exemplos e o programa por trás de cada um. É gerado do guia de comandos e conferido por teste. A página antiga do site, com o nome anterior, foi removida.
 

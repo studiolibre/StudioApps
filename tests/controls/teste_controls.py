@@ -303,12 +303,12 @@ confere("salvar sem o token de segurança é recusado", s == 403 and "dois" in h
 s, corpo, _ = req("POST", "/ajustes/salvar", {"csrf": CSRF, "nome": "STUDIO_TESTE", "acao": "remover"}, cookie=token, extra={"X-Heimdall-Ajax": "1"})
 confere("remover tira do .env", json.loads(corpo)["ok"] and "STUDIO_TESTE" not in hcf.ARQUIVO.read_text())
 # --- usuários
-hcf.ARQUIVO.write_text("HEIMDALL_CFACCESS_EMAILS='dono@x.com'\n", encoding="utf-8")
+hcf.ARQUIVO.write_text("STUDIO_CFACCESS_EMAILS='dono@x.com'\n", encoding="utf-8")
 s, corpo, _ = req("GET", "/usuarios", cookie=token)
 confere("usuários: página com donos, formulário com e-mail rotulado e serviços liberáveis, sem Health nem Finance na escolha",
         s == 200 and "dono@x.com" in corpo and 'for="usr-email"' in corpo and 'value="jogos"' in corpo and 'value="saude"' not in corpo and "<h1>Usuários</h1>" in corpo and "Cloudflare ainda não configurado" in corpo, corpo[:100])
 s, corpo, r = req("POST", "/usuarios/adicionar", {"csrf": CSRF, "email": "ana@x.com", "servico": ["jogos", "chat"]}, cookie=token, extra={"Origin": "null"})
-confere("adicionar convidado grava no .env com os serviços marcados", s == 303 and "HEIMDALL_CFACCESS_CONVIDADOS='ana@x.com=chat+jogos'" in hcf.ARQUIVO.read_text(), hcf.ARQUIVO.read_text())
+confere("adicionar convidado grava no .env com os serviços marcados", s == 303 and "STUDIO_CFACCESS_CONVIDADOS='ana@x.com=chat+jogos'" in hcf.ARQUIVO.read_text(), hcf.ARQUIVO.read_text())
 s, corpo, _ = req("GET", "/usuarios", cookie=token)
 confere("a tabela mostra o convidado, com legenda e Remover; o aviso de mudança liga o Recarregar", "<caption>" in corpo and "ana@x.com" in corpo and "Remover" in corpo and "Chat (Open WebUI)" in corpo and "salvo." in corpo and "data-mudou" in corpo)
 s, corpo, _ = req("POST", "/usuarios/remover", {"csrf": CSRF, "email": "dono@x.com"}, cookie=token, extra={"Origin": "null"})

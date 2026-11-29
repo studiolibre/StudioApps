@@ -107,16 +107,16 @@ def falso_cloudflare(equipe):
 cfa._buscar_chaves = falso_cloudflare
 
 # --- desligado ---
-for k in ("HEIMDALL_CFACCESS_EQUIPE", "HEIMDALL_CFACCESS_AUD", "HEIMDALL_CFACCESS_EMAILS"):
+for k in ("STUDIO_CFACCESS_EQUIPE", "STUDIO_CFACCESS_AUD", "STUDIO_CFACCESS_EMAILS"):
     os.environ.pop(k, None)
 confere("sem configuração fica desligado e recusa tudo", not cfa.ativo() and cfa.verificar_jwt(jwt(), AGORA) is None)
-os.environ.update(HEIMDALL_CFACCESS_EQUIPE=EQUIPE + ".cloudflareaccess.com", HEIMDALL_CFACCESS_AUD=AUD)
+os.environ.update(STUDIO_CFACCESS_EQUIPE=EQUIPE + ".cloudflareaccess.com", STUDIO_CFACCESS_AUD=AUD)
 confere("sem lista de e-mails continua desligado", not cfa.ativo())
-os.environ["HEIMDALL_CFACCESS_EMAILS"] = f" {EMAIL.upper()} , outro@exemplo.test "
+os.environ["STUDIO_CFACCESS_EMAILS"] = f" {EMAIL.upper()} , outro@exemplo.test "
 confere("com os três valores liga (equipe aceita com o sufixo; e-mail sem diferenciar maiúsculas)", cfa.ativo() and cfa.config()["equipe"] == EQUIPE)
-os.environ["HEIMDALL_CFACCESS_EQUIPE"] = "evil.com/x"
+os.environ["STUDIO_CFACCESS_EQUIPE"] = "evil.com/x"
 confere("equipe em formato inválido não liga", not cfa.ativo())
-os.environ["HEIMDALL_CFACCESS_EQUIPE"] = EQUIPE
+os.environ["STUDIO_CFACCESS_EQUIPE"] = EQUIPE
 
 # --- validação do token ---
 confere("token válido devolve o e-mail", cfa.verificar_jwt(jwt(), AGORA) == EMAIL)
@@ -197,13 +197,13 @@ st, _, cab = pedir("/", {cfa.CABECALHO: jwt()})
 confere("o token sozinho, sem passar por /entrar, ainda manda para /entrar (que então abre a sessão)", st == 303 and cab.get("Location") == "/entrar", (st, cab))
 st, _, cab = pedir("/entrar", {cfa.CABECALHO: jwt({"email": "intruso@exemplo.test"})})
 confere("token de e-mail não permitido não abre sessão", st == 200 and "Set-Cookie" not in cab, (st, cab))
-os.environ.pop("HEIMDALL_CFACCESS_AUD")
+os.environ.pop("STUDIO_CFACCESS_AUD")
 st, _, cab = pedir("/entrar", {cfa.CABECALHO: jwt()})
 confere("desligando a configuração, o token deixa de valer", st == 200 and "Set-Cookie" not in cab, (st, cab))
 
 # --- convidados e escopo por serviço ---
-os.environ["HEIMDALL_CFACCESS_AUD"] = AUD + ",aud-do-app-games"
-os.environ["HEIMDALL_CFACCESS_CONVIDADOS"] = "ana@exemplo.test=jogos;beto@exemplo.test=jogos+finance;ruim@exemplo.test=Jogos Ruim!;sem-igual"
+os.environ["STUDIO_CFACCESS_AUD"] = AUD + ",aud-do-app-games"
+os.environ["STUDIO_CFACCESS_CONVIDADOS"] = "ana@exemplo.test=jogos;beto@exemplo.test=jogos+finance;ruim@exemplo.test=Jogos Ruim!;sem-igual"
 cfg = cfa.config()
 confere("convidados lidos do .env, com vários serviços e lixo ignorado", cfg["convidados"] == {"ana@exemplo.test": {"jogos"}, "beto@exemplo.test": {"jogos", "finance"}}, cfg["convidados"])
 confere("duas AUDs separadas por vírgula", cfg["auds"] == {AUD, "aud-do-app-games"})
@@ -231,7 +231,7 @@ except ValueError:
     confere("escopo inválido é recusado", True)
 
 # HTTP: convidado no painel de jogos e dono no mesmo painel
-os.environ["HEIMDALL_CFACCESS_AUD"] = AUD
+os.environ["STUDIO_CFACCESS_AUD"] = AUD
 cfa._cache.update(chaves={}, quando=0.0, tentou=0.0, equipe="")
 st, _, cab = pedir("/entrar", {cfa.CABECALHO: jwt({"email": "ana@exemplo.test"})})
 ck_ana = cab.get("Set-Cookie", "").split(";")[0]
@@ -240,12 +240,12 @@ st, corpo, _ = pedir("/", {"Cookie": ck_ana})
 confere("e com ela abre os jogos", st == 200 and "<h1>Ação</h1>" in corpo and 'role="tablist"' in corpo)
 st, _, cab = pedir("/entrar", {cfa.CABECALHO: jwt({"email": "beto@exemplo.test"})})
 confere("convidado de dois serviços também entra em jogos", st == 200 and cab.get("Set-Cookie"))
-os.environ["HEIMDALL_CFACCESS_CONVIDADOS"] = "ana@exemplo.test=finance"
+os.environ["STUDIO_CFACCESS_CONVIDADOS"] = "ana@exemplo.test=finance"
 st, _, cab = pedir("/entrar", {cfa.CABECALHO: jwt({"email": "ana@exemplo.test"})})
 confere("convidado liberado só para outro serviço não entra em jogos", st == 200 and "Set-Cookie" not in cab, (st, cab))
 st, _, _ = pedir("/", {"Cookie": ck_ana})
 confere("sessão antiga de convidado vale enquanto durar a sessão (derrubar: trocar a senha ou o código)", st == 200)
-os.environ.pop("HEIMDALL_CFACCESS_CONVIDADOS")
+os.environ.pop("STUDIO_CFACCESS_CONVIDADOS")
 
 # studio env --set grava as variáveis do Access sem a área de transferência e recusa segredos na linha de comando
 import shutil
@@ -254,24 +254,24 @@ import tempfile
 _t = tempfile.mkdtemp()
 os.makedirs(os.path.join(_t, "scripts"))
 shutil.copy(os.path.join(str(RAIZ), "scripts", "guardar_no_env.sh"), os.path.join(_t, "scripts"))
-open(os.path.join(_t, ".env"), "w").write("OUTRA='x'\nHEIMDALL_CFACCESS_AUD='velho'\n")
+open(os.path.join(_t, ".env"), "w").write("OUTRA='x'\nSTUDIO_CFACCESS_AUD='velho'\n")
 def _env(*a):
     return subprocess.run(["bash", os.path.join(_t, "scripts/guardar_no_env.sh"), *a], cwd=_t, capture_output=True, text=True)
-r = _env("HEIMDALL_CFACCESS_EQUIPE", "mrl2-bolonhini")
+r = _env("STUDIO_CFACCESS_EQUIPE", "mrl2-bolonhini")
 confere("env grava a equipe do Access", r.returncode == 0 and "gravado" in r.stdout, r.stdout + r.stderr)
-r = _env("HEIMDALL_CFACCESS_AUD", "a1b2,c3d4")
+r = _env("STUDIO_CFACCESS_AUD", "a1b2,c3d4")
 confere("env grava várias AUDs separadas por vírgula", r.returncode == 0, r.stdout + r.stderr)
-r = _env("HEIMDALL_CFACCESS_EMAILS", "murillo@exemplo.onmicrosoft.com")
+r = _env("STUDIO_CFACCESS_EMAILS", "murillo@exemplo.onmicrosoft.com")
 confere("env grava o e-mail do dono", r.returncode == 0, r.stdout + r.stderr)
 _conteudo = open(os.path.join(_t, ".env")).read()
 confere("env substitui o valor antigo e preserva as outras linhas",
-        _conteudo.count("HEIMDALL_CFACCESS_AUD=") == 1 and "HEIMDALL_CFACCESS_AUD='a1b2,c3d4'" in _conteudo and "OUTRA='x'" in _conteudo, _conteudo)
+        _conteudo.count("STUDIO_CFACCESS_AUD=") == 1 and "STUDIO_CFACCESS_AUD='a1b2,c3d4'" in _conteudo and "OUTRA='x'" in _conteudo, _conteudo)
 confere("env deixa o .env só com permissão do dono", oct(os.stat(os.path.join(_t, ".env")).st_mode & 0o777) == "0o600")
-r = _env("HEIMDALL_R2_SECRET", "abc")
+r = _env("STUDIO_R2_SECRET", "abc")
 confere("env recusa segredo na linha de comando", r.returncode != 0 and "abc" not in open(os.path.join(_t, ".env")).read())
-r = _env("HEIMDALL_CFACCESS_EQUIPE", "a b; rm -rf /")
+r = _env("STUDIO_CFACCESS_EQUIPE", "a b; rm -rf /")
 confere("env recusa valor de formato estranho", r.returncode != 0)
-r = _env("HEIMDALL_CFACCESS_EMAILS", "a'b@x.com")
+r = _env("STUDIO_CFACCESS_EMAILS", "a'b@x.com")
 confere("env recusa aspas simples", r.returncode != 0)
 r = _env("PATH", "x")
 confere("env recusa nome fora da lista", r.returncode != 0)
@@ -280,8 +280,8 @@ shutil.rmtree(_t, ignore_errors=True)
 # o comando de conferência no Terminal lê o .env sozinho (só as variáveis do Access) e não sobrescreve o ambiente
 _d = tempfile.mkdtemp()
 shutil.copy(os.path.join(str(RAIZ), "studio_cfaccess.py"), _d)
-open(os.path.join(_d, ".env"), "w").write("SEGREDO='nao-deve-sair'\nHEIMDALL_CFACCESS_EQUIPE='minha-equipe'\nHEIMDALL_CFACCESS_AUD='aud1,aud2'\nHEIMDALL_CFACCESS_EMAILS='dono@exemplo.test'\n")
-_env_limpo = {k: v for k, v in os.environ.items() if not k.startswith("HEIMDALL_CFACCESS_")}
+open(os.path.join(_d, ".env"), "w").write("SEGREDO='nao-deve-sair'\nSTUDIO_CFACCESS_EQUIPE='minha-equipe'\nSTUDIO_CFACCESS_AUD='aud1,aud2'\nSTUDIO_CFACCESS_EMAILS='dono@exemplo.test'\n")
+_env_limpo = {k: v for k, v in os.environ.items() if not k.startswith("STUDIO_CFACCESS_")}
 r = subprocess.run([sys.executable, "-I", os.path.join(_d, "studio_cfaccess.py"), "--status"], cwd=_d, env=_env_limpo, capture_output=True, text=True)
 confere("--status no Terminal lê o .env", "Equipe: minha-equipe" in r.stdout and "E-mails de dono (entram em todos os painéis): 1" in r.stdout, r.stdout + r.stderr)
 confere("--status não imprime segredos nem valores", "nao-deve-sair" not in r.stdout and "dono@exemplo.test" not in r.stdout and "aud1" not in r.stdout)

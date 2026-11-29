@@ -55,10 +55,10 @@ confere("padrão do Hub: endereços hub e memory, sem o library", lib.CFG.hosts.
 
 # 3. .env antigo: os nomes HEIMDALL_MEMORY_* e HEIMDALL_LIBRARY_* viram STUDIO_HUB_*
 hcf.ARQUIVO = TMP / "env_antigo"
-hcf.ARQUIVO.write_text("HEIMDALL_MEMORY_PORT=8021\nHEIMDALL_LIBRARY_URL=https://x\nHEIMDALL_R2_BUCKET=b\nHEIMDALL_LAB_PORT=8010\n", encoding="utf-8")
+hcf.ARQUIVO.write_text("HEIMDALL_MEMORY_PORT=8021\nHEIMDALL_LIBRARY_URL=https://x\nSTUDIO_R2_BUCKET=b\nHEIMDALL_LAB_PORT=8010\n", encoding="utf-8")
 trocadas = hcf.renomear_antigas()
 texto = hcf.ARQUIVO.read_text(encoding="utf-8")
-confere("renomear_antigas: Memory e Library viram HUB, o Lab vira STUDIO_LAB, nomes da Cloudflare ficam", "STUDIO_HUB_PORT=8021" in texto and "STUDIO_HUB_URL=https://x" in texto and "STUDIO_LAB_PORT=8010" in texto and "HEIMDALL_R2_BUCKET=b" in texto and "HEIMDALL_MEMORY" not in texto and len(trocadas) == 3, texto)
+confere("renomear_antigas: Memory e Library viram HUB, o Lab vira STUDIO_LAB, nomes da Cloudflare ficam", "STUDIO_HUB_PORT=8021" in texto and "STUDIO_HUB_URL=https://x" in texto and "STUDIO_LAB_PORT=8010" in texto and "STUDIO_R2_BUCKET=b" in texto and "HEIMDALL_MEMORY" not in texto and len(trocadas) == 3, texto)
 confere("renomear_antigas: segunda vez não muda nada", hcf.renomear_antigas() == [])
 
 # 4. pasta de arquivos: library/ vira memory/ sem copiar nem apagar (dono e pessoa)
@@ -80,7 +80,7 @@ confere("o banco mantém o nome histórico library.db", dados.caminho().name == 
 
 # 5. convidados liberados para o Hub
 hcf.ARQUIVO = TMP / "env_usuarios"
-hcf.ARQUIVO.write_text("HEIMDALL_CFACCESS_EMAILS='dono@x.com'\nHEIMDALL_CFACCESS_CONVIDADOS='ana@x.com=memory+jogos;beto@x.com=memory'\n", encoding="utf-8")
+hcf.ARQUIVO.write_text("STUDIO_CFACCESS_EMAILS='dono@x.com'\nSTUDIO_CFACCESS_CONVIDADOS='ana@x.com=memory+jogos;beto@x.com=memory'\n", encoding="utf-8")
 conv = u.situacao()["convidados"]
 confere("convidados do Hub", conv.get("ana@x.com") == ["jogos", "memory"] and conv.get("beto@x.com") == ["memory"], conv)
 d = u.desejado()

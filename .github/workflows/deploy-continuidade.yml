@@ -3,7 +3,7 @@
 # Segredos do repositório (Settings > Secrets and variables > Actions):
 #   CLOUDFLARE_DEPLOY_TOKEN   token da Cloudflare para implantar (Workers Scripts e Rotas de Workers: edição; Contêineres: edição)
 #   CLOUDFLARE_ACCOUNT_ID     identificador da conta
-#   HEIMDALL_CF_LEITURA_TOKEN token só de leitura (Faturamento) usado para conferir os limites de gasto antes de implantar
+#   STUDIO_CF_LEITURA_TOKEN token só de leitura (vale também o nome antigo HEIMDALL_CF_LEITURA_TOKEN, até ser trocado) (Faturamento) usado para conferir os limites de gasto antes de implantar
 # Os segredos do Worker (senha da cópia, R2, Access) ficam na Cloudflare e não são reenviados aqui. Os bancos não passam por aqui: a cópia
 # deles sai do Mac (agente) para o R2.
 name: Implantar continuidade
@@ -38,7 +38,7 @@ jobs:
         run: node cloudflare/teste_continuity.mjs
       - name: Conferir os limites de gasto (regra do projeto)
         env:
-          TOKEN: ${{ secrets.HEIMDALL_CF_LEITURA_TOKEN }}
+          TOKEN: ${{ secrets.STUDIO_CF_LEITURA_TOKEN || secrets.HEIMDALL_CF_LEITURA_TOKEN }}
           CONTA: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail

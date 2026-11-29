@@ -4,7 +4,7 @@
 Quem é a pessoa: o Cloudflare Access manda o documento assinado (JWT) em cada pedido; studio_cfaccess confere a assinatura. O nome vem do endereço
 /cdn-cgi/access/get-identity da equipe no Cloudflare, chamado com esse mesmo documento; fica só na memória, por 1 hora (10 minutos se falhar).
 Sem nome, mostra o e-mail. Quem entra pela porta local (senha e código) é o dono do Mac: aparece com o nome de STUDIO_DONO_NOME no .env (sem ele, "Dono").
-Serviços listados: dono vê todos; convidado só os liberados para ele (HEIMDALL_CFACCESS_CONVIDADOS). O endereço de cada um sai de studio_usuarios.
+Serviços listados: dono vê todos; convidado só os liberados para ele (STUDIO_CFACCESS_CONVIDADOS). O endereço de cada um sai de studio_usuarios.
 """
 import html
 import json

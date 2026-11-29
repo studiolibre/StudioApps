@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Usuários do Heimdall: quem entra em quais serviços, no .env e no Cloudflare Access (aba Usuários do Controls).
 
-Heimdall: donos em HEIMDALL_CFACCESS_EMAILS (entram em tudo) e convidados em HEIMDALL_CFACCESS_CONVIDADOS ("ana@x.com=jogos+chat;beto@y.com=chat").
+Heimdall: donos em STUDIO_CFACCESS_EMAILS (entram em tudo) e convidados em STUDIO_CFACCESS_CONVIDADOS ("ana@x.com=jogos+chat;beto@y.com=chat").
 Cloudflare: uma política reutilizável "Heimdall: <serviço>" por serviço, com os e-mails que podem entrar, ligada ao aplicativo do endereço público
 do serviço (criado se não existir). Só se mexe em política com esse nome; as de outra origem ficam como estão.
 Token: STUDIO_CLOUDFLARE_ACCESS_TOKEN (permissão "Access: Apps and Policies" de edição) e CLOUDFLARE_ACCOUNT_ID, no .env.
@@ -50,18 +50,18 @@ def situacao() -> dict:
     """Do .env: {"donos": [e-mails], "convidados": {e-mail: [serviços]}}."""
     env = _env()
     conv = {}
-    for item in env.get("HEIMDALL_CFACCESS_CONVIDADOS", "").split(";"):
+    for item in env.get("STUDIO_CFACCESS_CONVIDADOS", "").split(";"):
         if "=" in item:
             e, s = item.split("=", 1)
             sv = sorted({x.strip().lower() for x in s.split("+") if re.fullmatch(r"[a-z0-9]{1,20}", x.strip().lower()) and SERVICOS.get(x.strip().lower(), (0, 0, 0, True))[3]})
             if e.strip() and sv:
                 conv[e.strip().lower()] = sv
-    return {"donos": _lista(env.get("HEIMDALL_CFACCESS_EMAILS", "")), "convidados": conv}
+    return {"donos": _lista(env.get("STUDIO_CFACCESS_EMAILS", "")), "convidados": conv}
 
 
 def _gravar_convidados(conv: dict) -> str:
     texto = ";".join(f"{e}={'+'.join(s)}" for e, s in sorted(conv.items()))
-    return config.remover("HEIMDALL_CFACCESS_CONVIDADOS") if not texto else config.salvar("HEIMDALL_CFACCESS_CONVIDADOS", texto)
+    return config.remover("STUDIO_CFACCESS_CONVIDADOS") if not texto else config.salvar("STUDIO_CFACCESS_CONVIDADOS", texto)
 
 
 def definir(email: str, servicos: list) -> str:
@@ -84,7 +84,7 @@ def remover(email: str, quem: str = "") -> str:
     email = (email or "").strip().lower()
     s = situacao()
     if email in s["donos"]:
-        return "dono não se remove por aqui (edite HEIMDALL_CFACCESS_EMAILS em Ajustes)"
+        return "dono não se remove por aqui (edite STUDIO_CFACCESS_EMAILS em Ajustes)"
     if email == (quem or "").strip().lower():
         return "você não pode remover o seu próprio e-mail"
     if email not in s["convidados"]:
@@ -261,11 +261,11 @@ def aplicar(itens: list) -> list:
             res.append(f"{nome}: feito.")
         except (ErroCloudflare, KeyError, TypeError) as ex:
             res.append(f"{nome}: NÃO deu: {ex}")
-    atual = [x.strip() for x in _env().get("HEIMDALL_CFACCESS_AUD", "").split(",") if x.strip()]
+    atual = [x.strip() for x in _env().get("STUDIO_CFACCESS_AUD", "").split(",") if x.strip()]
     novas = auds - set(atual)
-    if novas:  # os painéis do Heimdall só aceitam o documento do Access dos aplicativos listados em HEIMDALL_CFACCESS_AUD
-        motivo = config.salvar("HEIMDALL_CFACCESS_AUD", ",".join(atual + sorted(novas)))
-        res.append(f"{len(novas)} identificador(es) de aplicativo (AUD) acrescentado(s) a HEIMDALL_CFACCESS_AUD; reinicie para valer." if not motivo else f"Não consegui gravar HEIMDALL_CFACCESS_AUD: {motivo}")
+    if novas:  # os painéis do Heimdall só aceitam o documento do Access dos aplicativos listados em STUDIO_CFACCESS_AUD
+        motivo = config.salvar("STUDIO_CFACCESS_AUD", ",".join(atual + sorted(novas)))
+        res.append(f"{len(novas)} identificador(es) de aplicativo (AUD) acrescentado(s) a STUDIO_CFACCESS_AUD; reinicie para valer." if not motivo else f"Não consegui gravar STUDIO_CFACCESS_AUD: {motivo}")
     for e in sorted(tirados - set(desejado_todos())):
         try:
             _api("POST", "/access/organizations/revoke_user", {"email": e})
