@@ -3,6 +3,7 @@
 Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recurso novo ganha um bloco "## AAAA-MM-DD - título" com itens iniciados por hífen, acima dos anteriores. As páginas do site são geradas deste arquivo.
 
 ## 2026-11-29 - Nome Studio no banco, nos backups e nos avisos
+- Paperless-ngx: os usuários passam a se chamar studio e studio-<pessoa>; o usuário antigo de cada pessoa é renomeado no primeiro acesso, sem perder documentos.
 - O banco pessoal passa a se chamar studio.db. Na primeira subida, o banco existente de cada pessoa é renomeado sozinho, com uma cópia de segurança ao lado, sem apagar nada.
 - Os backups e as cópias diárias novas usam o nome Studio; os anteriores continuam na lista e podem ser restaurados.
 - O chat aparece como Studio Chat, o rodapé dos serviços mostra o aviso de direitos reservados e os avisos do celular ficam no grupo Studio.

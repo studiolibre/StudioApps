@@ -9,7 +9,7 @@ python3 - <<'PY'
 import secrets
 linhas = open(".env", encoding="utf-8").read().splitlines()
 tem = {l.split("=", 1)[0] for l in linhas if "=" in l}
-novos = {"STUDIO_PAPERLESS_SECRET": secrets.token_urlsafe(48), "STUDIO_PAPERLESS_SENHA": secrets.token_urlsafe(24), "STUDIO_PAPERLESS_USER": "heimdall",
+novos = {"STUDIO_PAPERLESS_SECRET": secrets.token_urlsafe(48), "STUDIO_PAPERLESS_SENHA": secrets.token_urlsafe(24), "STUDIO_PAPERLESS_USER": "studio",
          "STUDIO_PAPERLESS_URL": "http://127.0.0.1:8023", "STUDIO_HUB_MOTOR": "paperless"}
 for k, v in novos.items():
     if k not in tem:
