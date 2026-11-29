@@ -4,7 +4,7 @@
 (function (raiz) {
   "use strict";
   var H = raiz.Studio; if (!H) return;
-  var CHAVE = "heimdall_sons", desloc = 0, ctx = null, semAudio = false, ligado = true;
+  var CHAVE = "studio_sons", desloc = 0, ctx = null, semAudio = false, ligado = true;
   try { if (raiz.localStorage && raiz.localStorage.getItem(CHAVE) === "0") ligado = false; } catch (x) { /* sem armazenamento */ }
 
   function audio() {

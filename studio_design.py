@@ -10,6 +10,7 @@ Botões repetidos numa lista levam nome acessível com o item ("Alterar categori
 A paginação é do studio_paginacao.py (botões), igual no News, Notas e Finance.
 """
 import html
+from datetime import datetime
 
 # ---------------------------------------------------------------------------------------------------------------------
 # 1. CORES (fonte única). Claro e escuro seguem o sistema (prefers-color-scheme). Todo texto precisa de contraste mínimo
@@ -224,7 +225,8 @@ def rodape(extra: str = "", servico: str = "") -> str:
     q = f"?servico={servico}" if servico else ""
     links = (f'<nav aria-label="Ajuda e informações"><ul><li><a href="{b}/ajuda{q}">Ajuda e suporte</a></li>'
              f'<li><a href="{b}/termos-de-uso">Termos de Uso</a></li><li><a href="{b}/politica-de-privacidade">Privacidade</a></li></ul></nav>')
-    return f'<footer class="rodape">{extra}{links}<p><a href="#topo" tabindex="0">Voltar para o topo</a></p></footer>'
+    direitos = f"<p>&copy; {datetime.now().year} StudioLibre. Todos os direitos reservados.</p>"
+    return f'<footer class="rodape">{extra}{links}{direitos}<p><a href="#topo" tabindex="0">Voltar para o topo</a></p></footer>'
 
 
 def topo() -> str:

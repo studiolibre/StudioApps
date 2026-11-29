@@ -209,7 +209,7 @@ confere("senha certa com código errado é recusado", st == 401)
 cod = codigo_agora()
 st, hd, _ = req("POST", "/entrar", form(senha="uma frase longa e boa", codigo=cod))
 cookie = hd.get("set-cookie", "").split(";")[0]
-confere("login certo entra e define cookie seguro", st == 303 and cookie.startswith("heimdall_sessao=") and "HttpOnly" in hd["set-cookie"] and "SameSite=Strict" in hd["set-cookie"])
+confere("login certo entra e define cookie seguro", st == 303 and cookie.startswith("studio_sessao=") and "HttpOnly" in hd["set-cookie"] and "SameSite=Strict" in hd["set-cookie"])
 st, _, _ = req("POST", "/entrar", form(senha="uma frase longa e boa", codigo=cod))
 confere("o mesmo código não pode ser reaproveitado", st == 401)
 
@@ -399,7 +399,7 @@ confere("voltando ao valor, a sessão volta a valer (a chave sai do .env)", hc.s
 hc.encerrar_sessao(tk)
 confere("sair encerra a sessão", hc.sessao_valida(tk) is None)
 k1 = hc.cabecalho_cookie("T", "learn.studiolibre.io", True)[1]
-confere("em *.studiolibre.io o cookie vale para o domínio todo, seguro", "Domain=studiolibre.io" in k1 and "Secure" in k1 and "HttpOnly" in k1 and "SameSite=Strict" in k1 and k1.startswith("heimdall_sessao=T;"))
+confere("em *.studiolibre.io o cookie vale para o domínio todo, seguro", "Domain=studiolibre.io" in k1 and "Secure" in k1 and "HttpOnly" in k1 and "SameSite=Strict" in k1 and k1.startswith("studio_sessao=T;"))
 k2 = hc.cabecalho_cookie("T", "localhost:8019", False)[1]
 confere("em localhost o cookie não leva Domain", "Domain" not in k2 and "Secure" not in k2)
 k3 = hc.cabecalho_cookie("T", "evil-studiolibre.io", True)[1]

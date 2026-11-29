@@ -8,7 +8,7 @@
 #       ./start_studio.sh --n8n      sobe também o n8n (automações e agendamentos) em http://localhost:5678 (ou STUDIO_N8N=1)
 #       ./start_studio.sh --agente   sobe também o agente do Mac (ponte do n8n com o app Notas) na porta 8003; sobe sozinho
 #                                      quando STUDIO_AGENTE_TOKEN existe no .env (o scripts/instalar_automacoes_avancadas.sh cria)
-#       Aparência do Open WebUI (no .env): STUDIO_WEBUI_NAME="StudioLibre" (nome); arquivos em branding/
+#       Aparência do Open WebUI (no .env): STUDIO_WEBUI_NAME="Studio Chat" (nome); arquivos em branding/
 #       (favicon.png, logo.png, splash.png...) são copiados para dentro do contêiner a cada subida.
 #       Extras (opcionais, no .env): STUDIO_MONITORING=0 desliga Uptime Kuma e Dozzle;
 #       STUDIO_AWS_EMULATOR=auto|moto|localstack|off escolhe o emulador de AWS.
@@ -840,7 +840,7 @@ if [ "$WANT_WEBUI" = "1" ]; then
         -e OPENAI_API_BASE_URL="http://host.docker.internal:$LLM_PORT/v1" \
         -e OPENAI_API_KEY="$LITELLM_MASTER_KEY" \
         -e ENABLE_OLLAMA_API=false \
-        -e WEBUI_NAME="${STUDIO_WEBUI_NAME:-Heimdall-ai}" \
+        -e WEBUI_NAME="${STUDIO_WEBUI_NAME:-Studio Chat}" \
         -v open-webui:/app/backend/data \
         ghcr.io/open-webui/open-webui:main > /dev/null
     # Opcional (STUDIO_WEBUI_STRIP_SUFFIX=1 no .env): tira o sufixo " (Open WebUI)" que o programa

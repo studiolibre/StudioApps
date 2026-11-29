@@ -93,7 +93,7 @@ SESSAO_SEG = int(float(os.environ.get("STUDIO_ACESSO_SESSAO_HORAS", "8")) * 3600
 OCIOSA_SEG = 2 * 3600  # sem usar por 2 horas, a sessão cai
 MAX_ENVIO = int(float(os.environ.get("STUDIO_LAB_MAX_MB", "50")) * 1024 * 1024)
 ITERACOES = 600_000
-COOKIE = "heimdall_sessao"  # o mesmo nome nos quatro serviços (Lab, Notas, News e Saúde)
+COOKIE = "studio_sessao"  # o mesmo nome nos quatro serviços (Lab, Notas, News e Saúde)
 COOKIE_DOMINIO = os.environ.get("STUDIO_COOKIE_DOMINIO", "studiolibre.io").strip().lstrip(".").lower()
 
 _lock = threading.Lock()
