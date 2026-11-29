@@ -80,7 +80,7 @@ t = threading.Thread(target=entrada.main, daemon=True)
 t.start()
 confere("/health fica pronto e informa a data da cópia", espera(lambda: pegar(f"http://127.0.0.1:{p_saude}/health")[0] == 200), pegar(f"http://127.0.0.1:{p_saude}/health"))
 st, cab = pegar(f"http://127.0.0.1:{p_saude}/health")
-confere("o cabeçalho X-Heimdall-Copia leva a data da cópia", cab.get("X-Heimdall-Copia") == "2026-11-23T21:00:00+00:00", cab)
+confere("o cabeçalho X-Studio-Copia leva a data da cópia", cab.get("X-Studio-Copia") == "2026-11-23T21:00:00+00:00", cab)
 confere("o site do Finance responde dentro do contêiner", espera(lambda: pegar(f"http://127.0.0.1:{p_fin}/saude")[0] == 200), pegar(f"http://127.0.0.1:{p_fin}/saude"))
 confere("o modo continuidade está ligado nos filhos", os.environ.get("STUDIO_CONTINUIDADE_MODO") == "1")
 for f in list(entrada.FILHOS.values()):

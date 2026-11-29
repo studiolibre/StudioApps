@@ -64,7 +64,7 @@ threading.Thread(target=srv.serve_forever, daemon=True).start()
 def post(caminho, dado):
     c = http.client.HTTPConnection("127.0.0.1", porta, timeout=20)
     corpo = json.dumps(dado).encode()
-    c.request("POST", caminho, body=corpo, headers={"Content-Length": str(len(corpo)), "X-Heimdall-Token": TOKEN, "Content-Type": "application/json"})
+    c.request("POST", caminho, body=corpo, headers={"Content-Length": str(len(corpo)), "X-Studio-Token": TOKEN, "Content-Type": "application/json"})
     r = c.getresponse()
     d = json.loads(r.read() or b"{}")
     c.close()

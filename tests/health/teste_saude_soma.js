@@ -5,7 +5,7 @@ const d = require('../../flows/advanced/15-saude.json');
 const code = d.nodes.find(n => n.name === 'Guardar dados').parameters.jsCode.replace(/__SAUDE_TOKEN__/g, 'tk');
 const sd = {};
 function envia(pts, nome = 'step_count', un = 'count') {
-  const it = { json: { headers: { 'x-heimdall-saude': 'tk' }, body: { data: { metrics: [{ name: nome, units: un, data: pts }] } } } };
+  const it = { json: { headers: { 'x-studio-saude': 'tk' }, body: { data: { metrics: [{ name: nome, units: un, data: pts }] } } } };
   return new Function('$getWorkflowStaticData', '$input', '$', code)(() => sd, { first: () => it }, () => ({}))[0].json;
 }
 const total = (r, m) => r.registros.find(x => x.metrica === m).valor;

@@ -2,7 +2,7 @@
 """Agente local do Heimdall: ponte entre o n8n (no Docker) e o app Notas do Mac.
 
 Só usa a biblioteca padrão do Python. Escuta em 127.0.0.1:8003 (STUDIO_AGENTE_HOST /
-STUDIO_AGENTE_PORT mudam isso) e exige o cabeçalho X-Heimdall-Token igual a
+STUDIO_AGENTE_PORT mudam isso) e exige o cabeçalho X-Studio-Token igual a
 STUDIO_AGENTE_TOKEN (o start_studio.sh gera e guarda no .env).
 
 Rotas:
@@ -23,8 +23,8 @@ Rotas:
     POST /banco/gravar                  {"tabela": "saude_diaria", "registros": [{"dia": "2026-11-10", "metrica": "passos", "valor": 8000}]}
                                         insere ou atualiza pela chave primária (tabelas: saude_diaria, saude_resumos, diarios, analises)
     POST /banco/consultar               {"sql": "SELECT ...", "limite": 200}  só um SELECT, em conexão somente leitura
-    POST /saude/documento               corpo = o arquivo (PDF, JPG, PNG ou HEIC) de um exame, receita ou encaminhamento; cabeçalho X-Heimdall-Nome com o nome.
-                                        Aceita o X-Heimdall-Token ou o código de envio do atalho (X-Heimdall-Upload = STUDIO_EXAMES_TOKEN). O arquivo vai para a
+    POST /saude/documento               corpo = o arquivo (PDF, JPG, PNG ou HEIC) de um exame, receita ou encaminhamento; cabeçalho X-Studio-Nome com o nome.
+                                        Aceita o X-Studio-Token ou o código de envio do atalho (X-Studio-Upload = STUDIO_EXAMES_TOKEN). O arquivo vai para a
                                         pasta de entrada, é lido no Mac e fica pendente até você confirmar (studio_exames.py)
     POST /saude/relatorio-semanal       {}  monta o relatório da semana, grava na aba Avisos do Studio Health e avisa pelo Bark (texto genérico)
     POST /triagem/criar                 {"id": "origem estável", "titulo": "...", "resumo": "...", "nivel": "critico|alto|medio", "fonte": "justica"}
@@ -991,7 +991,8 @@ def fazer_audio(titulo: str, texto: str, destino: Path):
 # ----------------------------------------------------------------------------------------
 # Calendário, Lembretes e busca em sites públicos (usados pelos fluxos de avisos)
 # ----------------------------------------------------------------------------------------
-NOME_AGENDA = "Heimdall"  # calendário e lista de lembretes que o Heimdall cria; nunca mexe nos seus outros
+NOME_AGENDA = "StudioLibre"  # calendário e lista de lembretes que o StudioLibre cria; nunca mexe nos seus outros
+NOME_AGENDA_ANTIGO = "Heimdall"  # nome anterior: o calendário e a lista existentes são renomeados no lugar, com os eventos e lembretes
 AS_EVENTO = r'''
 on run argv
     set tit to item 1 of argv
@@ -1147,6 +1148,47 @@ end run
 '''
 
 
+eventkit.NOMES_ANTIGOS[NOME_AGENDA] = NOME_AGENDA_ANTIGO
+AS_RENOMEAR_AGENDA = r'''-- studio:renomear-agenda
+on run argv
+    set novo to item 1 of argv
+    set antigo to item 2 of argv
+    set feito to ""
+    tell application "Calendar"
+        if (not (exists calendar novo)) and (exists calendar antigo) then
+            set name of calendar antigo to novo
+            set feito to "calendário "
+        end if
+    end tell
+    tell application "Reminders"
+        if (not (exists list novo)) and (exists list antigo) then
+            set name of list antigo to novo
+            set feito to feito & "lista"
+        end if
+    end tell
+    return feito
+end run
+'''
+_agenda_migrada = [False]
+
+
+def migrar_agenda() -> str:
+    """Uma vez por execução do agente: renomeia o calendário e a lista do nome anterior para o atual (EventKit; AppleScript como recuo)."""
+    if _agenda_migrada[0]:
+        return ""
+    try:
+        r = eventkit.migrar_nomes() if eventkit.ATIVO else None
+    except Exception:  # noqa: BLE001
+        r = None
+    if r is None:
+        try:
+            r = osascript(AS_RENOMEAR_AGENDA, NOME_AGENDA, NOME_AGENDA_ANTIGO)
+        except Exception:  # noqa: BLE001 - nunca impede de criar o evento
+            r = ""
+    _agenda_migrada[0] = True
+    return r
+
+
 # Estes scripts rodam pelo EventKit quando possível (studio_eventkit.py); o AppleScript acima fica como recuo.
 for _script, _funcao in ((AS_EVENTO, eventkit.evento_dia_inteiro), (AS_EVENTO_HORARIO, eventkit.evento_com_hora),
                          (AS_LEMBRETE, eventkit.lembrete_simples), (AS_PREPARAR_CAL, eventkit.preparar_calendario),
@@ -1171,6 +1213,7 @@ def _texto_curto(s, limite: int) -> str:
 def criar_evento(dado: dict) -> dict:
     """Evento do Calendário (calendário "Heimdall"). Sem "hora" é de dia inteiro; com "hora" (HH:MM) tem início, "duracao_min" e "local".
     Evento é o que acontece numa data e hora (consulta) ou tem data-limite fixa. O que você precisa fazer e marcar como feito é lembrete (criar_lembrete)."""
+    migrar_agenda()
     titulo = _texto_curto(dado.get("titulo"), 200)
     if not titulo:
         raise ValueError("título vazio")
@@ -1193,6 +1236,7 @@ def criar_evento(dado: dict) -> dict:
 
 
 def criar_lembrete(dado: dict) -> dict:
+    migrar_agenda()
     titulo = _texto_curto(dado.get("titulo"), 200)
     if not titulo:
         raise ValueError("título vazio")
@@ -1204,7 +1248,8 @@ def criar_lembrete(dado: dict) -> dict:
 
 
 def desfazer_evento(dado: dict) -> dict:
-    """Apaga o evento do calendário Heimdall com este título e data (usado pelo botão Desfazer do Studio Hub)."""
+    """Apaga o evento do calendário StudioLibre com este título e data (usado pelo botão Desfazer do Studio Hub)."""
+    migrar_agenda()
     titulo = _texto_curto(dado.get("titulo"), 200)
     if not titulo:
         raise ValueError("título vazio")
@@ -1215,6 +1260,7 @@ def desfazer_evento(dado: dict) -> dict:
 
 
 def desfazer_lembrete(dado: dict) -> dict:
+    migrar_agenda()
     titulo = _texto_curto(dado.get("titulo"), 200)
     if not titulo:
         raise ValueError("título vazio")
@@ -1281,7 +1327,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(corpo)
 
     def _autorizado(self) -> bool:
-        enviado = self.headers.get("X-Heimdall-Token", "")
+        enviado = self.headers.get("X-Studio-Token", "") or self.headers.get("X-Heimdall-Token", "")  # o nome antigo vale até os fluxos do n8n serem reimportados (studio flows)
         return bool(TOKEN) and hmac.compare_digest(enviado.encode(), TOKEN.encode())
 
     def do_GET(self):
@@ -1336,7 +1382,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _autorizado_envio(self) -> bool:
         """O código de envio do atalho do iPhone vale só para /saude/documento; o token do agente também vale."""
-        enviado = self.headers.get("X-Heimdall-Upload", "")
+        enviado = self.headers.get("X-Studio-Upload", "") or self.headers.get("X-Heimdall-Upload", "")  # atalhos do iPhone já configurados com o nome antigo
         return self._autorizado() or (len(TOKEN_UPLOAD) >= 16 and hmac.compare_digest(enviado.encode(), TOKEN_UPLOAD.encode()))
 
     def _receber_documento(self):
@@ -1345,7 +1391,7 @@ class Handler(BaseHTTPRequestHandler):
             if tam <= 0 or tam > MAX_CORPO_DOC:
                 return self._json(413, {"erro": "arquivo ausente ou maior que 25 MB"})
             dados = self.rfile.read(tam)
-            nome = urllib.parse.unquote(self.headers.get("X-Heimdall-Nome", "documento"))[:120]
+            nome = urllib.parse.unquote(self.headers.get("X-Studio-Nome") or self.headers.get("X-Heimdall-Nome") or "documento")[:120]
             r = exames.receber(dados, nome)
             threading.Thread(target=_ler_documentos, daemon=True).start()   # lê já, sem esperar o minuto da vigia
             return self._json(200, {"ok": True, "arquivo": r["arquivo"], "mensagem": "Recebido. O StudioLibre vai ler o documento; você será avisado quando houver o que conferir."})

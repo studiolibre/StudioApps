@@ -116,6 +116,35 @@ def _salvou(res, o_que: str) -> None:
         raise RuntimeError(f"não consegui salvar {o_que}: {erro}")
 
 
+NOMES_ANTIGOS: dict = {}   # nome atual -> nome anterior do calendário ou da lista (renomeado no lugar, sem perder os itens)
+
+
+def _renomear_antigo(loja, nome_lista: str, tipo: str):
+    antigo = NOMES_ANTIGOS.get(nome_lista)
+    if not antigo:
+        return None
+    for c in loja.calendarsForEntityType_(_tipo(tipo)) or []:
+        if str(c.title()) == antigo and c.allowsContentModifications():
+            c.setTitle_(nome_lista)
+            _salvou(loja.saveCalendar_commit_error_(c, True, None), "o calendário" if tipo == "evento" else "a lista")
+            return c
+    return None
+
+
+def migrar_nomes() -> str:
+    """Renomeia o calendário e a lista de lembretes que ainda têm o nome anterior. Devolve um resumo."""
+    feitos = []
+    for nome, antigo in NOMES_ANTIGOS.items():
+        for tipo, rotulo in (("evento", "calendário"), ("lembrete", "lista")):
+            garantir_acesso(tipo)
+            loja = _loja()
+            if any(str(c.title()) == nome for c in loja.calendarsForEntityType_(_tipo(tipo)) or []):
+                continue
+            if _renomear_antigo(loja, nome, tipo) is not None:
+                feitos.append(f"{rotulo} {antigo} -> {nome}")
+    return "; ".join(feitos) or "nada a renomear"
+
+
 def _achar_calendario(nome_lista: str, tipo: str, criar: bool):
     """Calendário de eventos ou lista de lembretes pelo nome. Cria na mesma conta do padrão se pedido. Devolve (calendario, criado)."""
     garantir_acesso(tipo)
@@ -123,6 +152,9 @@ def _achar_calendario(nome_lista: str, tipo: str, criar: bool):
     for c in loja.calendarsForEntityType_(_tipo(tipo)) or []:
         if str(c.title()) == nome_lista and c.allowsContentModifications():
             return c, False
+    renomeado = _renomear_antigo(loja, nome_lista, tipo)
+    if renomeado is not None:
+        return renomeado, False
     if not criar:
         return None, False
     padrao = loja.defaultCalendarForNewEvents() if tipo == "evento" else loja.defaultCalendarForNewReminders()

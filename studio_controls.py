@@ -674,7 +674,7 @@ function dizer(t){ estado.textContent = ''; alterna = !alterna; setTimeout(funct
 function digitado(){ return ta.value.indexOf(base) === 0 ? ta.value.slice(base.length) : ''; }
 function post(url, dados){
   var corpo = new URLSearchParams(dados || {}); corpo.set('csrf', csrf);
-  return fetch(url, {method:'POST', credentials:'same-origin', headers:{'X-Heimdall-Ajax':'1','Content-Type':'application/x-www-form-urlencoded'}, body: corpo.toString()}).then(function(r){ return r.json(); });
+  return fetch(url, {method:'POST', credentials:'same-origin', headers:{'X-Studio-Ajax':'1','Content-Type':'application/x-www-form-urlencoded'}, body: corpo.toString()}).then(function(r){ return r.json(); });
 }
 function fimDoCampo(){ ta.setSelectionRange(ta.value.length, ta.value.length); }
 // atualiza um campo sem mexer no cursor nem na rolagem de quem está lendo
@@ -709,7 +709,7 @@ function aplicar(s){
   primeira = false;
 }
 function buscar(){
-  fetch('/terminal/estado?desde=' + ultimaVersao + '&h=' + nHist, {credentials:'same-origin', headers:{'X-Heimdall-Ajax':'1'}}).then(function(r){ return r.json(); }).then(function(s){
+  fetch('/terminal/estado?desde=' + ultimaVersao + '&h=' + nHist, {credentials:'same-origin', headers:{'X-Studio-Ajax':'1'}}).then(function(r){ return r.json(); }).then(function(s){
     aplicar(s); if (s.rodando) { timer = setTimeout(buscar, 700); } else { timer = null; }
   }).catch(function(){ timer = setTimeout(buscar, 2000); });
 }
@@ -778,7 +778,7 @@ function historicoMover(d){
 function completar(linha){
   pendente = true;
   var c = ta.selectionStart - base.length, pre = linha.slice(0, c), pos = linha.slice(c);
-  fetch('/terminal/completar?linha=' + encodeURIComponent(pre), {credentials:'same-origin', headers:{'X-Heimdall-Ajax':'1'}}).then(function(r){ return r.json(); }).then(function(r){
+  fetch('/terminal/completar?linha=' + encodeURIComponent(pre), {credentials:'same-origin', headers:{'X-Studio-Ajax':'1'}}).then(function(r){ return r.json(); }).then(function(r){
     pendente = false;
     if (digitado() !== linha) { return; }            // a pessoa continuou digitando enquanto a resposta vinha
     var ops = r.opcoes || [], nova = r.palavra_nova === undefined ? pre : pre.slice(0, r.inicio) + r.palavra_nova;
@@ -914,7 +914,7 @@ document.addEventListener('click', function(ev){
   var est = document.getElementById('est-' + b.getAttribute('data-servico'));
   ocupado = true; b.setAttribute('aria-disabled', 'true'); dizer((quer === 'on' ? 'Ligando ' : 'Desligando ') + nome + '. Pode levar alguns segundos.');
   var corpo = new URLSearchParams({csrf: lista.getAttribute('data-csrf'), id: b.getAttribute('data-servico'), estado: quer});
-  fetch('/servicos/alternar', {method: 'POST', credentials: 'same-origin', headers: {'X-Heimdall-Ajax': '1', 'Content-Type': 'application/x-www-form-urlencoded'}, body: corpo})
+  fetch('/servicos/alternar', {method: 'POST', credentials: 'same-origin', headers: {'X-Studio-Ajax': '1', 'Content-Type': 'application/x-www-form-urlencoded'}, body: corpo})
     .then(function(r){ return r.json().then(function(d){ return {r: r, d: d}; }); })
     .then(function(x){
       if (x.d.erro) { dizer(nome + ': ' + x.d.erro); return; }
@@ -953,7 +953,7 @@ document.addEventListener('submit', function(ev){
   if (!nome) { dizer('Escreva o nome da variável.'); f.elements['nome'].focus(); return; }
   var corpo = new URLSearchParams({csrf: raiz.getAttribute('data-csrf'), nome: nome, valor: f.elements['valor'].value, acao: acao});
   dizer((acao === 'remover' ? 'Removendo ' : 'Salvando ') + nome + '.');
-  fetch('/ajustes/salvar', {method: 'POST', credentials: 'same-origin', headers: {'X-Heimdall-Ajax': '1', 'Content-Type': 'application/x-www-form-urlencoded'}, body: corpo})
+  fetch('/ajustes/salvar', {method: 'POST', credentials: 'same-origin', headers: {'X-Studio-Ajax': '1', 'Content-Type': 'application/x-www-form-urlencoded'}, body: corpo})
     .then(function(r){ return r.json(); })
     .then(function(d){
       dizer(d.erro ? d.erro : (d.ok ? d.mensagem : 'Não gravei: ' + d.mensagem));
@@ -1149,7 +1149,7 @@ class Painel(nuvem.ManipuladorBase):
             self._enviar(403, pagina("Acesso negado", "<p>Entre pelo Cloudflare Access com a conta de dono.</p>"))
             return
         sess = None
-        ajax = self.headers.get("X-Heimdall-Ajax") == "1"
+        ajax = (self.headers.get("X-Studio-Ajax") or self.headers.get("X-Heimdall-Ajax")) == "1"
         try:
             if rota == "/entrar":
                 self._entrar(metodo)

@@ -96,7 +96,7 @@ def sensivel(item: dict) -> bool:
 
 # --- destinos --------------------------------------------------------------------------------------------
 def _post_agente(rota: str, dado: dict) -> tuple:
-    cab = {"Content-Type": "application/json", "X-Heimdall-Token": agenda._token()}
+    cab = {"Content-Type": "application/json", "X-Studio-Token": agenda._token()}
     try:
         req = urllib.request.Request(agenda.AGENTE + rota, data=json.dumps(dado).encode("utf-8"), headers=cab, method="POST")
         with urllib.request.urlopen(req, timeout=60) as r:

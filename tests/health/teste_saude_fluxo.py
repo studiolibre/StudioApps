@@ -164,7 +164,7 @@ P = {"ymd": "2026-11-14", "rel": ["SpO2 mínimo (menor leitura do dia) 89 %, aba
 GD = codigo("Guardar dados")
 def lote(leituras, extra=None):
     pts = [dict({"date": f"2026-11-14 0{3 + i}:00:00 -0300", "qty": q}, **(extra or {})) for i, q in enumerate(leituras)]
-    return {"headers": {"x-heimdall-saude": "__SAUDE_TOKEN__"}, "body": {"data": {"metrics": [{"name": "blood_oxygen_saturation", "units": "%", "data": pts}]}}}
+    return {"headers": {"x-studio-saude": "__SAUDE_TOKEN__"}, "body": {"data": {"metrics": [{"name": "blood_oxygen_saturation", "units": "%", "data": pts}]}}}
 r = rodar(GD, {}, entrada=lote([97, 89, 96]))
 reg = {x["metrica"]: x["valor"] for x in r["saida"][0]["json"]["registros"]}
 confere("Guardar dados grava a média e o mínimo do oxigênio", reg.get("spo2") == 94 and reg.get("spo2_min") == 89, reg)

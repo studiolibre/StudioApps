@@ -2,9 +2,9 @@
 """Evento do Calendário ou lembrete do app Lembretes: a regra única do StudioLibre.
 
 Regra (vale para toda aplicação do StudioLibre):
-  - EVENTO (Calendário, calendário "Heimdall") é algo que acontece numa data e hora, ou que tem data fixa para olhar: consulta, retorno, prazo.
+  - EVENTO (Calendário, calendário "StudioLibre") é algo que acontece numa data e hora, ou que tem data fixa para olhar: consulta, retorno, prazo.
     Não tem "concluído": passa quando o dia passa.
-  - LEMBRETE (app Lembretes, lista "Heimdall") é algo que você precisa fazer e marcar como feito: conferir, pagar, ligar.
+  - LEMBRETE (app Lembretes, lista "StudioLibre") é algo que você precisa fazer e marcar como feito: conferir, pagar, ligar.
     Fica pendente até você concluir, e o StudioLibre volta a avisar enquanto estiver pendente.
 Cada tipo de item que vai para a agenda é cadastrado em DESTINOS, com o destino escolhido. Quem criar um tipo novo acrescenta aqui (o teste
 tests/agent/teste_agenda.py barra tipo fora desta tabela) e a tabela entra na página de documentação.
@@ -63,7 +63,7 @@ def enviar(tipo: str, dado: dict, post=None) -> tuple:
     `post` é para teste: função (url, corpo, cabecalho) -> dict."""
     rota = ROTA[destino(tipo)]
     corpo = json.dumps(dado).encode("utf-8")
-    cab = {"Content-Type": "application/json", "X-Heimdall-Token": _token()}
+    cab = {"Content-Type": "application/json", "X-Studio-Token": _token()}
     try:
         if post:
             r = post(AGENTE + rota, dado, cab)
@@ -83,7 +83,7 @@ def enviar(tipo: str, dado: dict, post=None) -> tuple:
 def desfazer(tipo: str, dado: dict, post=None) -> tuple:
     """Apaga o evento ou lembrete que este mesmo tipo criou (mesmo título e data). Devolve (ok, texto)."""
     rota = ROTA_DESFAZER[destino(tipo)]
-    cab = {"Content-Type": "application/json", "X-Heimdall-Token": _token()}
+    cab = {"Content-Type": "application/json", "X-Studio-Token": _token()}
     try:
         if post:
             r = post(AGENTE + rota, dado, cab)

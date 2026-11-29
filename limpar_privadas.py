@@ -51,7 +51,7 @@ def http(url: str, dado=None, cabecalhos=None):
 
 def main() -> None:
     try:
-        priv = http(f"{AGENTE}/notas/privadas", cabecalhos={"X-Heimdall-Token": token()})
+        priv = http(f"{AGENTE}/notas/privadas", cabecalhos={"X-Studio-Token": token()})
     except Exception as e:  # noqa: BLE001
         sys.exit(f"Não consegui falar com o agente do Mac ({e}). Ele está no ar? curl -s {AGENTE}/saude")
     ids = set(priv["ids"])

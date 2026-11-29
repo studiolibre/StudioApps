@@ -290,7 +290,7 @@ fi
 {
     echo
     echo "Monitor de saúde: o endereço que recebe os dados do iPhone é http://<IP-do-Tailscale-do-Mac>:5678/webhook/heimdall-saude"
-    echo "O cabeçalho de autenticação é X-Heimdall-Saude, com o token STUDIO_SAUDE_TOKEN do .env (o roteiro do app está no LEIAME)."
+    echo "O cabeçalho de autenticação é X-Studio-Saude, com o token STUDIO_SAUDE_TOKEN do .env (o roteiro do app está no LEIAME)."
 }
 echo
 echo "Pronto."

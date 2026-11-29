@@ -2,7 +2,7 @@
 """Usuários do Heimdall: quem entra em quais serviços, no .env e no Cloudflare Access (aba Usuários do Controls).
 
 Heimdall: donos em STUDIO_CFACCESS_EMAILS (entram em tudo) e convidados em STUDIO_CFACCESS_CONVIDADOS ("ana@x.com=jogos+chat;beto@y.com=chat").
-Cloudflare: uma política reutilizável "Heimdall: <serviço>" por serviço, com os e-mails que podem entrar, ligada ao aplicativo do endereço público
+Cloudflare: uma política reutilizável "StudioLibre: <serviço>" por serviço, com os e-mails que podem entrar, ligada ao aplicativo do endereço público
 do serviço (criado se não existir). Só se mexe em política com esse nome; as de outra origem ficam como estão.
 Token: STUDIO_CLOUDFLARE_ACCESS_TOKEN (permissão "Access: Apps and Policies" de edição) e CLOUDFLARE_ACCOUNT_ID, no .env.
 Sempre há o plano antes (o que vai mudar) e o aplicar. Dono nunca é removido por aqui.
@@ -35,7 +35,8 @@ SERVICOS = {
     "status": ("Uptime Kuma", "STUDIO_KUMA_HOSTS", "status", False),
     "account": ("Account", "STUDIO_ACCOUNT_HOSTS", "account", False),  # tour dos serviços: entram todos os e-mails (donos e convidados), sem escolher
 }
-PREFIXO = "Heimdall: "
+PREFIXO = "StudioLibre: "
+PREFIXO_ANTIGO = "Heimdall: "   # políticas criadas antes da troca de nome: são reconhecidas e renomeadas na próxima aplicação
 
 
 def _env() -> dict:
@@ -194,7 +195,13 @@ def desejado() -> dict:
 def plano() -> list:
     """Lê a Cloudflare e diz o que mudaria. Cada item: dict com servico, host, emails (novos), atuais, app, politica, acao, texto."""
     apps = _tudo("/access/apps")
-    pols = {p["name"]: p for p in _tudo("/access/policies") if str(p.get("name", "")).startswith(PREFIXO)}
+    pols = {}
+    for p in _tudo("/access/policies"):
+        n = str(p.get("name", ""))
+        if n.startswith(PREFIXO_ANTIGO):
+            pols.setdefault(PREFIXO + n[len(PREFIXO_ANTIGO):], p)   # a antiga entra com o nome novo (o PUT da aplicação a renomeia)
+        elif n.startswith(PREFIXO):
+            pols[n] = p
     out = []
     for chave, emails in desejado().items():
         nome = SERVICOS[chave][0]
@@ -213,6 +220,9 @@ def plano() -> list:
             continue
         ligada = bool(app and pol and any(p.get("id") == pol["id"] for p in app.get("policies", [])))
         tarefas = []
+        antiga = bool(pol and str(pol.get("name", "")).startswith(PREFIXO_ANTIGO))
+        if antiga and atuais == emails and not (_mfa() and not _exige_mfa(pol)):
+            tarefas.append("renomear a política")
         if atuais != emails or (pol and _mfa() and not _exige_mfa(pol)):
             tarefas.append("criar a política" if not pol else f"atualizar a política (+{len(set(emails) - set(atuais))} -{len(set(atuais) - set(emails))}{', exigir o Authenticator' if _mfa() and not _exige_mfa(pol) else ''})")
         if not app:
@@ -245,7 +255,7 @@ def aplicar(itens: list) -> list:
                 pid = _api("POST", "/access/policies", corpo)["id"]
             app = it["app"]
             if not app:
-                novo = {"name": f"Heimdall {nome}", "domain": it["host"], "type": "self_hosted", "session_duration": "8h", "policies": [{"id": pid, "precedence": 1}]}
+                novo = {"name": f"StudioLibre {nome}", "domain": it["host"], "type": "self_hosted", "session_duration": "8h", "policies": [{"id": pid, "precedence": 1}]}
                 idp = _idp()
                 if idp:
                     novo.update({"allowed_idps": [idp], "auto_redirect_to_identity": True})  # só o login da Microsoft, direto

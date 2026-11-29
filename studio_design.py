@@ -330,7 +330,7 @@ function aplicar(texto){
 function conferir(){
   var resp = el('perguntar-resp'); if (!resp) { parar(); return; }
   tentativas += 1; if (tentativas > 400) { parar(); return; }
-  fetch(resp.getAttribute('data-volta') || location.pathname, {credentials: 'same-origin', headers: {'X-Heimdall-Ajax': '1'}})
+  fetch(resp.getAttribute('data-volta') || location.pathname, {credentials: 'same-origin', headers: {'X-Studio-Ajax': '1'}})
     .then(function(r){ if (!r.ok || /\/entrar/.test(r.url)) { throw new Error('x'); } return r.text(); })
     .then(function(t){ if (aplicar(t) === false) { parar(); } })
     .catch(function(){ parar(); });
@@ -352,7 +352,7 @@ document.addEventListener('submit', function(ev){
   if (!campo.value.trim()) { estado.textContent = 'Escreva a pergunta antes de enviar.'; campo.focus(); return; }
   var dados = new URLSearchParams(new FormData(f));
   estado.textContent = 'Pergunta enviada. O modelo está pensando; a resposta aparece aqui sozinha.';
-  fetch(f.action, {method: 'POST', credentials: 'same-origin', headers: {'X-Heimdall-Ajax': '1', 'Content-Type': 'application/x-www-form-urlencoded'}, body: dados.toString()})
+  fetch(f.action, {method: 'POST', credentials: 'same-origin', headers: {'X-Studio-Ajax': '1', 'Content-Type': 'application/x-www-form-urlencoded'}, body: dados.toString()})
     .then(function(r){ if (!r.ok || /\/entrar/.test(r.url)) { throw new Error('x'); } return r.text(); })
     .then(function(t){ campo.value = ''; pensando = true; estado.setAttribute('data-pensando', '1'); aplicar(t); acompanhar(); })
     .catch(function(){ f.submit(); });
@@ -387,7 +387,7 @@ function abrir(a, empurrar){
   var lista = listaDe(a), de = lista && atual(lista); if (!lista || a === de) { return; }
   if (!de || a.hasAttribute('data-completa') || de.hasAttribute('data-completa')) { location.href = a.href; return; }
   var id = ALVO[nivel(lista)];
-  fetch(a.href, {credentials: 'same-origin', headers: {'X-Heimdall-Ajax': '1'}}).then(function(r){
+  fetch(a.href, {credentials: 'same-origin', headers: {'X-Studio-Ajax': '1'}}).then(function(r){
     if (!r.ok || /\/entrar/.test(r.url)) { throw new Error('x'); } return r.text();
   }).then(function(t){
     var d = new DOMParser().parseFromString(t, 'text/html'), novo = d.getElementById(id), velho = document.getElementById(id);

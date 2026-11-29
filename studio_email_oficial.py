@@ -306,7 +306,7 @@ def gravar_notas(cfg, titulo, markdown, simular=False):
         return
     try:
         post_json(url_agente(cfg) + "/notas/gravar", {"pasta": PASTA_NOTAS, "titulo": titulo, "markdown": markdown},
-                  {"X-Heimdall-Token": cfg.get("STUDIO_AGENTE_TOKEN", "")}, timeout=120)
+                  {"X-Studio-Token": cfg.get("STUDIO_AGENTE_TOKEN", "")}, timeout=120)
     except Exception as e:
         print("Notas falhou:", e, file=sys.stderr)
 
@@ -319,7 +319,7 @@ def registrar_banco(cfg, itens, simular=False):
              "classe": it["classe"], "servico": it["servico"], "motivo": it["motivo"], "urgencia": it.get("urg", ""), "prazo": it.get("prazo", "")} for it in itens]
     try:
         post_json(url_agente(cfg) + "/banco/gravar", {"tabela": "emails", "registros": regs},
-                  {"X-Heimdall-Token": cfg.get("STUDIO_AGENTE_TOKEN", "")}, timeout=30)
+                  {"X-Studio-Token": cfg.get("STUDIO_AGENTE_TOKEN", "")}, timeout=30)
     except Exception as e:
         print("Banco falhou:", e, file=sys.stderr)
 
@@ -364,7 +364,7 @@ def criar_alertas(cfg, itens, simular=False):
         extra = alerta_de_fonte_propria(it)   # Push de tribunal e e-mail de liberação de agenda têm alerta próprio, na área Cidadania
         if extra:
             try:
-                post_json(url_agente(cfg) + "/triagem/criar", extra, {"X-Heimdall-Token": cfg.get("STUDIO_AGENTE_TOKEN", "")}, timeout=60)
+                post_json(url_agente(cfg) + "/triagem/criar", extra, {"X-Studio-Token": cfg.get("STUDIO_AGENTE_TOKEN", "")}, timeout=60)
             except Exception as e:
                 print("Alerta falhou:", e, file=sys.stderr)
             continue
@@ -383,13 +383,13 @@ def criar_alertas(cfg, itens, simular=False):
             continue
         try:
             post_json(url_agente(cfg) + "/triagem/criar", {"id": "email|" + it["mid"].lower(), "titulo": titulo[:150], "resumo": resumo[:800], "nivel": nivel, "fonte": "email"},
-                      {"X-Heimdall-Token": cfg.get("STUDIO_AGENTE_TOKEN", "")}, timeout=60)
+                      {"X-Studio-Token": cfg.get("STUDIO_AGENTE_TOKEN", "")}, timeout=60)
         except Exception as e:
             print("Alerta falhou:", e, file=sys.stderr)
 
 
 def agendar(cfg, it, r, agora, simular=False):
-    """Cria evento no Calendário e lembrete no app Lembretes (calendário e lista "Heimdall") para e-mails OFICIAIS confirmados.
+    """Cria evento no Calendário e lembrete no app Lembretes (calendário e lista "StudioLibre") para e-mails OFICIAIS confirmados.
     Devolve uma frase para o relatório, ou "" se nada foi criado.
     Desligado por padrão (decisão do usuário em 26/11/2026: lembrete e evento só depois do aceite). Sem tela de aceite até existir o produto de
     comunicados oficiais, só STUDIO_EMAIL_OFICIAL_AGENDA=1 volta a criar sozinho."""
@@ -406,7 +406,7 @@ def agendar(cfg, it, r, agora, simular=False):
     except ValueError:
         prazo = None
     base = "%s: %s" % (it["servico"], it["assunto"][:80])
-    cab = {"X-Heimdall-Token": cfg.get("STUDIO_AGENTE_TOKEN", "")}
+    cab = {"X-Studio-Token": cfg.get("STUDIO_AGENTE_TOKEN", "")}
     feitos = []
 
     def chamar(rota, corpo, rotulo):

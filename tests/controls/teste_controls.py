@@ -76,7 +76,7 @@ CSRF = sess["csrf"]
 convidado = hc.nova_sessao("controls")[0]
 s, _, r = req("GET", "/terminal", cookie=convidado)
 confere("sessão de convidado (escopo controls) é recusada", s == 303 and r.getheader("Location") == "/entrar")
-s, _, _ = req("POST", "/terminal/executar", {"comando": "echo oi", "csrf": "x"}, cookie=convidado, extra={"X-Heimdall-Ajax": "1"})
+s, _, _ = req("POST", "/terminal/executar", {"comando": "echo oi", "csrf": "x"}, cookie=convidado, extra={"X-Studio-Ajax": "1"})
 confere("convidado não executa comando", s == 401)
 
 # --- páginas
@@ -90,18 +90,18 @@ confere("terminal: botões de copiar a última e as últimas N", "Copiar a últi
 confere("terminal: pular para o conteúdo e lang pt-BR", 'href="#principal"' in corpo and 'lang="pt-BR"' in corpo)
 
 # --- CSRF e origem
-s, corpo, _ = req("POST", "/terminal/executar", {"comando": "echo oi", "csrf": "errado"}, cookie=token, extra={"X-Heimdall-Ajax": "1"})
+s, corpo, _ = req("POST", "/terminal/executar", {"comando": "echo oi", "csrf": "errado"}, cookie=token, extra={"X-Studio-Ajax": "1"})
 confere("CSRF errado: 403 e nada executa", s == 403 and "recusado" in corpo)
-s, _, _ = req("POST", "/terminal/executar", {"comando": "echo oi", "csrf": CSRF}, cookie=token, extra={"X-Heimdall-Ajax": "1", "Origin": "https://evil.example"})
+s, _, _ = req("POST", "/terminal/executar", {"comando": "echo oi", "csrf": CSRF}, cookie=token, extra={"X-Studio-Ajax": "1", "Origin": "https://evil.example"})
 confere("Origin de outro site: 403", s == 403)
 
 
 def exec_(cmd, espera=15):
-    s, corpo, _ = req("POST", "/terminal/executar", {"comando": cmd, "csrf": CSRF}, cookie=token, extra={"X-Heimdall-Ajax": "1"})
+    s, corpo, _ = req("POST", "/terminal/executar", {"comando": cmd, "csrf": CSRF}, cookie=token, extra={"X-Studio-Ajax": "1"})
     n = json.loads(corpo).get("n") if s == 200 else None
     fim = time.time() + espera
     while time.time() < fim:
-        st = json.loads(req("GET", "/terminal/estado?desde=0", cookie=token, extra={"X-Heimdall-Ajax": "1"})[1])
+        st = json.loads(req("GET", "/terminal/estado?desde=0", cookie=token, extra={"X-Studio-Ajax": "1"})[1])
         if not st["rodando"]:
             return n, st
         time.sleep(0.2)
@@ -124,7 +124,7 @@ s_, pag, _ = req("GET", "/terminal", cookie=token)
 confere("sem códigos de cor; HTML escapado na página", "\x1b" not in b4["saida"] and "verm" in b4["saida"] and "&lt;script&gt;alert(1)" in pag and "<script>alert(1)" not in pag, b4["saida"])
 confere("campo: só o último comando, com prompt, saída e situação", st["texto"].startswith("usr% printf") and "% cd /usr" not in st["texto"] and "% echo $HD_TESTE" not in st["texto"] and st["prompt"] == "usr%" and st["texto"].endswith("\n\n") and st["texto"][st["inicio_ultima"]:].startswith("verm"), st["texto"])
 confere("histórico à parte traz os comandos anteriores ao último, do mais antigo ao mais novo", st["historico"].index("% cd /usr") < st["historico"].index("usr% echo $HD_TESTE") and "printf" not in st["historico"] and st["n_hist"] == 3, st["historico"][-300:])
-st_h = json.loads(req("GET", f"/terminal/estado?desde=0&h={st['n_hist']}", cookie=token, extra={"X-Heimdall-Ajax": "1"})[1])
+st_h = json.loads(req("GET", f"/terminal/estado?desde=0&h={st['n_hist']}", cookie=token, extra={"X-Studio-Ajax": "1"})[1])
 confere("histórico só vai quando mudou (h igual: não manda de novo)", st_h["historico"] is None and st_h["n_hist"] == st["n_hist"])
 confere("a página traz o histórico ACIMA do terminal, sem verificação de ortografia e com foco automático no terminal",
         pag.index('id="historico"') < pag.index('id="terminal"') and 'id="historico" aria-readonly="true"' in pag and '<label for="historico">Histórico</label>' in pag and '<label for="terminal">Terminal</label>' in pag and "readonly" not in pag.split('id="historico"')[1].split(">")[0].replace("aria-readonly", "") and 'spellcheck="false" autofocus' in pag, pag[pag.index('id="historico"') - 60:pag.index('id="historico"') + 200])
@@ -161,8 +161,8 @@ confere("eco da linha digitada sai da saída; saída parecida fica", _hs._sem_ec
 confere("histórico sem linha em branco no fim", not st["historico"].endswith("\n"), repr(st["historico"][-20:]))
 confere("Tab: nada que combine devolve lista vazia", hcx.completar(str(dc), "cat zzz")["opcoes"] == [])
 confere("Tab: depois de ; volta a completar comando", hcx.completar(str(dc), "ls; ech")["palavra_nova"] == "echo ")
-s_, corpo_, _ = req("GET", "/terminal/completar?linha=" + urllib.parse.quote("ls /us"), cookie=token, extra={"X-Heimdall-Ajax": "1"})
-confere("Tab pelo servidor: exige sessão e responde JSON", s_ == 200 and "/usr/" in json.loads(corpo_)["palavra_nova"] and req("GET", "/terminal/completar?linha=ls", extra={"X-Heimdall-Ajax": "1"})[0] == 401, corpo_)
+s_, corpo_, _ = req("GET", "/terminal/completar?linha=" + urllib.parse.quote("ls /us"), cookie=token, extra={"X-Studio-Ajax": "1"})
+confere("Tab pelo servidor: exige sessão e responde JSON", s_ == 200 and "/usr/" in json.loads(corpo_)["palavra_nova"] and req("GET", "/terminal/completar?linha=ls", extra={"X-Studio-Ajax": "1"})[0] == 401, corpo_)
 
 # --- cópia
 s, t, _ = req("GET", "/terminal/texto?ultimos=1", cookie=token)
@@ -179,21 +179,21 @@ bl = next(b for b in st_l["blocos"] if b["n"] == n_longo)
 confere("aviso de saída longa traz a saída inteira", "Saída: 1\n2\n3" in bl["aviso"] and bl["aviso"].rstrip().endswith("40"), bl["aviso"][-60:])
 
 # --- programa que pergunta, e interrupção
-s, corpo, _ = req("POST", "/terminal/executar", {"comando": 'read -p "nome? " x; echo ola $x', "csrf": CSRF}, cookie=token, extra={"X-Heimdall-Ajax": "1"})
+s, corpo, _ = req("POST", "/terminal/executar", {"comando": 'read -p "nome? " x; echo ola $x', "csrf": CSRF}, cookie=token, extra={"X-Studio-Ajax": "1"})
 n5 = json.loads(corpo)["n"]
 time.sleep(0.6)
-s, corpo, _ = req("POST", "/terminal/entrada", {"texto": "Ana", "csrf": CSRF}, cookie=token, extra={"X-Heimdall-Ajax": "1"})
+s, corpo, _ = req("POST", "/terminal/entrada", {"texto": "Ana", "csrf": CSRF}, cookie=token, extra={"X-Studio-Ajax": "1"})
 confere("resposta a um programa em execução", s == 200)
 fim = time.time() + 10
 while time.time() < fim and hcx.obter_shell().rodando():
     time.sleep(0.2)
 confere("o programa recebeu a resposta", "ola Ana" in hcx.obter_shell().bloco(n5).saida, hcx.obter_shell().bloco(n5).saida)
-s, corpo, _ = req("POST", "/terminal/executar", {"comando": "sleep 60", "csrf": CSRF}, cookie=token, extra={"X-Heimdall-Ajax": "1"})
+s, corpo, _ = req("POST", "/terminal/executar", {"comando": "sleep 60", "csrf": CSRF}, cookie=token, extra={"X-Studio-Ajax": "1"})
 n6 = json.loads(corpo)["n"]
-s, corpo, _ = req("POST", "/terminal/executar", {"comando": "echo outro", "csrf": CSRF}, cookie=token, extra={"X-Heimdall-Ajax": "1"})
+s, corpo, _ = req("POST", "/terminal/executar", {"comando": "echo outro", "csrf": CSRF}, cookie=token, extra={"X-Studio-Ajax": "1"})
 confere("não aceita segundo comando enquanto um roda", s == 409 and "em execução" in corpo, corpo)
 time.sleep(0.3)
-s, corpo, _ = req("POST", "/terminal/interromper", {"csrf": CSRF}, cookie=token, extra={"X-Heimdall-Ajax": "1"})
+s, corpo, _ = req("POST", "/terminal/interromper", {"csrf": CSRF}, cookie=token, extra={"X-Studio-Ajax": "1"})
 hcx.obter_shell().esperar(10)
 confere("interromper (Ctrl+C)", json.loads(corpo)["ok"] and hcx.obter_shell().bloco(n6).estado == "interrompido")
 
@@ -272,12 +272,12 @@ hnp.estado, hnp.ligar, hnp.enviar_agora = _orig_estado, _orig_ligar, _orig_envia
 s, corpo, _ = req("GET", "/monitor", cookie=None)
 confere("monitor: exige login", s in (302, 303, 401, 403) or "Entrar" in corpo or "senha" in corpo.lower())
 
-s, corpo, _ = req("POST", "/servicos/alternar", {"csrf": CSRF, "id": "lab", "estado": "off"}, cookie=token, extra={"X-Heimdall-Ajax": "1"})
+s, corpo, _ = req("POST", "/servicos/alternar", {"csrf": CSRF, "id": "lab", "estado": "off"}, cookie=token, extra={"X-Studio-Ajax": "1"})
 d = json.loads(corpo)
 confere("alternar: liga ou desliga o serviço escolhido e devolve o estado", s == 200 and chamadas == [("lab", False)] and d["ok"] and "Monitor do Kuma pausado" in d["mensagem"] and "situacao" in d, corpo)
-s, corpo, _ = req("POST", "/servicos/alternar", {"csrf": CSRF, "id": "inventado", "estado": "on"}, cookie=token, extra={"X-Heimdall-Ajax": "1"})
+s, corpo, _ = req("POST", "/servicos/alternar", {"csrf": CSRF, "id": "inventado", "estado": "on"}, cookie=token, extra={"X-Studio-Ajax": "1"})
 confere("alternar: serviço desconhecido é recusado", s == 409, corpo)
-s, corpo, _ = req("POST", "/servicos/alternar", {"csrf": "errado", "id": "lab", "estado": "off"}, cookie=token, extra={"X-Heimdall-Ajax": "1"})
+s, corpo, _ = req("POST", "/servicos/alternar", {"csrf": "errado", "id": "lab", "estado": "off"}, cookie=token, extra={"X-Studio-Ajax": "1"})
 confere("alternar sem o token de segurança é recusado, com o motivo", s == 403 and "token" in corpo, corpo)
 import studio_config as hcf  # noqa: E402
 import tempfile as _tf  # noqa: E402
@@ -294,13 +294,13 @@ confere("configurações: cada campo tem label", corpo.count("<label") >= corpo.
 confere("configurações: segredos vêm ocultos com botão Mostrar; há rodapé com Voltar para o topo e Recarregar desabilitado",
         'type="password"' in corpo and 'data-mostrar="cfg-' in corpo and 'href="#topo" tabindex="0">Voltar para o topo' in corpo and 'id="topo"' in corpo and "Recarregar StudioLibre</button>" in corpo and 'id="recarregar"' in corpo and " disabled>" in corpo)
 confere("configurações: opções com valor padrão vêm preenchidas e não há mais o botão de gravar padrões", 'value="8010"' in corpo and "Gravar valores padrão" not in corpo)
-s, corpo, _ = req("POST", "/ajustes/salvar", {"csrf": CSRF, "nome": "STUDIO_TESTE", "valor": "dois", "acao": "salvar"}, cookie=token, extra={"X-Heimdall-Ajax": "1"})
+s, corpo, _ = req("POST", "/ajustes/salvar", {"csrf": CSRF, "nome": "STUDIO_TESTE", "valor": "dois", "acao": "salvar"}, cookie=token, extra={"X-Studio-Ajax": "1"})
 confere("salvar grava no .env e diz que vale depois de reiniciar", s == 200 and json.loads(corpo)["ok"] and "STUDIO_TESTE='dois'" in hcf.ARQUIVO.read_text() and "reiniciado" in corpo, corpo)
-s, corpo, _ = req("POST", "/ajustes/salvar", {"csrf": CSRF, "nome": "STUDIO_TESTE", "valor": "a'b", "acao": "salvar"}, cookie=token, extra={"X-Heimdall-Ajax": "1"})
+s, corpo, _ = req("POST", "/ajustes/salvar", {"csrf": CSRF, "nome": "STUDIO_TESTE", "valor": "a'b", "acao": "salvar"}, cookie=token, extra={"X-Studio-Ajax": "1"})
 confere("valor com aspa simples é recusado com o motivo", not json.loads(corpo)["ok"] and "aspa" in corpo and "a'b" not in hcf.ARQUIVO.read_text())
-s, corpo, _ = req("POST", "/ajustes/salvar", {"csrf": "errado", "nome": "STUDIO_TESTE", "valor": "x"}, cookie=token, extra={"X-Heimdall-Ajax": "1"})
+s, corpo, _ = req("POST", "/ajustes/salvar", {"csrf": "errado", "nome": "STUDIO_TESTE", "valor": "x"}, cookie=token, extra={"X-Studio-Ajax": "1"})
 confere("salvar sem o token de segurança é recusado", s == 403 and "dois" in hcf.ARQUIVO.read_text())
-s, corpo, _ = req("POST", "/ajustes/salvar", {"csrf": CSRF, "nome": "STUDIO_TESTE", "acao": "remover"}, cookie=token, extra={"X-Heimdall-Ajax": "1"})
+s, corpo, _ = req("POST", "/ajustes/salvar", {"csrf": CSRF, "nome": "STUDIO_TESTE", "acao": "remover"}, cookie=token, extra={"X-Studio-Ajax": "1"})
 confere("remover tira do .env", json.loads(corpo)["ok"] and "STUDIO_TESTE" not in hcf.ARQUIVO.read_text())
 # --- usuários
 hcf.ARQUIVO.write_text("STUDIO_CFACCESS_EMAILS='dono@x.com'\n", encoding="utf-8")
@@ -358,7 +358,7 @@ confere("serviço do log fora da lista é recusado", s == 303)
 confere("a lista de ações não aceita comando livre", all(v[1].startswith(("studio ", "./subir.sh")) for v in hcx.ACOES.values()))
 
 # --- limpar e reiniciar
-s, _, _ = req("POST", "/terminal/limpar", {"csrf": CSRF}, cookie=token, extra={"X-Heimdall-Ajax": "1"})
+s, _, _ = req("POST", "/terminal/limpar", {"csrf": CSRF}, cookie=token, extra={"X-Studio-Ajax": "1"})
 confere("limpar a lista de saídas", s == 200 and not hcx.obter_shell().blocos)
 s, _, _ = req("POST", "/terminal/reiniciar", {"csrf": CSRF}, cookie=token)
 n7, st = exec_("echo ${HD_TESTE:-vazio}")

@@ -84,11 +84,11 @@ def post(caminho, corpo=b"", cab=None):
 DOC = pdf_com_texto(["LABORATORIO TESTE", "Data da coleta: 12/11/2026", "Vitamina D 18,5 ng/mL 30 a 100", "Ferritina 45 ng/mL 30 a 400", "TSH 2,1 uUI/mL 0,4 a 4,5"])
 
 confere("sem token: 401", post("/saude/documento", DOC)[0] == 401)
-confere("código de envio errado: 401", post("/saude/documento", DOC, {"X-Heimdall-Upload": "ERRADO-ERRADO-ERRADO-ERRADO"})[0] == 401)
-confere("código de envio não vale em outras rotas", post("/banco/consultar", b'{"sql":"SELECT 1"}', {"X-Heimdall-Upload": ENVIO})[0] == 401)
-confere("código de envio não abre a gravação no banco", post("/banco/gravar", b'{"tabela":"saude_diaria","registros":[]}', {"X-Heimdall-Upload": ENVIO})[0] == 401)
+confere("código de envio errado: 401", post("/saude/documento", DOC, {"X-Studio-Upload": "ERRADO-ERRADO-ERRADO-ERRADO"})[0] == 401)
+confere("código de envio não vale em outras rotas", post("/banco/consultar", b'{"sql":"SELECT 1"}', {"X-Studio-Upload": ENVIO})[0] == 401)
+confere("código de envio não abre a gravação no banco", post("/banco/gravar", b'{"tabela":"saude_diaria","registros":[]}', {"X-Studio-Upload": ENVIO})[0] == 401)
 
-st, r = post("/saude/documento", DOC, {"X-Heimdall-Upload": ENVIO, "X-Heimdall-Nome": urllib.parse.quote("Exame de sangue ção.pdf")})
+st, r = post("/saude/documento", DOC, {"X-Studio-Upload": ENVIO, "X-Studio-Nome": urllib.parse.quote("Exame de sangue ção.pdf")})
 confere("código de envio: 200 e mensagem", st == 200 and r.get("ok") and "Recebido" in r.get("mensagem", ""), (st, r))
 for _ in range(60):
     if sql("SELECT 1 FROM documentos_saude"):
@@ -101,26 +101,26 @@ confere("o nome higienizado não carrega o caminho", docs and "/" not in docs[0]
 time.sleep(0.5)
 confere("Bark avisa que há documento, sem número nem nome", avisos and "18,5" not in json.dumps(avisos) and "Vitamina" not in json.dumps(avisos) and "para conferir" in avisos[0]["title"], avisos)
 
-st, _ = post("/saude/documento", DOC, {"X-Heimdall-Token": TOKEN})
+st, _ = post("/saude/documento", DOC, {"X-Studio-Token": TOKEN})
 confere("o token do agente também serve (e o duplicado não entra de novo)", st == 200)
 time.sleep(1.5)
 confere("duplicado: continua um só documento", len(sql("SELECT 1 FROM documentos_saude")) == 1)
 
-st, r = post("/saude/documento", b"MZ isto nao e documento", {"X-Heimdall-Upload": ENVIO})
+st, r = post("/saude/documento", b"MZ isto nao e documento", {"X-Studio-Upload": ENVIO})
 confere("conteúdo que não é documento: 400", st == 400 and "não parece" in r.get("erro", ""), (st, r))
-st, r = post("/saude/documento", b"", {"X-Heimdall-Upload": ENVIO})
+st, r = post("/saude/documento", b"", {"X-Studio-Upload": ENVIO})
 confere("corpo vazio: 413", st == 413, (st, r))
 
 c = http.client.HTTPConnection("127.0.0.1", porta, timeout=20)
 c.putrequest("POST", "/saude/documento")
 c.putheader("Content-Length", str(40 * 1024 * 1024))
-c.putheader("X-Heimdall-Upload", ENVIO)
+c.putheader("X-Studio-Upload", ENVIO)
 c.endheaders()
 resp = c.getresponse()
 confere("acima de 25 MB: 413 sem ler o corpo", resp.status == 413, resp.status)
 c.close()
 
-st, r = post("/saude/documento", pdf_com_texto(["Foto sem nada", "x"]), {"X-Heimdall-Upload": ENVIO, "X-Heimdall-Nome": "vazio.pdf"})
+st, r = post("/saude/documento", pdf_com_texto(["Foto sem nada", "x"]), {"X-Studio-Upload": ENVIO, "X-Studio-Nome": "vazio.pdf"})
 time.sleep(3)
 confere("documento ilegível: vai para revisar, com motivo e aviso no Bark", any((ex.DIR / "review").glob("vazio*.pdf")) and any((ex.DIR / "review").glob("vazio*.motivo.txt"))
         and any("não lido" in a["title"] for a in avisos), (list((ex.DIR / "review").glob("*")), avisos))

@@ -9,13 +9,13 @@ let origem = "fora"; const vistos = [];
 globalThis.fetch = async (a, b) => {
   const req = a instanceof Request ? a : new Request(a, b);
   const corpo = await req.clone().text();
-  vistos.push({ reenvio: req.headers.get("x-heimdall-reenvio"), corpo });
+  vistos.push({ reenvio: req.headers.get("x-studio-reenvio"), corpo });
   if (origem === "fora") throw new Error("sem rota");
   if (origem === "530") return new Response("", { status: 530 });
   return new Response("ok", { status: 200 });
 };
 const env = { FILA: new KV() };
-const post = (corpo, h = {}) => new Request("https://flows.studiolibre.io/webhook/heimdall-saude", { method: "POST", body: corpo, headers: { "content-type": "application/json", "x-heimdall-saude": "segredo-longo-123", ...h } });
+const post = (corpo, h = {}) => new Request("https://flows.studiolibre.io/webhook/heimdall-saude", { method: "POST", body: corpo, headers: { "content-type": "application/json", "x-studio-saude": "segredo-longo-123", ...h } });
 let r = await caixa.fetch(post('{"a":1}'), env);
 confere("origem fora: responde 202 e guarda", r.status === 202 && env.FILA.m.size === 1);
 origem = "530"; r = await caixa.fetch(post('{"a":2}'), env);
@@ -30,7 +30,7 @@ confere("reenvios levam o cabeçalho de reenvio", vistos.filter(v => v.reenvio =
 origem = "fora"; env.TOKEN_SAUDE = "outro-segredo";
 r = await caixa.fetch(post('{"a":4}'), env);
 confere("com TOKEN_SAUDE, token errado não entra na fila", r.status === 503 && env.FILA.m.size === 0);
-r = await caixa.fetch(post('{"a":5}', { "x-heimdall-saude": "outro-segredo" }), env);
+r = await caixa.fetch(post('{"a":5}', { "x-studio-saude": "outro-segredo" }), env);
 confere("com TOKEN_SAUDE, token certo entra", r.status === 202 && env.FILA.m.size === 1);
 delete env.TOKEN_SAUDE; env.FILA.m.clear();
 for (let i = 0; i < 200; i++) await env.FILA.put("fila:" + String(i).padStart(14, "0") + ":x", "{}");

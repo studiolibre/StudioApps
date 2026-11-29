@@ -30,7 +30,7 @@
     0
    ],
    "parameters": {
-    "jsCode": "const TOKEN = '__GITOPS_TOKEN__';\nconst PERMITIDOS = '__GITOPS_REPOS__'.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);\nconst it = $input.first().json;\nconst h = it.headers || {};\nconst b = it.body || {};\nif (!TOKEN || h['x-heimdall-token'] !== TOKEN) throw new Error('Token do webhook inválido.');\nconst repo = String(b.repo || '');\nconst branch = String(b.branch || '');\nconst sha = String(b.sha || '');\nif (!/^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$/.test(repo)) throw new Error('Nome de repositório inválido.');\nif (!/^[0-9a-f]{40}$/.test(sha)) throw new Error('SHA inválido.');\nif (!/^[A-Za-z0-9._\\/-]+$/.test(branch)) throw new Error('Nome de branch inválido.');\nif (!PERMITIDOS.includes(repo.toLowerCase())) throw new Error('Repositório não autorizado: ' + repo);\nif (branch.startsWith('fix/refactor-auto-')) return [];\nreturn [{ json: { repo, branch, sha } }];"
+    "jsCode": "const TOKEN = '__GITOPS_TOKEN__';\nconst PERMITIDOS = '__GITOPS_REPOS__'.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);\nconst it = $input.first().json;\nconst h = it.headers || {};\nconst b = it.body || {};\nif (!TOKEN || h['x-studio-token'] !== TOKEN) throw new Error('Token do webhook inválido.');\nconst repo = String(b.repo || '');\nconst branch = String(b.branch || '');\nconst sha = String(b.sha || '');\nif (!/^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$/.test(repo)) throw new Error('Nome de repositório inválido.');\nif (!/^[0-9a-f]{40}$/.test(sha)) throw new Error('SHA inválido.');\nif (!/^[A-Za-z0-9._\\/-]+$/.test(branch)) throw new Error('Nome de branch inválido.');\nif (!PERMITIDOS.includes(repo.toLowerCase())) throw new Error('Repositório não autorizado: ' + repo);\nif (branch.startsWith('fix/refactor-auto-')) return [];\nreturn [{ json: { repo, branch, sha } }];"
    }
   },
   {
@@ -759,7 +759,7 @@
     420
    ],
    "parameters": {
-    "jsCode": "// Nota de histórico em Heimdall-ai/GitOps: só quando houve PR proposto ou trechos descartados (commit sem achado não gera nota).\nconst j = $input.first().json || {};\nconst t = j.tally || { analisados: 0, ok: 0, descartados: 0 };\nconst desc = Array.isArray(j.descartes) ? j.descartes : [];\nif (j.vazio && desc.length === 0) return [];\nconst sha = String(j.sha || '').slice(0, 7);\nconst repo = String(j.repo || $('Validar').first().json.repo || '');\nconst quando = new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' });\nconst resultado = j.vazio ? 'nenhuma mudança aceita' : 'rascunho de Pull Request proposto (' + (j.arquivos || []).length + ' arquivo(s))';\nconst linhas = [\n  '# Revisão do commit ' + sha + ' (' + repo.split('/').pop() + ')',\n  '',\n  'Repositório: ' + repo + ' · branch: ' + String(j.branch || j.base || '') + ' · ' + quando,\n  'Resultado: ' + resultado,\n  'Trechos analisados: ' + t.analisados + ' · sem problemas: ' + t.ok + ' · descartados: ' + t.descartados,\n];\nif (desc.length) {\n  linhas.push('', '## Descartados e por quê');\n  desc.forEach((d, i) => linhas.push((i + 1) + '. ' + String(d).replace(/\\s+/g, ' ').slice(0, 600)));\n}\nif (j.omitidos) linhas.push('', '## Não analisado', String(j.omitidos));\nif (!j.vazio && j.corpo) linhas.push('', '## O que o modelo propôs', String(j.corpo).slice(0, 6000));\nreturn [{ json: { pasta: 'GitOps', titulo: 'Revisão do commit ' + sha + ' (' + repo.split('/').pop() + ')', markdown: linhas.join('\\n') } }];"
+    "jsCode": "// Nota de histórico em Studio Hub/GitOps: só quando houve PR proposto ou trechos descartados (commit sem achado não gera nota).\nconst j = $input.first().json || {};\nconst t = j.tally || { analisados: 0, ok: 0, descartados: 0 };\nconst desc = Array.isArray(j.descartes) ? j.descartes : [];\nif (j.vazio && desc.length === 0) return [];\nconst sha = String(j.sha || '').slice(0, 7);\nconst repo = String(j.repo || $('Validar').first().json.repo || '');\nconst quando = new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' });\nconst resultado = j.vazio ? 'nenhuma mudança aceita' : 'rascunho de Pull Request proposto (' + (j.arquivos || []).length + ' arquivo(s))';\nconst linhas = [\n  '# Revisão do commit ' + sha + ' (' + repo.split('/').pop() + ')',\n  '',\n  'Repositório: ' + repo + ' · branch: ' + String(j.branch || j.base || '') + ' · ' + quando,\n  'Resultado: ' + resultado,\n  'Trechos analisados: ' + t.analisados + ' · sem problemas: ' + t.ok + ' · descartados: ' + t.descartados,\n];\nif (desc.length) {\n  linhas.push('', '## Descartados e por quê');\n  desc.forEach((d, i) => linhas.push((i + 1) + '. ' + String(d).replace(/\\s+/g, ' ').slice(0, 600)));\n}\nif (j.omitidos) linhas.push('', '## Não analisado', String(j.omitidos));\nif (!j.vazio && j.corpo) linhas.push('', '## O que o modelo propôs', String(j.corpo).slice(0, 6000));\nreturn [{ json: { pasta: 'GitOps', titulo: 'Revisão do commit ' + sha + ' (' + repo.split('/').pop() + ')', markdown: linhas.join('\\n') } }];"
    }
   },
   {
@@ -778,7 +778,7 @@
     "headerParameters": {
      "parameters": [
       {
-       "name": "X-Heimdall-Token",
+       "name": "X-Studio-Token",
        "value": "__AGENTE_TOKEN__"
       },
       {
@@ -812,7 +812,7 @@
     "headerParameters": {
      "parameters": [
       {
-       "name": "X-Heimdall-Token",
+       "name": "X-Studio-Token",
        "value": "__AGENTE_TOKEN__"
       },
       {
@@ -846,7 +846,7 @@
     "headerParameters": {
      "parameters": [
       {
-       "name": "X-Heimdall-Token",
+       "name": "X-Studio-Token",
        "value": "__AGENTE_TOKEN__"
       },
       {
@@ -880,7 +880,7 @@
     "headerParameters": {
      "parameters": [
       {
-       "name": "X-Heimdall-Token",
+       "name": "X-Studio-Token",
        "value": "__AGENTE_TOKEN__"
       },
       {
@@ -914,7 +914,7 @@
     "headerParameters": {
      "parameters": [
       {
-       "name": "X-Heimdall-Token",
+       "name": "X-Studio-Token",
        "value": "__AGENTE_TOKEN__"
       },
       {
@@ -948,7 +948,7 @@
     "headerParameters": {
      "parameters": [
       {
-       "name": "X-Heimdall-Token",
+       "name": "X-Studio-Token",
        "value": "__AGENTE_TOKEN__"
       },
       {

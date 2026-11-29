@@ -221,11 +221,11 @@ export async function viaContainer(original, env, ctx) {
   } catch (e) {
     return paginaIndisponivel(String(e.message || e).slice(0, 120));
   }
-  const copia = resp.headers.get("X-Heimdall-Copia") || "";
+  const copia = (resp.headers.get("X-Studio-Copia") || resp.headers.get("X-Heimdall-Copia") || "");
   const tipo = resp.headers.get("Content-Type") || "";
   const saida = new Response(resp.body, resp);
-  saida.headers.set("X-Heimdall-Modo", "continuidade");
-  saida.headers.delete("X-Heimdall-Copia");
+  saida.headers.set("X-Studio-Modo", "continuidade");
+  saida.headers.delete("X-Studio-Copia"); saida.headers.delete("X-Heimdall-Copia");
   if (!tipo.includes("text/html")) return saida;
   return new HTMLRewriter().on("body", { element(el) { el.prepend(aviso(copia), { html: true }); } }).transform(saida);
 }
@@ -303,7 +303,7 @@ export class Continuidade extends DurableObject {
         try {
           const r = await c.getTcpPort(PORTA_SAUDE).fetch("http://container/health", { signal: AbortSignal.timeout(1000) });
           if (r.ok) {
-            this.copia = r.headers.get("X-Heimdall-Copia") || "";
+            this.copia = (r.headers.get("X-Studio-Copia") || r.headers.get("X-Heimdall-Copia") || "");
             if (this.copia) await this.ctx.storage.put("copia", this.copia);
             return;
           }
@@ -323,7 +323,7 @@ export class Continuidade extends DurableObject {
     await this.iniciar();
     const resp = await this.ctx.container.getTcpPort(porta).fetch(request);
     const saida = new Response(resp.body, resp);
-    saida.headers.set("X-Heimdall-Copia", this.copia);
+    saida.headers.set("X-Studio-Copia", this.copia);
     return saida;
   }
 }

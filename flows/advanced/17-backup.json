@@ -50,7 +50,7 @@
     "headerParameters": {
      "parameters": [
       {
-       "name": "X-Heimdall-Token",
+       "name": "X-Studio-Token",
        "value": "__AGENTE_TOKEN__"
       },
       {
@@ -127,7 +127,7 @@
     "headerParameters": {
      "parameters": [
       {
-       "name": "X-Heimdall-Token",
+       "name": "X-Studio-Token",
        "value": "__AGENTE_TOKEN__"
       },
       {

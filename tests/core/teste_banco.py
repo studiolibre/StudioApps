@@ -102,7 +102,7 @@ try:
 
     def chamar(caminho, corpo=None, token="t" * 20):
         req = urllib.request.Request(f"http://127.0.0.1:{porta}{caminho}", data=None if corpo is None else json.dumps(corpo).encode(),
-                                     headers={"X-Heimdall-Token": token, "Content-Type": "application/json"})
+                                     headers={"X-Studio-Token": token, "Content-Type": "application/json"})
         try:
             with urllib.request.urlopen(req, timeout=10) as r:
                 return r.status, json.loads(r.read())

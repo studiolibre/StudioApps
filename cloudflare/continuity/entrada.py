@@ -33,7 +33,7 @@ class Saude(BaseHTTPRequestHandler):
         corpo = (f"ok {estado['quando']}" if estado["pronto"] else f"iniciando {estado['erro']}").encode()
         self.send_response(200 if estado["pronto"] else 503)
         self.send_header("Content-Type", "text/plain; charset=utf-8")
-        self.send_header("X-Heimdall-Copia", estado["quando"])
+        self.send_header("X-Studio-Copia", estado["quando"])
         self.end_headers()
         self.wfile.write(corpo)
 

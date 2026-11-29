@@ -11,7 +11,7 @@ import json, sys, urllib.request
 pasta, token = sys.argv[1], sys.argv[2]
 req = urllib.request.Request("http://127.0.0.1:8003/notas/gravar",
     data=json.dumps({"pasta": pasta, "titulo": "Teste de subpastas", "markdown": "Nota de teste das subpastas. Pode apagar."}).encode(),
-    headers={"X-Heimdall-Token": token, "Content-Type": "application/json"})
+    headers={"X-Studio-Token": token, "Content-Type": "application/json"})
 try:
     print(urllib.request.urlopen(req, timeout=120).read().decode())
 except Exception as e:

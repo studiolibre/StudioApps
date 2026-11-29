@@ -20,7 +20,7 @@ globalThis.fetch = async (req) => { chamadasMac++; if (macLanca) throw new Error
 const ROTAS = JSON.stringify({ "finance.x.tech": 8016 });
 const chamadasContainer = [];
 const estadoDO = { contato: "", pausa: false, copia: "" };
-const cont = { get: () => ({ registrarContato: async (i) => { estadoDO.contato = i; }, definirPausa: async (v) => { estadoDO.pausa = v; }, estadoNuvem: async () => ({ ...estadoDO }), fetch: async (req) => { chamadasContainer.push(req); return new Response("<html><body><h1>Finance</h1></body></html>", { headers: { "Content-Type": "text/html", "X-Heimdall-Copia": "2026-11-23T21:00:00+00:00" } }); } }), idFromName: (n) => n };
+const cont = { get: () => ({ registrarContato: async (i) => { estadoDO.contato = i; }, definirPausa: async (v) => { estadoDO.pausa = v; }, estadoNuvem: async () => ({ ...estadoDO }), fetch: async (req) => { chamadasContainer.push(req); return new Response("<html><body><h1>Finance</h1></body></html>", { headers: { "Content-Type": "text/html", "X-Studio-Copia": "2026-11-23T21:00:00+00:00" } }); } }), idFromName: (n) => n };
 const env = (extra = {}) => ({ CONTINUIDADE: "1", ROTAS, CONTAINER: cont, ...extra });
 const ctx = { waitUntil: (p) => { esperas.push(p); } };
 const esperas = [];
@@ -41,7 +41,7 @@ r = await W.default.fetch(pedir(), env(), ctx);
 let t = await r.text();
 confere("túnel fora (530): atende pelo contêiner", chamadasContainer.length === 1 && t.includes("<h1>Finance</h1>"));
 confere("a página leva o aviso de continuidade com a data da cópia", t.includes('role="status"') && t.includes("Modo de continuidade") && /20\/11\/2026|23\/11\/2026/.test(t) && t.includes("somente para leitura"), t);
-confere("cabeçalho marca o modo e não vaza o da cópia", r.headers.get("X-Heimdall-Modo") === "continuidade" && !r.headers.get("X-Heimdall-Copia"));
+confere("cabeçalho marca o modo e não vaza o da cópia", r.headers.get("X-Studio-Modo") === "continuidade" && !r.headers.get("X-Studio-Copia"));
 const antes = chamadasMac;
 r = await W.default.fetch(pedir(), env(), ctx);
 confere("durante a pausa não sonda o Mac a cada requisição", chamadasMac === antes && chamadasContainer.length === 2);

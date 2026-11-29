@@ -2,6 +2,9 @@
 
 Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recurso novo ganha um bloco "## AAAA-MM-DD - título" com itens iniciados por hífen, acima dos anteriores. As páginas do site são geradas deste arquivo.
 
+## 2026-11-29 - Nomes do StudioLibre nas integrações
+- As comunicações internas entre os serviços, os fluxos e a nuvem passam a usar o nome StudioLibre, e o acesso por e-mail aos serviços também. O calendário e a lista de lembretes criados pelo StudioLibre passam a se chamar StudioLibre e mantêm todos os eventos e lembretes. Nada precisa ser refeito: o que já estava configurado continua funcionando durante a troca.
+
 ## 2026-11-28 - Organização das notas soltas do app Notas
 - O Studio Hub passa a classificar as notas soltas que ficaram na pasta antiga do app Notas, pelo título e pelo começo do texto, e a movê-las para a pasta certa (Digest, Second Brain, Segurança, GitOps, Monitor de Privacidade, Saúde e temas de estudo). Antes de mover, mostra o que faria e lista as notas que não conseguiu classificar, que ficam onde estão.
 - O menu Mais das abas fica alinhado com as demais abas.

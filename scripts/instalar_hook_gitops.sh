@@ -83,7 +83,7 @@ printf '%s\n' "$ENTRADA" | while read -r LOCAL_REF LOCAL_SHA REMOTE_REF REMOTE_S
     case "$RAMO" in fix/refactor-auto-*) continue ;; esac
     # Espera o push terminar (o n8n lê o commit no GitHub) e avisa, sem prender o terminal.
     ( sleep 20; curl -s -m 15 -X POST "$STUDIO_GITOPS_URL" \
-        -H "X-Heimdall-Token: $STUDIO_GITOPS_TOKEN" -H 'Content-Type: application/json' \
+        -H "X-Studio-Token: $STUDIO_GITOPS_TOKEN" -H 'Content-Type: application/json' \
         -d "{\"repo\":\"$SLUG\",\"branch\":\"$RAMO\",\"sha\":\"$LOCAL_SHA\"}" > /dev/null 2>&1 ) > /dev/null 2>&1 < /dev/null &
 done
 exit 0
