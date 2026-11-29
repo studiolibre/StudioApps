@@ -3,6 +3,7 @@
 Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recurso novo ganha um bloco "## AAAA-MM-DD - título" com itens iniciados por hífen, acima dos anteriores. As páginas do site são geradas deste arquivo.
 
 ## 2026-11-29 - Nome Studio no banco, nos backups e nos avisos
+- Os Workers de saúde e de caixa de correio da nuvem passam a ter o nome StudioLibre, e os armazenamentos de dados da nuvem também.
 - O banco pessoal passa a se chamar studiolibre.db, e as cópias diárias e os backups novos usam o prefixo studiolibre-; os anteriores continuam na lista e podem ser restaurados.
 - O gateway de IA da nuvem passa a se chamar studiolibre, com os mesmos limites de uso e de gasto.
 - Os contêineres passam a usar a rede Docker studiolibre; os existentes são recriados na primeira subida (dados mantidos) e a rede antiga é removida.

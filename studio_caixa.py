@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cliente da caixa de correio na Cloudflare (Worker heimdall-caixa): o Mac busca o que os celulares deixaram e deixa o que eles devem aplicar.
+"""Cliente da caixa de correio na Cloudflare (Worker studiolibre-caixa): o Mac busca o que os celulares deixaram e deixa o que eles devem aplicar.
 
 Interruptor: STUDIO_CAIXA=1 no .env liga; qualquer outro valor desliga e o StudioLibre volta a depender só do agente do Mac.
 Chaves no .env: STUDIO_CAIXA_URL (padrão abaixo), STUDIO_CAIXA_TOKEN (token de dono, criado por `start`), CLOUDFLARE_API_TOKEN (só para `start`).
@@ -22,7 +22,7 @@ import urllib.request
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
-URL_PADRAO = "https://heimdall-caixa.mbolonhinic.workers.dev"
+URL_PADRAO = "https://studiolibre-caixa.mbolonhinic.workers.dev"
 USER_AGENT = "StudioLibre/1.0"
 CHAVES = ("STUDIO_CAIXA", "STUDIO_CAIXA_URL", "STUDIO_CAIXA_TOKEN", "STUDIO_CAIXA_MEU_NOME", "CLOUDFLARE_API_TOKEN")
 PASTA = studio_pastas.db_mailbox(AQUI)

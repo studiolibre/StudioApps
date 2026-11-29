@@ -1,4 +1,4 @@
-// Heimdall: caixa de correio na Cloudflare (Worker "heimdall-caixa").
+// StudioLibre: caixa de correio na Cloudflare (Worker "studiolibre-caixa").
 // O celular de cada pessoa deixa itens (saúde, notas...) na ENTRADA; o Mac do dono busca, processa e apaga.
 // O Mac deixa na SAÍDA o que o celular deve aplicar (lembretes e eventos); o celular busca e confirma, e o item some.
 // Nada fica guardado além do trânsito: o R2 apaga sozinho o que sobrar depois de 7 dias (regra do bucket).
@@ -92,7 +92,7 @@ export default {
       if (!cf) return erro(401, "não autorizado");
       let ok = false;
       try {
-        const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${env.CONTA_ID}/ai-gateway/gateways`, { headers: { authorization: "Bearer " + cf, "user-agent": "heimdall-caixa/1.0" } });
+        const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${env.CONTA_ID}/ai-gateway/gateways`, { headers: { authorization: "Bearer " + cf, "user-agent": "studiolibre-caixa/1.0" } });
         ok = r.status === 200;
       } catch { ok = false; }
       if (!ok) return erro(401, "não autorizado");
