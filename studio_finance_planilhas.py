@@ -345,7 +345,7 @@ def pg_cartoes(con, fechadas: bool = False) -> tuple:
         return "Faturas fechadas", "".join(corpo)
     corpo.append('<p>Fatura aberta dos cartões de crédito: limite, fechamento, vencimento e o que já foi lançado. Os extratos das contas ficam em Extratos.</p>')
     if p:
-        linhas = [[e(d.get("name", "")), e(d.get("creditdata_brand", "")), e(d.get("creditdata_level", "")), e(_dinheiro(d.get("creditdata_creditlimit", ""))),
+        linhas = [[e(f'{d["banco"]} {d.get("name", "")}' if d.get("banco") and d["banco"].lower() not in d.get("name", "").lower() else d.get("name", "")), e(d.get("creditdata_brand", "")), e(d.get("creditdata_level", "")), e(_dinheiro(d.get("creditdata_creditlimit", ""))),
                    e(_dinheiro(d.get("creditdata_availablecreditlimit", ""))), e(d.get("creditdata_balanceclosedate", "")), e(d.get("creditdata_balanceduedate", "")),
                    e(_dinheiro(d.get("creditdata_minimumpayment", "")))] for d in p]
         corpo.append("<h2>Limites e fatura atual</h2>" + tabela("Cartões no Pluggy", ["Nome", "Bandeira", "Nível", "Limite", "Disponível", "Fecha em", "Vence em", "Pagamento mínimo"],
