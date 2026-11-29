@@ -281,7 +281,7 @@ def avisar(cfg, titulo, corpo, urgente=False, simular=False):
         # Rotina: vai para o "Resumo agrupado" do n8n (resumo das 10h). Depois das 10h entra direto, mas em silêncio.
         try:
             from datetime import datetime as _dt
-            post_json(url_n8n(cfg) + "/webhook/heimdall-resumo",
+            post_json(url_n8n(cfg) + "/webhook/studio-resumo",
                       {"slot": "meio" if _dt.now().hour < 10 else "direto", "titulo": titulo[:80], "linha": corpo[:700], "nivel": "passive"}, timeout=15)
             return True
         except Exception as e:  # noqa: BLE001 - sem o n8n, cai no aviso direto

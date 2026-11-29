@@ -164,7 +164,7 @@
       ],
       "parameters": {
         "method": "POST",
-        "url": "http://localhost:5678/webhook/heimdall-resumo",
+        "url": "http://localhost:5678/webhook/studio-resumo",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [

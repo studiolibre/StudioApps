@@ -95,7 +95,7 @@
       ],
       "parameters": {
         "httpMethod": "POST",
-        "path": "heimdall-resumo",
+        "path": "studio-resumo",
         "responseMode": "onReceived",
         "options": {}
       },

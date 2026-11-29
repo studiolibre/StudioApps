@@ -289,7 +289,7 @@ if [ "${NOVO_AGENTE:-0}" = "1" ]; then
 fi
 {
     echo
-    echo "Monitor de saúde: o endereço que recebe os dados do iPhone é http://<IP-do-Tailscale-do-Mac>:5678/webhook/studio-saude"
+    echo "Monitor de saúde: o endereço que recebe os dados do iPhone é https://flows.studiolibre.io/webhook/studio-saude (na rede do Tailscale: http://<IP-do-Tailscale-do-Mac>:5678/webhook/studio-saude)"
     echo "O cabeçalho de autenticação é X-Studio-Saude, com o token STUDIO_SAUDE_TOKEN do .env (o roteiro do app está no LEIAME)."
 }
 echo
