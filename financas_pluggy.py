@@ -494,6 +494,8 @@ def _contas_do_item(cli, item_id: str) -> list:
     contas = cli.contas(item_id)
     try:
         banco = str(((cli.item(item_id) or {}).get("connector") or {}).get("name") or "").strip()
+        if "pluggy" in banco.lower():   # o Meu Pluggy reúne vários bancos em um só item: não diz de qual banco é a conta
+            banco = ""
     except Exception:  # noqa: BLE001  (sem o banco do item, o nome segue o padrão de antes)
         banco = ""
     if banco:
@@ -611,6 +613,8 @@ def coletar(cfg: dict, estado: dict, con_leitura, desde: date = None, hoje: date
         avisos += _avisos_item(cli.item(item_id), hoje)
         todas += _contas_do_item(cli, item_id)
     nomes_finais = resolver_nomes(con_leitura, estado, todas, nomes)
+    for c in todas:
+        c["_nome_finance"] = nomes_finais.get(c["id"], "")
     for c in todas:
         g = guardados.get(c["id"], {})
         nome = nomes_finais[c["id"]]

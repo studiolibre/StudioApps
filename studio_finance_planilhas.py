@@ -268,7 +268,10 @@ def pg_emprestimos(con, categoria: str = "") -> tuple:
 
 
 def _contas_pluggy(con, tipo: str) -> list:
-    return [d for d in fp.linhas_atuais(con, pd.NOME_CONTAS) if d.get("type", "").upper() == tipo]
+    por_id = {}   # a mesma conta pode ter duas linhas no dia (antes e depois de uma melhoria na coleta): vale a última
+    for d in fp.linhas_atuais(con, pd.NOME_CONTAS):
+        por_id[d.get("id") or id(d)] = d
+    return [d for d in por_id.values() if d.get("type", "").upper() == tipo]
 
 
 def _por_conta_transacoes(con, cartao: bool) -> list:
@@ -345,7 +348,7 @@ def pg_cartoes(con, fechadas: bool = False) -> tuple:
         return "Faturas fechadas", "".join(corpo)
     corpo.append('<p>Fatura aberta dos cartões de crédito: limite, fechamento, vencimento e o que já foi lançado. Os extratos das contas ficam em Extratos.</p>')
     if p:
-        linhas = [[e(f'{d["banco"]} {d.get("name", "")}' if d.get("banco") and d["banco"].lower() not in d.get("name", "").lower() else d.get("name", "")), e(d.get("creditdata_brand", "")), e(d.get("creditdata_level", "")), e(_dinheiro(d.get("creditdata_creditlimit", ""))),
+        linhas = [[e(d.get("nome_finance") or d.get("name", "")), e(d.get("creditdata_brand", "")), e(d.get("creditdata_level", "")), e(_dinheiro(d.get("creditdata_creditlimit", ""))),
                    e(_dinheiro(d.get("creditdata_availablecreditlimit", ""))), e(d.get("creditdata_balanceclosedate", "")), e(d.get("creditdata_balanceduedate", "")),
                    e(_dinheiro(d.get("creditdata_minimumpayment", "")))] for d in p]
         corpo.append("<h2>Limites e fatura atual</h2>" + tabela("Cartões no Pluggy", ["Nome", "Bandeira", "Nível", "Limite", "Disponível", "Fecha em", "Vence em", "Pagamento mínimo"],

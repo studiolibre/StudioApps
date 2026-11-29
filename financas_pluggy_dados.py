@@ -23,7 +23,7 @@ TIPOS_CONTA = {"BANK": "Conta bancária", "CREDIT": "Cartão de crédito"}
 
 # (chave do Pluggy com pontos, rótulo): vão primeiro e com nome em português; o resto entra depois com o nome original
 PRIMEIRAS = {
-    "contas": [("name", "Nome"), ("banco", "Banco"), ("type", "Tipo"), ("subtype", "Subtipo"), ("number", "Número"), ("balance", "Saldo"), ("currencyCode", "Moeda"),
+    "contas": [("name", "Nome"), ("nome_finance", "Nome no Finance"), ("type", "Tipo"), ("subtype", "Subtipo"), ("number", "Número"), ("balance", "Saldo"), ("currencyCode", "Moeda"),
                ("creditData.creditLimit", "Limite do cartão"), ("creditData.availableCreditLimit", "Limite disponível"), ("creditData.balanceCloseDate", "Fechamento da fatura"),
                ("creditData.balanceDueDate", "Vencimento da fatura"), ("creditData.minimumPayment", "Pagamento mínimo"), ("creditData.brand", "Bandeira"),
                ("creditData.level", "Nível do cartão"), ("bankData.transferNumber", "Agência e conta"), ("bankData.closingBalance", "Saldo de fechamento"),
@@ -118,14 +118,13 @@ def coletar_extras(cli, itens: list, contas: list, faturas_por_conta: dict, hoje
     hoje = hoje or date.today()
     ind = {}
     saida = {"contas": [], "faturas": [], "investimentos": [], "mov": [], "emprestimos": [], "indisponiveis": ind}
-    def _com_banco(c: dict) -> str:   # cartão que só traz o nome do produto (Platinum) mostra o banco antes
-        nome, banco = c.get("name") or c.get("marketingName") or "Cartão", c.get("_banco") or ""
-        return f"{banco} {nome}" if banco and banco.lower() not in nome.lower() else nome
+    def _com_banco(c: dict) -> str:   # o nome que a conta tem no Finance já traz o banco (Itaú cartão de crédito)
+        return c.get("_nome_finance") or c.get("name") or c.get("marketingName") or "Cartão"
     nome_conta = {c["id"]: _com_banco(c) for c in contas}
     for c in contas:
-        linha = achatar({k: v for k, v in c.items() if k not in ("itemId", "_banco")})
-        if c.get("_banco"):
-            linha["banco"] = c["_banco"]
+        linha = achatar({k: v for k, v in c.items() if k not in ("itemId", "_banco", "_nome_finance")})
+        if c.get("_nome_finance"):
+            linha["nome_finance"] = c["_nome_finance"]
         saida["contas"].append(linha)
     for cid, faturas in (faturas_por_conta or {}).items():
         for f in faturas:
