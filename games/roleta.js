@@ -132,7 +132,7 @@
   if (typeof module !== "undefined") module.exports = api;
   if (typeof document === "undefined") return;
 
-  var H = raiz.Heimdall, jogo = document.getElementById("jogo"), e = novo("facil");
+  var H = raiz.Studio, jogo = document.getElementById("jogo"), e = novo("facil");
   var SOM = H.som; // sons de apoio: ficha ao apostar, bola ao girar, e um som de resultado antes da fala
   var nivelSel = H.el("select", { id: "nivel" }, Object.keys(NIVEIS).map(function (k) { var n = NIVEIS[k]; return H.el("option", { value: k, texto: n.nome.charAt(0).toUpperCase() + n.nome.slice(1) + ": " + n.inicio + " créditos, roleta " + (n.duplo ? "americana (com duplo zero)" : "europeia") }); }));
   var campo = H.el("input", { id: "comando", type: "text", autocomplete: "off", autocapitalize: "off", spellcheck: "false" });

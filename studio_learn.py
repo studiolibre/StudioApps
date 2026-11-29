@@ -626,7 +626,7 @@ def ler_multipart(tipo_conteudo: str, corpo: bytes) -> tuple:
 
 
 class Learn(nuvem.ManipuladorBase):
-    server_version = "HeimdallLearn"
+    server_version = "StudioLearn"
     sys_version = ""
     protocol_version = "HTTP/1.0"
 

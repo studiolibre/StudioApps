@@ -377,7 +377,7 @@
   if (typeof module !== "undefined") module.exports = api;
   if (typeof document === "undefined") return;
 
-  var H = raiz.Heimdall, jogo = document.getElementById("jogo"), g = null;
+  var H = raiz.Studio, jogo = document.getElementById("jogo"), g = null;
   function D(m, f) { if (H.som) H.som.dizer("xadrez", m, f); else H.anunciar(f === undefined ? m : f); }
   if (H.som) H.som.botao(jogo);
   var nivelSel = H.el("select", { id: "nivel" }, Object.keys(NIVEIS).map(function (k) { return H.el("option", { value: k, texto: NIVEIS[k].nome.charAt(0).toUpperCase() + NIVEIS[k].nome.slice(1) }); }));

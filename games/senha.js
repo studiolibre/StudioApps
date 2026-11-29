@@ -26,7 +26,7 @@
   if (typeof module !== "undefined") module.exports = api;
   if (typeof document === "undefined") return;
 
-  var H = raiz.Heimdall, jogo = document.getElementById("jogo"), secreto, historico;
+  var H = raiz.Studio, jogo = document.getElementById("jogo"), secreto, historico;
   function D(m, f) { if (H.som) H.som.dizer("senha", m, f); else H.anunciar(f === undefined ? m : f); }
   if (H.som) H.som.botao(jogo);
   var info = H.el("p", { id: "info" }), lista = H.el("ol", { id: "historico", "aria-label": "Tentativas anteriores" });

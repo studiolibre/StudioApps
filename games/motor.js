@@ -1,6 +1,6 @@
-// Motor das aventuras de texto do Heimdall. Uma história é só dados (salas, itens, regras); o motor cuida dos comandos em português,
+// Motor das aventuras de texto do Studio Games. Uma história é só dados (salas, itens, regras); o motor cuida dos comandos em português,
 // dos três graus de dificuldade (fácil, normal, difícil), das dicas, do limite de passos, de salvar e carregar e da leitura para leitor de tela.
-// As histórias ficam em games/hist_*.js e se registram em Heimdall.historias. Também roda no Node (testes).
+// As histórias ficam em games/hist_*.js e se registram em Studio.historias. Também roda no Node (testes).
 (function (raiz) {
   "use strict";
   var NIVEIS = { facil: "fácil", normal: "normal", dificil: "difícil" };
@@ -376,10 +376,10 @@
 
   var api = { NIVEIS: NIVEIS, criar: criar, comando: comando, descrever: descrever, exportar: exportar, importar: importar, validar: validar, jogar: jogar, preparar: preparar, limiteDe: limiteDe, dica: dica, norm: norm };
   if (typeof module !== "undefined") module.exports = api;
-  raiz.HeimdallMotor = api;
+  raiz.StudioMotor = api;
   if (typeof document === "undefined") return;
 
-  var H = raiz.Heimdall, jogo = document.getElementById("jogo"), id = jogo.getAttribute("data-historia"), hist = raiz.Heimdall.historias && raiz.Heimdall.historias[id], e = null, chave = "heimdall-aventura-" + id;
+  var H = raiz.Studio, jogo = document.getElementById("jogo"), id = jogo.getAttribute("data-historia"), hist = raiz.Studio.historias && raiz.Studio.historias[id], e = null, chave = "heimdall-aventura-" + id;
   function D(m, f) { if (H.som) H.som.dizer("historia", m, f); else H.anunciar(f === undefined ? m : f); }
   if (H.som) H.som.botao(jogo);
   if (!hist) { jogo.textContent = "Esta aventura não foi encontrada."; return; }

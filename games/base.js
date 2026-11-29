@@ -1,4 +1,4 @@
-// Base comum dos jogos do Heimdall: anúncio para o leitor de tela (região aria-live), foco e utilidades.
+// Base comum dos jogos do Studio Games: anúncio para o leitor de tela (região aria-live), foco e utilidades.
 (function (raiz) {
   "use strict";
   function anunciar(texto) {
@@ -18,6 +18,6 @@
   }
   function semAcento(t) { return String(t).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); }
   function sorteio(n) { return Math.floor(Math.random() * n); }
-  raiz.Heimdall = { anunciar: anunciar, el: el, semAcento: semAcento, sorteio: sorteio };
-  if (typeof module !== "undefined") module.exports = raiz.Heimdall;
+  raiz.Studio = { anunciar: anunciar, el: el, semAcento: semAcento, sorteio: sorteio };
+  if (typeof module !== "undefined") module.exports = raiz.Studio;
 })(typeof window !== "undefined" ? window : globalThis);

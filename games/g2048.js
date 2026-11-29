@@ -38,7 +38,7 @@
   if (typeof module !== "undefined") module.exports = api;
   if (typeof document === "undefined") return;
 
-  var H = raiz.Heimdall, jogo = document.getElementById("jogo"), tab, pontos, venceu;
+  var H = raiz.Studio, jogo = document.getElementById("jogo"), tab, pontos, venceu;
   function D(m, f) { if (H.som) H.som.dizer("g2048", m, f); else H.anunciar(f === undefined ? m : f); }
   if (H.som) H.som.botao(jogo);
   var info = H.el("p", { id: "info" }), quadro = H.el("ul", { id: "quadro", "aria-label": "Tabuleiro" });

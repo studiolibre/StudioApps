@@ -23,7 +23,7 @@ from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
 URL_PADRAO = "https://heimdall-caixa.mbolonhinic.workers.dev"
-USER_AGENT = "heimdall-ai/1.0"
+USER_AGENT = "studio/1.0"
 CHAVES = ("STUDIO_CAIXA", "STUDIO_CAIXA_URL", "STUDIO_CAIXA_TOKEN", "STUDIO_CAIXA_MEU_NOME", "CLOUDFLARE_API_TOKEN")
 PASTA = studio_pastas.db_mailbox(AQUI)
 
@@ -154,7 +154,7 @@ def importar_saude(nome: str, dados, meu_nome: str = "") -> dict:
 
 
 def tratar_padrao(item: dict, env=None, importar=None) -> None:
-    """Importa o que já tem destino no Heimdall: saúde de cada pessoa, no banco dela (o do dono é o banco de sempre).
+    """Importa o que já tem destino no StudioLibre: saúde de cada pessoa, no banco dela (o do dono é o banco de sempre).
     Outros tipos (notas...) ficam só na cópia local até existir o destino deles."""
     env = _env() if env is None else env
     if item.get("tipo") == "saude":

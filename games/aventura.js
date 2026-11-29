@@ -108,7 +108,7 @@
   if (typeof module !== "undefined") module.exports = api;
   if (typeof document === "undefined") return;
 
-  var H = raiz.Heimdall, jogo = document.getElementById("jogo"), e = novo();
+  var H = raiz.Studio, jogo = document.getElementById("jogo"), e = novo();
   function D(m, f) { if (H.som) H.som.dizer("historia", m, f); else H.anunciar(f === undefined ? m : f); }
   if (H.som) H.som.botao(jogo);
   var saida = H.el("ol", { id: "historico", "aria-label": "Histórico da aventura" });

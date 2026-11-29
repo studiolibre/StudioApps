@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Menu Conta compartilhado por todos os serviços do Heimdall: nome (da conta Microsoft) e e-mail de quem entrou, e links para os serviços a que a pessoa tem acesso.
+"""Menu Conta compartilhado por todos os serviços do StudioLibre: nome (da conta Microsoft) e e-mail de quem entrou, e links para os serviços a que a pessoa tem acesso.
 
 Quem é a pessoa: o Cloudflare Access manda o documento assinado (JWT) em cada pedido; studio_cfaccess confere a assinatura. O nome vem do endereço
 /cdn-cgi/access/get-identity da equipe no Cloudflare, chamado com esse mesmo documento; fica só na memória, por 1 hora (10 minutos se falhar).
@@ -34,7 +34,7 @@ def _limpo(v) -> str:
 
 
 def _buscar_identidade(equipe: str, jwt: str) -> dict:
-    req = urllib.request.Request(f"https://{equipe}.cloudflareaccess.com/cdn-cgi/access/get-identity", headers={"Cookie": f"CF_Authorization={jwt}", "User-Agent": "heimdall-conta"})
+    req = urllib.request.Request(f"https://{equipe}.cloudflareaccess.com/cdn-cgi/access/get-identity", headers={"Cookie": f"CF_Authorization={jwt}", "User-Agent": "studio-account/1"})
     with urllib.request.urlopen(req, timeout=3) as r:
         return json.loads(r.read(65536).decode("utf-8", "replace"))
 

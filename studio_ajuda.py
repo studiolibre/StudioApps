@@ -340,7 +340,7 @@ def _cabecalho_doc(titulo: str) -> str:
 
 def texto_documento(qual: str) -> str:
     """Um dos documentos em texto puro: 'termos' ou 'privacidade'."""
-    titulo, partes = (("TERMOS DE USO DO HEIMDALL", termos_de_uso()) if qual == "termos" else ("POLÍTICA DE PRIVACIDADE DO HEIMDALL", politica_privacidade()))
+    titulo, partes = (("Termos de Uso do StudioLibre", termos_de_uso()) if qual == "termos" else ("Política de Privacidade do StudioLibre", politica_privacidade()))
     s = f"{titulo}\nEm vigor desde {data_por_extenso()}. Versão de {VERSAO_POLITICA}.\n"
     if aviso_minuta():
         s += "MINUTA EM REVISÃO: este texto ainda não foi aprovado pelo responsável e pode mudar antes da publicação.\n"

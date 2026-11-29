@@ -1,6 +1,6 @@
 // Lógica do Labirinto (sem navegador).
 const assert = require("assert"), path = require("path");
-global.Heimdall = {};
+global.Studio = {};
 const L = require(path.join(__dirname, "..", "..", "games", "labirinto.js"));
 let ok = 0; const t = (n, f) => { try { f(); ok++; console.log("ok   " + n); } catch (e) { console.log("FALHOU " + n + "\n     " + e.message); process.exitCode = 1; } };
 const todas = (e) => { const v = new Set([0]), f = [0]; while (f.length) { const a = f.shift(); L.passagens(e, a).forEach(d => { const [l, c] = [Math.floor(a / e.c) + 1, (a % e.c) + 1]; const dl = { norte: -1, sul: 1, leste: 0, oeste: 0 }[d], dc = { norte: 0, sul: 0, leste: 1, oeste: -1 }[d]; const j = (l + dl - 1) * e.c + (c + dc - 1); if (!v.has(j)) { v.add(j); f.push(j); } }); } return v.size; };

@@ -76,7 +76,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ device_key: '__BARK_KEY__', title: 'Alerta do Mac', body: String($json.mensagem).slice(0, 1500), group: 'heimdall' }) }}",
+        "jsonBody": "={{ JSON.stringify({ device_key: '__BARK_KEY__', title: 'Alerta do Mac', body: String($json.mensagem).slice(0, 1500), group: 'studio' }) }}",
         "options": {
           "timeout": 30000
         }
@@ -120,7 +120,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ title: 'Alerta do Mac', body: String($json.mensagem).slice(0, 1500), group: 'heimdall' }) }}",
+        "jsonBody": "={{ JSON.stringify({ title: 'Alerta do Mac', body: String($json.mensagem).slice(0, 1500), group: 'studio' }) }}",
         "options": {
           "timeout": 30000
         }

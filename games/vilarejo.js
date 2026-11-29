@@ -477,13 +477,13 @@
   if (typeof module !== "undefined") module.exports = api;
   if (typeof document === "undefined") return;
   // ================= Tela e som (só no navegador) =================
-  var H = raiz.Heimdall, jogo = document.getElementById("jogo"), e = novo("normal"), relogio = null, ctx = null, semAudio = false, rodando = false, flash = 0;
+  var H = raiz.Studio, jogo = document.getElementById("jogo"), e = novo("normal"), relogio = null, ctx = null, semAudio = false, rodando = false, flash = 0;
   var W = 480, VH = 240, HT = 300, N = 120;
   // Paleta de arcade, só para o desenho do jogo (a página em volta segue o Studio Design).
   var P = { ceu: ["#05051a", "#0a0a33", "#14144d", "#20206b"], chao: ["#0b2a12", "#0f3a18"], parede: [200, 70, 40], arvore: [30, 150, 50], porta: [210, 150, 40], trancada: [220, 40, 80], neon: "#39ff14", ciano: "#00e5ff", rosa: "#ff2d95", amarelo: "#ffe600", branco: "#ffffff" };
 
   // ---- som: amostras sintetizadas (vilarejo_som.js) tocadas em estéreo, com volume e brilho que caem com a distância ----
-  var Som = raiz.HeimdallVilarejoSom, estoque = {}, entrada = null, volume = 1.8, ambiente = null;
+  var Som = raiz.StudioVilarejoSom, estoque = {}, entrada = null, volume = 1.8, ambiente = null;
   var VARIACOES = { revolver: 3, espingarda: 2, pistola: 3, dor: 3, morte: 2, resmungo: 4, rosnado: 3, latido: 2, guincho: 3, passo: 4, ricochete: 3, impacto: 3 };
   function audio() {
     if (ctx || semAudio) { if (ctx && ctx.state === "suspended" && ctx.resume) { try { ctx.resume(); } catch (x) { /* segue */ } } return ctx; }
@@ -802,5 +802,5 @@
   desenhar();
   H.anunciar("Vilarejo Sitiado. Use fones de ouvido. Aperte Testar o som para conferir o estéreo e depois Iniciar. O botão Ajuda explica os controles.");
   api.dizer = dizer;
-  raiz.HeimdallVilarejo = api;
+  raiz.StudioVilarejo = api;
 })(typeof window !== "undefined" ? window : globalThis);

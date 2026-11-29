@@ -3,7 +3,7 @@
 // O botão "Sons" liga e desliga tudo e a escolha fica gravada neste navegador. Sem áudio no navegador, nada muda: o jogo continua falado.
 (function (raiz) {
   "use strict";
-  var H = raiz.Heimdall; if (!H) return;
+  var H = raiz.Studio; if (!H) return;
   var CHAVE = "heimdall_sons", desloc = 0, ctx = null, semAudio = false, ligado = true;
   try { if (raiz.localStorage && raiz.localStorage.getItem(CHAVE) === "0") ligado = false; } catch (x) { /* sem armazenamento */ }
 

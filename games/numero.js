@@ -9,7 +9,7 @@
   var api = { dica: dica, ler: ler };
   if (typeof module !== "undefined") module.exports = api;
   if (typeof document === "undefined") return;
-  var H = raiz.Heimdall, jogo = document.getElementById("jogo"), secreto, tentativas, min, max;
+  var H = raiz.Studio, jogo = document.getElementById("jogo"), secreto, tentativas, min, max;
   function D(m, f) { if (H.som) H.som.dizer("numero", m, f); else H.anunciar(f === undefined ? m : f); }
   if (H.som) H.som.botao(jogo);
   var info = H.el("p", { id: "info" });

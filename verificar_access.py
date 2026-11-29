@@ -18,7 +18,7 @@ class _SemRedirecionar(urllib.request.HTTPRedirectHandler):
 def verificar(url: str, tempo: int = 8) -> tuple:
     """Devolve (código, frase)."""
     ab = urllib.request.build_opener(urllib.request.ProxyHandler({}), _SemRedirecionar())
-    req = urllib.request.Request(url, headers={"User-Agent": "heimdall-verificar-access"})
+    req = urllib.request.Request(url, headers={"User-Agent": "studio-verificar-access"})
     try:
         r = ab.open(req, timeout=tempo)
         return 1, f"{url} respondeu {r.status} sem pedir entrada: o Access não está na frente."

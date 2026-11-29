@@ -266,7 +266,7 @@
   if (typeof module !== "undefined") module.exports = api;
   if (typeof document === "undefined") return;
 
-  var H = raiz.Heimdall, jogo = document.getElementById("jogo"), e = novo("facil");
+  var H = raiz.Studio, jogo = document.getElementById("jogo"), e = novo("facil");
   var nivelSel = H.el("select", { id: "nivel" }, Object.keys(NIVEIS).map(function (k) { var n = NIVEIS[k]; return H.el("option", { value: k, texto: n.nome.charAt(0).toUpperCase() + n.nome.slice(1) + ": " + n.fichas + " fichas" + (k === "facil" ? ", adversário fácil, dicas à vontade" : k === "normal" ? ", adversário médio, 5 dicas" : ", adversário forte, sem dicas") }); }));
   var campo = H.el("input", { id: "comando", type: "text", autocomplete: "off", autocapitalize: "off", spellcheck: "false" });
   var form = H.el("form", {}, [H.el("label", { "for": "comando", texto: "Comando (continuar, pagar, passar, apostar 40, tudo, desistir, mao, fichas, tabela, dica, ajuda)" }), campo, H.el("button", { type: "submit", texto: "Enviar" })]);

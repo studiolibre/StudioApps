@@ -125,7 +125,7 @@ class _SemRedirecionar(urllib.request.HTTPRedirectHandler):
 def _http(metodo: str, caminho: str, params: dict = None, corpo: dict = None, chave: str = "") -> dict:
     """Uma chamada à API. Devolve o JSON. Levanta ErroPluggy com o código HTTP (nunca com o corpo, que pode ecoar dados)."""
     url = BASE + caminho + (("?" + urllib.parse.urlencode(params)) if params else "")
-    cab = {"Accept": "application/json", "User-Agent": "heimdall-finance/1"}
+    cab = {"Accept": "application/json", "User-Agent": "studio-finance/1"}
     dados = None
     if corpo is not None:
         dados = json.dumps(corpo).encode("utf-8")

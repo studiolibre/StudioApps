@@ -130,7 +130,7 @@ RESERVA_LIGADA = os.environ.get("STUDIO_NEWS_RESERVA", "1") != "0" and bool(CF_T
 RESERVA_POR_DIA = _inteiro("STUDIO_NEWS_RESERVA_POR_DIA", 60)
 RENDER_POR_DIA = _inteiro("STUDIO_NEWS_RENDER_POR_DIA", 20)
 COLETAR = os.environ.get("STUDIO_NEWS_COLETAR", "1") != "0"
-AGENTE_USUARIO = "Heimdall-News/1.0 (leitor de feeds pessoal)"
+AGENTE_USUARIO = "Studio-News/1.0 (leitor de feeds pessoal)"
 PERMITIR_LOCAL = False   # só os testes ligam isto: em uso normal endereços da própria rede são recusados
 e = lambda t: html.escape(str(t), quote=True)  # noqa: E731
 
@@ -1080,7 +1080,7 @@ def rss_falha(ip: str) -> None:
 
 
 class News(nuvem.ManipuladorBase):
-    server_version = "HeimdallNews"
+    server_version = "StudioNews"
     sys_version = ""
     protocol_version = "HTTP/1.0"
 

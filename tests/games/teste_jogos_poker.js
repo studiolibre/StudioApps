@@ -1,6 +1,6 @@
 // Testes do poker Texas hold'em: avaliação de 7 cartas, equidade, regras de aposta, fichas conservadas, showdown e força dos níveis do computador (sem navegador).
 const assert = require("assert"), path = require("path");
-global.Heimdall = {};
+global.Studio = {};
 const K = require(path.join(__dirname, "..", "..", "games", "poker.js"));
 let ok = 0; const t = (n, f) => { try { f(); ok++; console.log("ok   " + n); } catch (e) { console.log("FALHOU " + n + "\n     " + e.message); process.exitCode = 1; } };
 const mb = (a) => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };

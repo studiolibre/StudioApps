@@ -59,7 +59,7 @@
   if (typeof module !== "undefined") module.exports = api;
   if (typeof document === "undefined") return;
 
-  var H = raiz.Heimdall, jogo = document.getElementById("jogo"), e = novo();
+  var H = raiz.Studio, jogo = document.getElementById("jogo"), e = novo();
   var painel = H.el("p", { id: "painel", "aria-hidden": "true", texto: "[ - | - | - ]" });
   var sel = H.el("select", { id: "aposta" }, APOSTAS.map(function (a) { return H.el("option", { value: String(a), texto: a + (a === 1 ? " crédito" : " créditos") }); }));
   var girarBtn = H.el("button", { type: "button", id: "girar", texto: "Girar" });

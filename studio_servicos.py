@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Serviços do Heimdall: o catálogo único, o estado (no ar ou fora), ligar e desligar cada um, e a memória do que você desligou.
+"""Serviços do StudioLibre: o catálogo único, o estado (no ar ou fora), ligar e desligar cada um, e a memória do que você desligou.
 
 Quem usa: o Controls (aba Serviços). Para um serviço novo aparecer lá, acrescente uma linha em CATALOGO e só.
 

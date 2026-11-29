@@ -33,7 +33,7 @@
   if (typeof module !== "undefined") module.exports = api;
   if (typeof document === "undefined") return;
 
-  var H = raiz.Heimdall, jogo = document.getElementById("jogo"), tab, dificil = true, botoes = [];
+  var H = raiz.Studio, jogo = document.getElementById("jogo"), tab, dificil = true, botoes = [];
   function D(m, f) { if (H.som) H.som.dizer("velha", m, f); else H.anunciar(f === undefined ? m : f); }
   if (H.som) H.som.botao(jogo);
   var info = H.el("p", { id: "info" });

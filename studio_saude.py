@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Saúde do ecossistema Apple no Heimdall: treinos, ECG, frequência cardíaca, sintomas, humor, medicamentos e avisos do relógio.
+"""Saúde do ecossistema Apple no StudioLibre: treinos, ECG, frequência cardíaca, sintomas, humor, medicamentos e avisos do relógio.
 
 Duas portas de entrada, a mesma gravação no banco pessoal (db/heimdall.db):
 

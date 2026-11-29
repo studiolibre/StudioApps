@@ -55,7 +55,7 @@
   if (typeof module !== "undefined") module.exports = api;
   if (typeof document === "undefined") return;
 
-  var H = raiz.Heimdall, estado = sorteia(), jogo = document.getElementById("jogo");
+  var H = raiz.Studio, estado = sorteia(), jogo = document.getElementById("jogo");
   function D(m, f) { if (H.som) H.som.dizer("forca", m, f); else H.anunciar(f === undefined ? m : f); }
   if (H.som) H.som.botao(jogo);
   var palavra = H.el("p", { id: "palavra", "aria-live": "off" }), info = H.el("p", { id: "info" }), usadas = H.el("p", { id: "usadas" });

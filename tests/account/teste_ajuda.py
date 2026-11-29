@@ -50,7 +50,7 @@ confere("termos de uso e de privacidade: um só h1, índice, aviso de minuta e, 
 aj.os.environ.update({"STUDIO_RESPONSAVEL": "Fulano de Tal, CPF/MF nº 000.000.000-00", "STUDIO_FORO": "Campinas"})
 confere("com os dados no .env: o responsável e o foro aparecem nos dois documentos, e o encarregado padrão é o suporte", "Fulano de Tal, CPF/MF nº 000.000.000-00" in aj.pagina_termos_de_uso()[1] and "foro de Campinas" in aj.pagina_termos_de_uso()[1] and "Fulano de Tal" in aj.pagina_privacidade()[1] and "suporte@studiolibre.io" in aj.pagina_privacidade()[1])
 confere("nenhum documento deixa marcador entre colchetes quando os dados estão definidos", "[" not in aj.texto_documento("termos") and "[" not in aj.texto_documento("privacidade"))
-confere("texto puro: título, vigência, índice e seções numeradas", aj.texto_documento("termos").startswith("TERMOS DE USO DO HEIMDALL") and "Conteúdo" in aj.texto_documento("termos") and "13. Lei aplicável e foro" in aj.texto_documento("termos") and "POLÍTICA DE PRIVACIDADE" in aj.texto_documento("privacidade"))
+confere("texto puro: título, vigência, índice e seções numeradas", aj.texto_documento("termos").startswith("Termos de Uso do StudioLibre") and "Conteúdo" in aj.texto_documento("termos") and "13. Lei aplicável e foro" in aj.texto_documento("termos") and "Política de Privacidade do StudioLibre" in aj.texto_documento("privacidade"))
 for k in ("STUDIO_RESPONSAVEL", "STUDIO_FORO"):
     aj.os.environ.pop(k, None)
 confere("privacidade: cita os operadores reais (Cloudflare, Microsoft, Pluggy, Apple, Bark, Notion) e os direitos da LGPD", all(x in aj.pagina_privacidade()[1] for x in ("Cloudflare", "Microsoft", "Pluggy", "Apple", "Bark", "Notion", "art. 18")))

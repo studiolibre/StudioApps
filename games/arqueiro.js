@@ -98,7 +98,7 @@
   if (typeof document === "undefined") return;
 
   // ---- Som (Web Audio). Sem áudio, o jogo avisa e fala as posições em texto. ----
-  var H = raiz.Heimdall, jogo = document.getElementById("jogo"), e = novo("facil"), relogio = null, ctx = null, semAudio = false;
+  var H = raiz.Studio, jogo = document.getElementById("jogo"), e = novo("facil"), relogio = null, ctx = null, semAudio = false;
   function audio() {
     if (ctx || semAudio) { if (ctx && ctx.state === "suspended" && ctx.resume) { try { ctx.resume(); } catch (x) { /* segue */ } } return ctx; }
     try { var AC = raiz.AudioContext || raiz.webkitAudioContext; if (!AC) { semAudio = true; return null; } ctx = new AC(); if (ctx.state === "suspended" && ctx.resume) ctx.resume(); } catch (x) { semAudio = true; ctx = null; }

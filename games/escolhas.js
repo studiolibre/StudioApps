@@ -160,7 +160,7 @@
   if (typeof module !== "undefined") module.exports = api;
   if (typeof document === "undefined") return;
 
-  var H = raiz.Heimdall, jogo = document.getElementById("jogo"), e = novo("facil");
+  var H = raiz.Studio, jogo = document.getElementById("jogo"), e = novo("facil");
   function D(m, f) { if (H.som) H.som.dizer("historia", m, f); else H.anunciar(f === undefined ? m : f); }
   if (H.som) H.som.botao(jogo);
   var nivelSel = H.el("select", { id: "nivel" }, Object.keys(NIVEIS).map(function (k) { return H.el("option", { value: k, texto: NIVEIS[k].nome.charAt(0).toUpperCase() + NIVEIS[k].nome.slice(1) + (k === "facil" ? ": sem perder vidas e com dicas" : k === "normal" ? ": 3 vidas e 3 dicas" : ": 1 vida e sem dicas") }); }));

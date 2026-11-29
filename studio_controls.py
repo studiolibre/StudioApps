@@ -3,7 +3,7 @@
 
 O terminal roda no Mac, com as permissões do seu usuário (studio_shell.py): a pasta e as variáveis continuam entre os comandos, programas que
 perguntam algo recebem a resposta pelo campo "Resposta ao programa", e há botões para interromper e para copiar a última saída ou as últimas N saídas.
-Isso é o recurso mais poderoso do Heimdall: quem entra aqui manda no Mac. Por isso as camadas são as dos outros painéis e mais duas:
+Isso é o recurso mais poderoso do StudioLibre: quem entra aqui manda no Mac. Por isso as camadas são as dos outros painéis e mais duas:
   1. Escuta só em 127.0.0.1. O acesso de fora vem do túnel Cloudflare.
   2. Entrada pelo Cloudflare Access (Microsoft Authenticator) ou pela senha e o código de 6 dígitos do Studio Lab.
   3. Só o dono entra: sessão de convidado (escopo de um serviço) é recusada aqui, mesmo que o Access a aceite.

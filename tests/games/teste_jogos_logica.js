@@ -1,5 +1,5 @@
 const assert=require("assert");
-global.Heimdall={}; 
+global.Studio={}; 
 const J=(n)=>require(require("path").join(__dirname, "..", "..", "games",n+".js"));
 let ok=0; const t=(n,f)=>{try{f();ok++;console.log("ok   "+n)}catch(e){console.log("FALHOU "+n+"\n     "+e.message);process.exitCode=1}};
 const f=J("forca");

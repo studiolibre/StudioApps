@@ -204,7 +204,7 @@ t("sons de apoio: roleta tem o botão Sons, gira com som e fala só depois, e o 
   delete global.AudioContext; global.setTimeout = st;
 });
 t("sons de apoio: o classificador escolhe sons só para jogadas, e nunca para consulta ou fala de erro", () => {
-  const j = carregar("blackjack"), cue = global.Heimdall.som.cue;
+  const j = carregar("blackjack"), cue = global.Studio.som.cue;
   assert.deepEqual(cue("Aposta de 4. Suas cartas: 10 de espadas, Dama de ouros: 20.", "apostar 4"), ["ficha", "cartas"]);
   assert.deepEqual(cue("Você recebeu Valete de copas. Passou de 21 e estourou.", "pedir"), ["carta", "estourou"]);
   assert.equal(cue("Saldo: 96 créditos. Você ganhou muito.", "saldo"), null, "consulta não toca som");
@@ -215,7 +215,7 @@ t("sons de apoio: o classificador escolhe sons só para jogadas, e nunca para co
 t("sons de apoio: regras por jogo (acerto, erro, tiro, fusão, vitória) e botão Sons em todos", () => {
   const nomes = ["forca", "senha", "numero", "velha", "cincoletras", "sudoku", "naval", "xadrez", "minas", "gramado", "sonar", "labirinto", "aventura", "escolhas", "g2048"];
   nomes.forEach(n => { const j = carregar(n); assert(botaoPorTexto(j.jogo, "Sons: ligados. Aperte para desligar"), "botão Sons em " + n); });
-  const c = global.Heimdall.som.cueJogo;
+  const c = global.Studio.som.cueJogo;
   assert.equal(c("forca", "A letra A aparece 2 vezes."), "acerto");
   assert.equal(c("forca", "A letra X não existe. Restam 4 erros."), "erro");
   assert.equal(c("numero", "O número é maior que 50. Ele está entre 51 e 100."), "sobe");

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Usuários do Heimdall: quem entra em quais serviços, no .env e no Cloudflare Access (aba Usuários do Controls).
+"""Usuários do StudioLibre: quem entra em quais serviços, no .env e no Cloudflare Access (aba Usuários do Controls).
 
-Heimdall: donos em STUDIO_CFACCESS_EMAILS (entram em tudo) e convidados em STUDIO_CFACCESS_CONVIDADOS ("ana@x.com=jogos+chat;beto@y.com=chat").
+StudioLibre: donos em STUDIO_CFACCESS_EMAILS (entram em tudo) e convidados em STUDIO_CFACCESS_CONVIDADOS ("ana@x.com=jogos+chat;beto@y.com=chat").
 Cloudflare: uma política reutilizável "Acesso ao Studio <serviço>" por serviço, com os e-mails que podem entrar, ligada ao aplicativo do endereço público
 do serviço (criado se não existir). Só se mexe em política com esse nome; as de outra origem ficam como estão.
 Token: STUDIO_CLOUDFLARE_ACCESS_TOKEN (permissão "Access: Apps and Policies" de edição) e CLOUDFLARE_ACCOUNT_ID, no .env.
@@ -285,7 +285,7 @@ def aplicar(itens: list) -> list:
             res.append(f"{nome}: NÃO deu: {ex}")
     atual = [x.strip() for x in _env().get("STUDIO_CFACCESS_AUD", "").split(",") if x.strip()]
     novas = auds - set(atual)
-    if novas:  # os painéis do Heimdall só aceitam o documento do Access dos aplicativos listados em STUDIO_CFACCESS_AUD
+    if novas:  # os painéis do StudioLibre só aceitam o documento do Access dos aplicativos listados em STUDIO_CFACCESS_AUD
         motivo = config.salvar("STUDIO_CFACCESS_AUD", ",".join(atual + sorted(novas)))
         res.append(f"{len(novas)} identificador(es) de aplicativo (AUD) acrescentado(s) a STUDIO_CFACCESS_AUD; reinicie para valer." if not motivo else f"Não consegui gravar STUDIO_CFACCESS_AUD: {motivo}")
     for e in sorted(tirados - set(desejado_todos())):

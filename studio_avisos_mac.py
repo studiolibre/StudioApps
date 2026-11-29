@@ -35,7 +35,7 @@ def publicar(aviso: dict) -> bool:
     if not titulo and not corpo:
         return False
     nivel = str(aviso.get("level") or "active")
-    item = {"titulo": titulo or "StudioLibre", "corpo": corpo, "grupo": str(aviso.get("group") or "heimdall")[:40],
+    item = {"titulo": titulo or "StudioLibre", "corpo": corpo, "grupo": str(aviso.get("group") or "studio")[:40],
             "nivel": nivel if nivel in NIVEIS else "active", "criado": time.time()}
     url = str(aviso.get("url") or "").strip()
     if url.startswith("https://") and len(url) <= 300:   # o app abre o endereço do produto ao clicar na notificação

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Documentos clínicos do Heimdall: exames de laboratório, receitas e encaminhamentos.
+"""Documentos clínicos do StudioLibre: exames de laboratório, receitas e encaminhamentos.
 
 Você solta o PDF (ou a foto) na pasta de entrada do Mac ou o compartilha pelo iPhone; o StudioLibre lê o texto no próprio Mac,
 separa os dados e os guarda no banco pessoal (heimdall.db) para cruzar com o que vem do relógio. Nada sai do Mac.

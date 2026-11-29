@@ -1,6 +1,6 @@
 // Testes da lógica do Arqueiro de áudio: movimento do alvo, mira, tiros por nível, corvos, fim de partida e panorama estéreo (sem som e sem navegador).
 const assert = require("assert"), path = require("path");
-global.Heimdall = {};
+global.Studio = {};
 const A = require(path.join(__dirname, "..", "..", "games", "arqueiro.js"));
 let ok = 0; const t = (n, f) => { try { f(); ok++; console.log("ok   " + n); } catch (e) { console.log("FALHOU " + n + "\n     " + e.message); process.exitCode = 1; } };
 const mb = (a) => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };

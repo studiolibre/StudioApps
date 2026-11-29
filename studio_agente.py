@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Agente local do Heimdall: ponte entre o n8n (no Docker) e o app Notas do Mac.
+"""Agente local do StudioLibre: ponte entre o n8n (no Docker) e o app Notas do Mac.
 
 Só usa a biblioteca padrão do Python. Escuta em 127.0.0.1:8003 (STUDIO_AGENTE_HOST /
 STUDIO_AGENTE_PORT mudam isso) e exige o cabeçalho X-Studio-Token igual a
@@ -107,7 +107,7 @@ PREFIXO_ESCRITA = "Heimdall"  # nomes antigos ("Heimdall Cérebro" etc.) continu
 # Nome antigo -> pasta atual (dentro da raiz). Fluxos antigos que ainda mandam o nome velho gravam na pasta nova.
 LEGADAS = {"Heimdall Cérebro": "Second Brain", "Heimdall Digest": "Digest", "Heimdall Privacidade": "Monitor de Privacidade",
            "Heimdall Finanças": "Studio Finance", "Heimdall Notas": "Catálogo"}
-# Pastas do app Notas que o Heimdall cria e onde só ele escreve. Nunca são lidas como fonte (evita laço) e as
+# Pastas do app Notas que o StudioLibre cria e onde só ele escreve. Nunca são lidas como fonte (evita laço) e as
 # suas notas pessoais nunca são alteradas. Para mudar, use no .env: STUDIO_PASTAS_PROPRIAS="Monitor de Privacidade,Digest,Cérebro"
 PASTAS_PROPRIAS = [p.strip() for p in os.environ.get("STUDIO_PASTAS_PROPRIAS", "Monitor de Privacidade,Digest,Second Brain,Cérebro").split(",") if p.strip()]
 for _p in ("Saúde", "Segurança", "GitOps", "Second Brain", "Cérebro", "Studio Finance", "Catálogo"):  # sempre permitidas, mesmo com o .env personalizado ("Cérebro" é o nome antigo)
@@ -365,15 +365,15 @@ tell application "Notes" to return (count of notes) as string
 '''
 
 
-# Apps do macOS que o Heimdall usa por AppleScript. Um "tell application" abre o app na sua frente se ele estiver fechado.
-# Por isso o Heimdall abre cada um escondido e em segundo plano (open -g -j), e fecha de novo depois de alguns segundos
+# Apps do macOS que o StudioLibre usa por AppleScript. Um "tell application" abre o app na sua frente se ele estiver fechado.
+# Por isso o StudioLibre abre cada um escondido e em segundo plano (open -g -j), e fecha de novo depois de alguns segundos
 # sem uso, mas SÓ se foi ele que abriu e se você não estiver com o app na frente. Se você já deixou o app aberto, nada muda.
 APPS_ALVO = ("Notes", "Reminders", "Calendar")
-SOSSEGO_APP = 20          # segundos sem uso até fechar um app que o Heimdall abriu (só se STUDIO_APPS_FECHAR=1)
-# Por padrão o Heimdall NÃO fecha o app depois de usar: fechar e abrir de novo a cada ciclo é justamente o que faz o app aparecer toda hora.
+SOSSEGO_APP = 20          # segundos sem uso até fechar um app que o StudioLibre abriu (só se STUDIO_APPS_FECHAR=1)
+# Por padrão o StudioLibre NÃO fecha o app depois de usar: fechar e abrir de novo a cada ciclo é justamente o que faz o app aparecer toda hora.
 FECHAR_APPS = os.environ.get("STUDIO_APPS_FECHAR", "0").strip() == "1"
 _apps_lock = threading.RLock()
-_apps_nossos: set[str] = set()                   # apps abertos pelo Heimdall
+_apps_nossos: set[str] = set()                   # apps abertos pelo StudioLibre
 _apps_timers: dict[str, threading.Timer] = {}    # fechamento agendado de cada um
 
 
@@ -419,7 +419,7 @@ ASSENTAR_APP_S = 1.2      # espera o app terminar de abrir antes de escondê-lo 
 
 
 def _esconder_app(nome: str) -> None:
-    """Esconde o app (como Command+H), sem permissão especial. Só é chamado logo depois de o próprio Heimdall abri-lo:
+    """Esconde o app (como Command+H), sem permissão especial. Só é chamado logo depois de o próprio StudioLibre abri-lo:
     o Notas e o Lembretes passam à frente ao abrir mesmo com open -g -j."""
     bundle = BUNDLES_APPS.get(nome)
     if not bundle:
@@ -436,7 +436,7 @@ def _esconder_app(nome: str) -> None:
 
 
 def _preparar_apps(script: str) -> tuple[list[str], list[str]]:
-    """Abre escondido os apps que o script usa e que estão fechados. Devolve (apps usados, apps que o Heimdall acabou de abrir)."""
+    """Abre escondido os apps que o script usa e que estão fechados. Devolve (apps usados, apps que o StudioLibre acabou de abrir)."""
     usados = _apps_do_script(script)
     abertos_agora: list[str] = []
     with _apps_lock:
@@ -550,9 +550,9 @@ def ids_privados() -> set:
 
 # --- Second Brain só quando há nota nova -------------------------------------------------------------------------
 # O fluxo do Second Brain pergunta a cada 5 min quais notas mudaram, e cada pergunta abria o app Notas. Agora o agente primeiro olha, sem abrir
-# o Notas, se o banco de dados das notas mudou desde a última verificação (data do arquivo). Só se mudou, ou se o Heimdall acabou de gravar
+# o Notas, se o banco de dados das notas mudou desde a última verificação (data do arquivo). Só se mudou, ou se o StudioLibre acabou de gravar
 # uma nota, ele consulta o app. Se o macOS não deixar ver o arquivo (falta Acesso Total ao Disco), o agente só consulta o Notas depois de uma
-# gravação do Heimdall e, se STUDIO_NOTAS_VARREDURA_MIN estiver ligado, a cada tantos minutos (padrão 0: desligado).
+# gravação do StudioLibre e, se STUDIO_NOTAS_VARREDURA_MIN estiver ligado, a cada tantos minutos (padrão 0: desligado).
 _gravacao_nova = threading.Event()
 _verificado_mtime = 0.0
 _ultima_varredura = 0.0
@@ -1215,7 +1215,7 @@ def _texto_curto(s, limite: int) -> str:
 
 
 def criar_evento(dado: dict) -> dict:
-    """Evento do Calendário (calendário "Heimdall"). Sem "hora" é de dia inteiro; com "hora" (HH:MM) tem início, "duracao_min" e "local".
+    """Evento do Calendário (calendário "Studio Events"). Sem "hora" é de dia inteiro; com "hora" (HH:MM) tem início, "duracao_min" e "local".
     Evento é o que acontece numa data e hora (consulta) ou tem data-limite fixa. O que você precisa fazer e marcar como feito é lembrete (criar_lembrete)."""
     migrar_agenda()
     titulo = _texto_curto(dado.get("titulo"), 200)

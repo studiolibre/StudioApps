@@ -91,6 +91,6 @@
     ],
     solucao: { facil: normal, normal: normal, dificil: dificil }
   };
-  var H = raiz.Heimdall || (raiz.Heimdall = {}); H.historias = H.historias || {}; H.historias.templo = h;
+  var H = raiz.Studio || (raiz.Studio = {}); H.historias = H.historias || {}; H.historias.templo = h;
   if (typeof module !== "undefined") module.exports = h;
 })(typeof window !== "undefined" ? window : globalThis);

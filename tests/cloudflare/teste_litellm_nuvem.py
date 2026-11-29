@@ -34,7 +34,7 @@ confere("o original não foi alterado", [m["model_name"] for m in orig["model_li
 for n in ("qwen3-vl-instruct", "deepseek-coder-v2:16b"):
     p = por_nome[n]["litellm_params"]
     confere(n + " vai para o gateway da nuvem", p["model"] == "openai/workers-ai/@cf/openai/gpt-oss-120b" and p["api_base"] == "https://gateway.ai.cloudflare.com/v1/" + "a" * 32 + "/heimdall/compat", str(p))
-    confere(n + " leva as duas autorizações e o User-Agent", p["api_key"] == "segredo-de-teste" and p["extra_headers"]["cf-aig-authorization"] == "Bearer segredo-de-teste" and p["extra_headers"]["User-Agent"] == "heimdall-ai/1.0")
+    confere(n + " leva as duas autorizações e o User-Agent", p["api_key"] == "segredo-de-teste" and p["extra_headers"]["cf-aig-authorization"] == "Bearer segredo-de-teste" and p["extra_headers"]["User-Agent"] == "studio/1.0")
     confere(n + " mantém o local como " + n + "-local", n + "-local" in por_nome and por_nome[n + "-local"]["litellm_params"]["model"].startswith("ollama_chat/"))
 confere("o Conversas vai para o Qwen3 30B da nuvem, com o gemma local de volta", por_nome["conversas"]["litellm_params"]["model"] == "openai/workers-ai/@cf/qwen/qwen3-30b-a3b-fp8" and por_nome["conversas-local"]["litellm_params"]["model"].startswith("ollama_chat/") and {"conversas": ["conversas-local"]} in novo["litellm_settings"]["fallbacks"])
 confere("o gemma-4-uncensored continua só local", por_nome["gemma-4-uncensored"]["litellm_params"]["model"].startswith("ollama_chat/") and "gemma-4-uncensored-local" not in por_nome)

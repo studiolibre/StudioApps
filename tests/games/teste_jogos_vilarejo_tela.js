@@ -13,7 +13,7 @@ const raizJogo = noEl("div"), anuncio = { set textContent(v) { falas.push(v); } 
 global.document = { getElementById: (id) => id === "jogo" ? raizJogo : id === "anuncio" ? anuncio : null, createElement: (tag) => noEl(tag), addEventListener(n, f) { (ouvintes[n] = ouvintes[n] || []).push(f); } };
 global.setTimeout = (f) => { f(); return 0; };            // a fala sai na hora
 global.setInterval = () => 1; global.clearInterval = () => {};
-const base = require(path.join(__dirname, "..", "..", "games", "base.js")); global.Heimdall = base;
+const base = require(path.join(__dirname, "..", "..", "games", "base.js")); global.Studio = base;
 class Osc { constructor() { this.frequency = { setValueAtTime() {}, exponentialRampToValueAtTime() {} }; } connect(x) { return x; } start() { oscilador.push(1); } stop() {} }
 global.window = undefined;
 global.AudioContext = class { constructor() { this.currentTime = 0; this.sampleRate = 8000; this.state = "running"; this.destination = {}; }
@@ -24,7 +24,7 @@ global.AudioContext = class { constructor() { this.currentTime = 0; this.sampleR
 require(path.join(__dirname, "..", "..", "games", "vilarejo_som.js"));
 delete require.cache[require.resolve(path.join(__dirname, "..", "..", "games", "vilarejo.js"))];
 require(path.join(__dirname, "..", "..", "games", "vilarejo.js"));
-const V = globalThis.HeimdallVilarejo;
+const V = globalThis.StudioVilarejo;
 const achar = (tag, f) => { const r = []; const q = (n) => { n.filhos.forEach(x => { if (x.tag === tag && (!f || f(x))) r.push(x); q(x); }); }; q(raizJogo); return r; };
 const botao = (nome) => achar("button", b => b.textContent === nome)[0];
 const campo = achar("input", i => i.attrs.id === "teclas")[0];

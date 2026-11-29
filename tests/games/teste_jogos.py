@@ -115,7 +115,7 @@ for jid, titulo, arq, resumo, como in hj.CATALOGO:
 st, _, _ = pedir("/js/base.js", ck)
 confere("base.js é servido", st == 200)
 st, js, cab = pedir("/js/motor.js", ck)
-confere("motor.js é servido", st == 200 and "javascript" in cab.get("Content-Type", "") and "HeimdallMotor" in js)
+confere("motor.js é servido", st == 200 and "javascript" in cab.get("Content-Type", "") and "StudioMotor" in js)
 for ruim in ("/js/../.env", "/js/..%2F.env", "/js/studio_jogos.py", "/js/teste.js", "/js/", "/jogo/../x", "/jogo/nao-existe", "/jogo/FORCA"):
     st, corpo, _ = pedir(ruim, ck)
     confere(f"recusa {ruim}", st in (404, 400) and "HEIMDALL" not in corpo and "SENHA_HASH" not in corpo, (st, corpo[:100]))

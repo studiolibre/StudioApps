@@ -1,6 +1,6 @@
 // Lógica do Sonar (sem navegador).
 const assert = require("assert"), path = require("path");
-global.Heimdall = {};
+global.Studio = {};
 const S = require(path.join(__dirname, "..", "..", "games", "sonar.js"));
 let ok = 0; const t = (n, f) => { try { f(); ok++; console.log("ok   " + n); } catch (e) { console.log("FALHOU " + n + "\n     " + e.message); process.exitCode = 1; } };
 const com = (subs, nivel) => { const e = S.novo(nivel || "facil"); e.subs = subs.map(([l, c]) => ({ l, c })); e.total = subs.length; return e; };

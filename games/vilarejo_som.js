@@ -388,6 +388,6 @@
     return x;
   }
   var api = { NOMES: NOMES, gerar: gerar, rng: rng, rms: rms, filtrar: filtrar };
-  raiz.HeimdallVilarejoSom = api;
+  raiz.StudioVilarejoSom = api;
   if (typeof module !== "undefined") module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

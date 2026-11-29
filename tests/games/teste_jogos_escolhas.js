@@ -1,6 +1,6 @@
 // Testes da aventura de escolhas com lógica: jogo perfeito, erros por nível, dica do rio e consultas (sem navegador).
 const assert = require("assert"), path = require("path");
-global.Heimdall = {};
+global.Studio = {};
 const G = require(path.join(__dirname, "..", "..", "games", "escolhas.js"));
 let ok = 0; const t = (n, f) => { try { f(); ok++; console.log("ok   " + n); } catch (e) { console.log("FALHOU " + n + "\n     " + e.message); process.exitCode = 1; } };
 const idx = (e, id) => G.escolhas(e).findIndex(o => o.id === id) + 1;

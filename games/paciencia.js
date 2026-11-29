@@ -189,7 +189,7 @@
   if (typeof module !== "undefined") module.exports = api;
   if (typeof document === "undefined") return;
 
-  var H = raiz.Heimdall, jogo = document.getElementById("jogo"), e = novo("facil");
+  var H = raiz.Studio, jogo = document.getElementById("jogo"), e = novo("facil");
   var nivelSel = H.el("select", { id: "nivel" }, Object.keys(NIVEIS).map(function (k) { var n = NIVEIS[k]; return H.el("option", { value: k, texto: n.nome.charAt(0).toUpperCase() + n.nome.slice(1) + ": compra " + n.compra + (k === "facil" ? ", dicas à vontade" : k === "normal" ? ", 3 dicas" : ", sem dicas e sem desfazer") }); }));
   var campo = H.el("input", { id: "comando", type: "text", autocomplete: "off", autocapitalize: "off", spellcheck: "false" });
   var form = H.el("form", {}, [H.el("label", { "for": "comando", texto: "Comando (comprar, mover 7C para 4, subir descarte, mesa, dica, desfazer, ajuda)" }), campo, H.el("button", { type: "submit", texto: "Enviar" })]);

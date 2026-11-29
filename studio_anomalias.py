@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Anomalias nos dados de saúde: compara cada medida com o SEU normal e junta os sinais.
 
-Para cada métrica guardada em saude_diaria (e para a frequência cardíaca hora a hora de fc_hora) o Heimdall:
+Para cada métrica guardada em saude_diaria (e para a frequência cardíaca hora a hora de fc_hora) o StudioLibre:
   1. compara o último dia com o seu normal dos 30 dias anteriores (mediana e desvio robusto, sem se deixar levar por um dia atípico);
   2. conta há quantos dias seguidos o valor está fora do normal e olha a média dos últimos 7 dias;
   3. cruza os sinais: pulso alto + variabilidade baixa + respiração/oxigênio/sono ruins juntos (corpo sob estresse ou doença) e

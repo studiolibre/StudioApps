@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Traz para a aba Avisos do Studio Health e do Studio Finance as notas de saúde e finanças que o Heimdall já tinha gravado, e apaga as originais.
+"""Traz para a aba Avisos do Studio Health e do Studio Finance as notas de saúde e finanças que o StudioLibre já tinha gravado, e apaga as originais.
 
 Onde elas estão: (1) a cópia em Markdown no cofre (pastas saude e heimdall-financas, com os áudios na subpasta audio); (2) a nota no app Notas:
 pasta Saúde dentro de Heimdall-ai e pasta Heimdall Finanças. Ordem, para nada se perder: importa tudo, CONFERE que cada item está nos avisos,
 e só então apaga. O app Notas manda a nota apagada para "Apagadas recentemente", de onde dá para recuperá-la por 30 dias.
-Só mexe nas pastas do Heimdall: uma pasta sua chamada Saúde fora de Heimdall-ai nunca é tocada. Pode rodar de novo: não duplica.
+Só mexe nas pastas do StudioLibre: uma pasta sua chamada Saúde fora de Heimdall-ai nunca é tocada. Pode rodar de novo: não duplica.
 Uso: python3 migrar_avisos.py            (só mostra o que faria)
      python3 migrar_avisos.py --executar  (importa, confere e apaga)
 """

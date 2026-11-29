@@ -36,9 +36,9 @@ SEARXNG_URL = os.getenv("SEARXNG_URL", "http://localhost:8080")
 NASA_API_KEY = os.getenv("NASA_API_KEY", "DEMO_KEY")
 REDDIT_CLIENT_ID = os.getenv("REDDIT_CLIENT_ID", "")
 REDDIT_CLIENT_SECRET = os.getenv("REDDIT_CLIENT_SECRET", "")
-REDDIT_USER_AGENT = os.getenv("REDDIT_USER_AGENT", "HeimdallLab/1.0 (personal lab)")
+REDDIT_USER_AGENT = os.getenv("REDDIT_USER_AGENT", "StudioLab/1.0 (personal lab)")
 FEED_HEADERS = {
-    "User-Agent": "Mozilla/5.0 (compatible; HeimdallLab/1.0)",
+    "User-Agent": "Mozilla/5.0 (compatible; StudioLab/1.0)",
     "Accept": "application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.5",
 }
 MAX_READ_CHARS = 6000
@@ -57,7 +57,7 @@ EMBED_MODEL = os.getenv("EMBED_MODEL", "nomic-embed-text")
 MAX_FETCH_BYTES = 1_000_000
 FETCH_CHUNK = 6000
 PAGE_HEADERS = {
-    "User-Agent": "Mozilla/5.0 (compatible; HeimdallLab/1.0)",
+    "User-Agent": "Mozilla/5.0 (compatible; StudioLab/1.0)",
     "Accept": "text/html,application/xhtml+xml,text/plain,application/json;q=0.9,*/*;q=0.5",
     "Accept-Language": "pt-BR,pt;q=0.9,en;q=0.8",
 }
