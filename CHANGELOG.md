@@ -6,6 +6,7 @@ Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recur
 - Os Workers de saúde e de caixa de correio da nuvem passam a ter o nome StudioLibre, e os armazenamentos de dados da nuvem também.
 - Finance: cartão que só traz o nome do produto (como Platinum) passa a mostrar o banco no nome, usando o banco da conexão. Perguntar e Chat trocam o modelo de nuvem descontinuado (Qwen3 30B) pelo Llama 3.3 70B, e o Perguntar mostra a pergunta enviada enquanto o modelo pensa.
 - O Worker de vigilância passa a se chamar studiolibre-vigia e continua avisando por e-mail quando um endereço do StudioLibre cai ou volta.
+- Chat: o microfone voltou a transcrever; a transcrição passa a usar sempre o idioma português (o código pt-BR enviado pelo navegador era recusado).
 - Chat: os modelos passam a pensar e responder sempre em português do Brasil (regra de idioma em todos os prompts, raciocínio reduzido nos modelos da nuvem e resposta nunca vazia diante de pergunta ambígua).
 - O banco pessoal passa a se chamar studiolibre.db, e as cópias diárias e os backups novos usam o prefixo studiolibre-; os anteriores continuam na lista e podem ser restaurados.
 - O gateway de IA da nuvem passa a se chamar studiolibre, com os mesmos limites de uso e de gasto.

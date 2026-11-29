@@ -843,6 +843,7 @@ if [ "$WANT_WEBUI" = "1" ]; then
     docker run -d --name open-webui \
         --network studiolibre \
         --add-host=host.docker.internal:host-gateway \
+        -e WHISPER_LANGUAGE=pt \
         -p ${WEBUI_BIND}$WEBUI_PORT:8080 \
         ${WEBUI_EXTRA[@]+"${WEBUI_EXTRA[@]}"} \
         ${WEBUI_ENXUTO[@]+"${WEBUI_ENXUTO[@]}"} \
