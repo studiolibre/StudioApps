@@ -196,7 +196,7 @@
     },
     {
       "id": "receberdoiphone582",
-      "name": "Receber do iPhone",
+      "name": "Receber do iPhone (endereço antigo)",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
       "position": [
@@ -400,6 +400,25 @@
           "timeout": 180000
         }
       }
+    },
+    {
+      "id": "receberdoiphone583",
+      "name": "Receber do iPhone (endereço atual)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        640
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "studio-saude",
+        "responseMode": "onReceived",
+        "options": {
+          "rawBody": false
+        }
+      },
+      "webhookId": "9d9b8cf8-465f-59c7-b5fd-e7ad120284df"
     }
   ],
   "connections": {
@@ -497,22 +516,6 @@
         ]
       ]
     },
-    "Receber do iPhone": {
-      "main": [
-        [
-          {
-            "node": "Guardar dados",
-            "type": "main",
-            "index": 0
-          },
-          {
-            "node": "Separar treinos e ECG",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Guardar dados": {
       "main": [
         [
@@ -556,6 +559,38 @@
         [
           {
             "node": "Enviar treinos e ECG ao agente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Receber do iPhone (endereço atual)": {
+      "main": [
+        [
+          {
+            "node": "Guardar dados",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Separar treinos e ECG",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Receber do iPhone (endereço antigo)": {
+      "main": [
+        [
+          {
+            "node": "Guardar dados",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Separar treinos e ECG",
             "type": "main",
             "index": 0
           }
