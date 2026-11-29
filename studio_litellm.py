@@ -80,6 +80,7 @@ def config_para_nuvem(cfg: dict, env: dict) -> dict:
                 "model": "openai/" + modelo_por_nome.get(nome, modelo_padrao), "api_base": base, "api_key": token,
                 "extra_headers": {"cf-aig-authorization": "Bearer " + token, "User-Agent": nuvem.USER_AGENT},
                 "timeout": 120, "num_retries": 0,
+                **({"reasoning_effort": "low"} if nome != "conversas" else {}),
             },
             "model_info": info,
         })
