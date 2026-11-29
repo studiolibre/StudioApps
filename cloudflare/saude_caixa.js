@@ -7,9 +7,9 @@
 //
 // Ligações: FILA (KV). Opcional: TOKEN_SAUDE (segredo): se existir, só guarda envios cujo cabeçalho
 // X-Studio-Saude (ou Authorization) for igual a ele, para ninguém encher a fila com lixo.
-const ORIGEM = "https://flows.studiolibre.io/webhook/studio-saude";  // o endereço antigo (heimdall-saude) segue valendo na entrada até o aplicativo do iPhone ser atualizado
+const ORIGEM = "https://flows.studiolibre.io/webhook/studio-saude";
 const MAX_ITENS = 200, MAX_BYTES = 8 * 1024 * 1024, TTL = 7 * 24 * 3600, POR_RODADA = 20;
-const CABECALHOS = ["content-type", "x-studio-saude", "x-heimdall-saude", "authorization"];  // o nome antigo vale até o aplicativo do iPhone ser atualizado
+const CABECALHOS = ["content-type", "x-studio-saude", "authorization"];
 
 function origemFora(status) { return status >= 500; }
 
@@ -21,7 +21,7 @@ async function enviarAoN8n(headers, corpo) {
 
 function tokenConfere(req, env) {
   if (!env.TOKEN_SAUDE) return true;
-  const t = (req.headers.get("x-studio-saude") || req.headers.get("x-heimdall-saude") || req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
+  const t = (req.headers.get("x-studio-saude") || req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
   return t.length > 0 && t === env.TOKEN_SAUDE;
 }
 
@@ -55,7 +55,7 @@ async function esvaziar(env) {
 
 export default {
   async fetch(req, env) {
-    if (req.method !== "POST" || (req.headers.get("x-studio-reenvio") || req.headers.get("x-heimdall-reenvio"))) return fetch(req); // reenvios e outros métodos passam direto
+    if (req.method !== "POST" || (req.headers.get("x-studio-reenvio"))) return fetch(req); // reenvios e outros métodos passam direto
     let corpo = null;
     const tam = Number(req.headers.get("content-length") || 0);
     const clone = req.clone();
