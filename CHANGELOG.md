@@ -3,7 +3,7 @@
 Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recurso novo ganha um bloco "## AAAA-MM-DD - título" com itens iniciados por hífen, acima dos anteriores. As páginas do site são geradas deste arquivo.
 
 ## 2026-11-29 - Nome Studio nos conectores e no acesso
-- Os conectores MCP passam a se chamar Studio, Studio Mac, Studio Public e Studio Data, e o calendário e a lista de lembretes criados no Mac passam a se chamar Studio. Os aplicativos e as políticas de acesso na nuvem também usam o nome Studio.
+- Os conectores MCP passam a se chamar StudioLibre, Studio Mac, Studio Public e Studio Data, e o calendário e a lista de lembretes criados no Mac passam a se chamar Studio Events. Os aplicativos e as políticas de acesso na nuvem também usam o nome Studio.
 
 ## 2026-11-29 - Nomes do StudioLibre nas integrações
 - As comunicações internas entre os serviços, os fluxos e a nuvem passam a usar o nome StudioLibre, e o acesso por e-mail aos serviços também. O calendário e a lista de lembretes criados pelo StudioLibre passam a se chamar Studio e mantêm todos os eventos e lembretes. Nada precisa ser refeito: o que já estava configurado continua funcionando durante a troca.

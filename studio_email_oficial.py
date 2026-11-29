@@ -389,7 +389,7 @@ def criar_alertas(cfg, itens, simular=False):
 
 
 def agendar(cfg, it, r, agora, simular=False):
-    """Cria evento no Calendário e lembrete no app Lembretes (calendário e lista "Studio") para e-mails OFICIAIS confirmados.
+    """Cria evento no Calendário e lembrete no app Lembretes (calendário e lista "Studio Events") para e-mails OFICIAIS confirmados.
     Devolve uma frase para o relatório, ou "" se nada foi criado.
     Desligado por padrão (decisão do usuário em 26/11/2026: lembrete e evento só depois do aceite). Sem tela de aceite até existir o produto de
     comunicados oficiais, só STUDIO_EMAIL_OFICIAL_AGENDA=1 volta a criar sozinho."""

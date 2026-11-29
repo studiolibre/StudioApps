@@ -120,11 +120,11 @@ NOMES_ANTIGOS: dict = {}   # nome atual -> nome anterior do calendário ou da li
 
 
 def _renomear_antigo(loja, nome_lista: str, tipo: str):
-    antigo = NOMES_ANTIGOS.get(nome_lista)
-    if not antigo:
-        return None
+    antigos = NOMES_ANTIGOS.get(nome_lista) or ()
+    if isinstance(antigos, str):
+        antigos = (antigos,)
     for c in loja.calendarsForEntityType_(_tipo(tipo)) or []:
-        if str(c.title()) == antigo and c.allowsContentModifications():
+        if str(c.title()) in antigos and c.allowsContentModifications():
             c.setTitle_(nome_lista)
             _salvou(loja.saveCalendar_commit_error_(c, True, None), "o calendário" if tipo == "evento" else "a lista")
             return c
@@ -141,7 +141,7 @@ def migrar_nomes() -> str:
             if any(str(c.title()) == nome for c in loja.calendarsForEntityType_(_tipo(tipo)) or []):
                 continue
             if _renomear_antigo(loja, nome, tipo) is not None:
-                feitos.append(f"{rotulo} {antigo} -> {nome}")
+                feitos.append(f"{rotulo} {'/'.join([antigo] if isinstance(antigo, str) else antigo)} -> {nome}")
     return "; ".join(feitos) or "nada a renomear"
 
 

@@ -24,7 +24,7 @@ except ImportError:
 
 GROUPS = {
     # nome: (título do servidor, porta, função que devolve a lista de ferramentas)
-    "all": ("Studio", 8000, lambda m: m.ALL_TOOLS),
+    "all": ("StudioLibre", 8000, lambda m: m.ALL_TOOLS),
     "mac": ("Studio Mac", 8000, lambda m: m.MAC_TOOLS),
     "public": ("Studio Public", 8001, lambda m: m.PUBLIC_TOOLS),
     # só o banco pessoal, escutando apenas em 127.0.0.1, para o Open WebUI (veja DADOS_TOOLS)

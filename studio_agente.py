@@ -991,8 +991,8 @@ def fazer_audio(titulo: str, texto: str, destino: Path):
 # ----------------------------------------------------------------------------------------
 # Calendário, Lembretes e busca em sites públicos (usados pelos fluxos de avisos)
 # ----------------------------------------------------------------------------------------
-NOME_AGENDA = "Studio"  # calendário e lista de lembretes que o StudioLibre cria; nunca mexe nos seus outros
-NOME_AGENDA_ANTIGO = "Heimdall"  # nome anterior: o calendário e a lista existentes são renomeados no lugar, com os eventos e lembretes
+NOME_AGENDA = "Studio Events"  # calendário e lista de lembretes que o StudioLibre cria; nunca mexe nos seus outros
+NOME_AGENDA_ANTIGO = ("Heimdall", "Studio")  # nomes anteriores: o calendário e a lista existentes são renomeados no lugar, com os eventos e lembretes
 AS_EVENTO = r'''
 on run argv
     set tit to item 1 of argv
@@ -1182,7 +1182,7 @@ def migrar_agenda() -> str:
         r = None
     if r is None:
         try:
-            r = osascript(AS_RENOMEAR_AGENDA, NOME_AGENDA, NOME_AGENDA_ANTIGO)
+            r = "".join(osascript(AS_RENOMEAR_AGENDA, NOME_AGENDA, antigo) for antigo in NOME_AGENDA_ANTIGO)
         except Exception:  # noqa: BLE001 - nunca impede de criar o evento
             r = ""
     _agenda_migrada[0] = True
@@ -1248,7 +1248,7 @@ def criar_lembrete(dado: dict) -> dict:
 
 
 def desfazer_evento(dado: dict) -> dict:
-    """Apaga o evento do calendário Studio com este título e data (usado pelo botão Desfazer do Studio Hub)."""
+    """Apaga o evento do calendário Studio Events com este título e data (usado pelo botão Desfazer do Studio Hub)."""
     migrar_agenda()
     titulo = _texto_curto(dado.get("titulo"), 200)
     if not titulo:
