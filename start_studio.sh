@@ -165,7 +165,13 @@ fi
 echo "[1/7] Docker pronto."
 
 # Rede própria para os contêineres se enxergarem pelo nome.
-docker network inspect heimdall > /dev/null 2>&1 || docker network create heimdall > /dev/null
+docker network inspect studio > /dev/null 2>&1 || docker network create studio > /dev/null
+# A rede antiga (heimdall) não pode ser renomeada: os contêineres ligados a ela passam para a rede studio, mantendo nome e dados, e a antiga é removida.
+for c in $(docker ps -a --filter network=heimdall --format '{{.Names}}' 2>/dev/null); do
+    docker network connect studio "$c" > /dev/null 2>&1 || true
+    docker network disconnect heimdall "$c" > /dev/null 2>&1 || true
+done
+docker network rm heimdall > /dev/null 2>&1 || true
 
 # --- Pasta do Qdrant: qdrant_storage passou a se chamar qdrant ---
 # O contêiner guarda o caminho antigo; por isso ele é removido (os dados ficam na pasta, no Mac) e recriado com o caminho novo mais abaixo.
@@ -248,12 +254,12 @@ if docker ps -a --format '{{.Names}}' | grep -qx searxng; then
     docker start searxng > /dev/null
 else
     docker run -d --name searxng --restart unless-stopped \
-        --network heimdall \
+        --network studio \
         -p 127.0.0.1:8080:8080 \
         -v "$PROJECT_DIR/searxng:/etc/searxng" \
         searxng/searxng > /dev/null
 fi
-docker network connect heimdall searxng 2>/dev/null || true
+docker network connect studio searxng 2>/dev/null || true
 echo "[2/7] SearXNG pronto (porta 8080)."
 
 # --- Qdrant (base vetorial da ferramenta rag_search) ---
@@ -262,12 +268,12 @@ if docker ps -a --format '{{.Names}}' | grep -qx qdrant; then
     docker start qdrant > /dev/null
 else
     docker run -d --name qdrant --restart unless-stopped \
-        --network heimdall \
+        --network studio \
         -p 127.0.0.1:6333:6333 \
         -v "$PROJECT_DIR/$QDRANT_DIR:/qdrant/storage" \
         qdrant/qdrant > /dev/null
 fi
-docker network connect heimdall qdrant 2>/dev/null || true
+docker network connect studio qdrant 2>/dev/null || true
 COUNTER=0
 while ! curl -s http://localhost:6333/collections > /dev/null 2>&1; do
     sleep 1
@@ -296,7 +302,7 @@ if [ "$STUDIO_MONITORING" != "0" ]; then
         docker start uptime-kuma > /dev/null
     else
         docker run -d --name uptime-kuma --restart unless-stopped \
-            --network heimdall \
+            --network studio \
             --add-host=host.docker.internal:host-gateway \
             -p 127.0.0.1:3001:3001 \
             -v uptime-kuma:/app/data \
@@ -307,7 +313,7 @@ if [ "$STUDIO_MONITORING" != "0" ]; then
     else
         # Dozzle lê os logs pelo socket do Docker (montado somente leitura).
         docker run -d --name dozzle --restart unless-stopped \
-            --network heimdall \
+            --network studio \
             -e DOZZLE_NO_ANALYTICS=true \
             -p 127.0.0.1:8081:8080 \
             -v /var/run/docker.sock:/var/run/docker.sock:ro \
@@ -329,7 +335,7 @@ if [ "$WANT_N8N" = "1" ]; then
     # Sessão do login do n8n: padrão 8760 horas (1 ano), para o login próprio quase não aparecer atrás do Access.
     # STUDIO_N8N_SEM_LOGIN=1 tenta N8N_BASIC_AUTH_ACTIVE=false (opção antiga; as versões atuais do n8n costumam ignorá-la).
     docker run -d --name n8n --restart unless-stopped \
-        --network heimdall \
+        --network studio \
         --add-host=host.docker.internal:host-gateway \
         -p 127.0.0.1:5678:5678 \
         -e TZ="$N8N_TZ" \
@@ -371,14 +377,14 @@ case "$AWS_EMU" in
         if docker ps -a --format '{{.Names}}' | grep -qx moto; then
             docker start moto > /dev/null
         else
-            docker run -d --name moto --network heimdall \
+            docker run -d --name moto --network studio \
                 -p 127.0.0.1:4566:5000 \
                 motoserver/moto:latest > /dev/null
         fi
         echo "     Emulador de AWS (Moto) em http://localhost:4566 (use credenciais falsas)" ;;
     localstack)
         docker rm -f moto > /dev/null 2>&1
-        # Lambda: o LocalStack executa as funções em contêineres, então precisa do socket do Docker (e da rede heimdall, para os
+        # Lambda: o LocalStack executa as funções em contêineres, então precisa do socket do Docker (e da rede studio, para os
         # contêineres das funções acharem o LocalStack). Ligado por padrão; STUDIO_LOCALSTACK_DOCKER=0 no .env desliga.
         # Atenção: isso dá ao contêiner do LocalStack controle do Docker do Mac. Quem passa pelo painel Studio Lab (senha e
         # código de 6 dígitos) consegue executar código em contêineres.
@@ -386,11 +392,12 @@ case "$AWS_EMU" in
         LS_QUER=0
         if [ "${STUDIO_LOCALSTACK_DOCKER:-1}" != "0" ]; then
             LS_QUER=1
-            LS_DOCKER=(-v /var/run/docker.sock:/var/run/docker.sock -e LAMBDA_DOCKER_NETWORK=heimdall)
+            LS_DOCKER=(-v /var/run/docker.sock:/var/run/docker.sock -e LAMBDA_DOCKER_NETWORK=studio)
         fi
         if docker ps -a --format '{{.Names}}' | grep -qx localstack; then
             LS_TEM=0
             docker inspect localstack --format '{{range .Mounts}}{{.Destination}} {{end}}' 2>/dev/null | grep -q 'docker.sock' && LS_TEM=1
+            docker inspect localstack --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null | grep -qx 'LAMBDA_DOCKER_NETWORK=heimdall' && LS_TEM=2
             if [ "$LS_TEM" != "$LS_QUER" ]; then
                 echo "     Recriando o LocalStack para aplicar STUDIO_LOCALSTACK_DOCKER (o volume localstack é mantido)."
                 docker rm -f localstack > /dev/null 2>&1
@@ -399,7 +406,7 @@ case "$AWS_EMU" in
         if docker ps -a --format '{{.Names}}' | grep -qx localstack; then
             docker start localstack > /dev/null
         else
-            docker run -d --name localstack --network heimdall \
+            docker run -d --name localstack --network studio \
                 -p 127.0.0.1:4566:4566 \
                 -e LOCALSTACK_AUTH_TOKEN="$LOCALSTACK_AUTH_TOKEN" \
                 "${LS_DOCKER[@]}" \
@@ -432,7 +439,7 @@ if [ "$AWS_EMU" = "localstack" ]; then
         if docker ps -a --format '{{.Names}}' | grep -qx moto; then
             docker start moto > /dev/null
         else
-            docker run -d --name moto --network heimdall -p 127.0.0.1:4566:5000 motoserver/moto:latest > /dev/null
+            docker run -d --name moto --network studio -p 127.0.0.1:4566:5000 motoserver/moto:latest > /dev/null
         fi
     fi
 fi
@@ -468,7 +475,7 @@ if [ "$WANT_DOCLING" = "1" ]; then
         docker start docling > /dev/null
     else
         docker run -d --name docling \
-            --network heimdall \
+            --network studio \
             -p 127.0.0.1:5001:5001 \
             -e DOCLING_SERVE_ENABLE_UI=true \
             -e UVICORN_WORKERS=1 \
@@ -798,13 +805,13 @@ if [ "$WANT_WEBUI" = "1" ]; then
     WEBUI_EXTRA=()
     if [ "$STUDIO_WEBUI_ACCESS" = "1" ]; then
         WEBUI_HOST_PUB="${STUDIO_WEBUI_HOST:-chat.studiolibre.io}"
-        "$VENV_PYTHON" verificar_access.py "https://$WEBUI_HOST_PUB" > /tmp/heimdall_access_webui.txt 2>&1
+        "$VENV_PYTHON" verificar_access.py "https://$WEBUI_HOST_PUB" > /tmp/studio_access_webui.txt 2>&1
         ACC_RC=$?
         if [ "$ACC_RC" = "1" ]; then
-            echo "     AVISO: $(cat /tmp/heimdall_access_webui.txt)"
+            echo "     AVISO: $(cat /tmp/studio_access_webui.txt)"
             echo "     Login por cabeçalho NÃO ligado. Ponha o Cloudflare Access na frente de $WEBUI_HOST_PUB e suba de novo."
         else
-            [ "$ACC_RC" = "2" ] && echo "     $(cat /tmp/heimdall_access_webui.txt) Seguindo: sem acesso de fora, o cabeçalho não pode ser falsificado."
+            [ "$ACC_RC" = "2" ] && echo "     $(cat /tmp/studio_access_webui.txt) Seguindo: sem acesso de fora, o cabeçalho não pode ser falsificado."
             WEBUI_BIND="127.0.0.1:"
             WEBUI_EXTRA+=(-e "WEBUI_AUTH_TRUSTED_EMAIL_HEADER=${STUDIO_WEBUI_ACCESS_HEADER:-Cf-Access-Authenticated-User-Email}")
             # ENABLE_PASSWORD_AUTH=false faz esta versão do Open WebUI recusar (403) também o login pelo cabeçalho do Access; por isso é ignorada.
@@ -832,7 +839,7 @@ if [ "$WANT_WEBUI" = "1" ]; then
         echo "     Open WebUI em modo enxuto (sem Notas, Automações, imagem, código e recursos automáticos)."
     fi
     docker run -d --name open-webui \
-        --network heimdall \
+        --network studio \
         --add-host=host.docker.internal:host-gateway \
         -p ${WEBUI_BIND}$WEBUI_PORT:8080 \
         ${WEBUI_EXTRA[@]+"${WEBUI_EXTRA[@]}"} \
