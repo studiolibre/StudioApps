@@ -30,10 +30,10 @@ for p in ex.get("result", []):
 if os.environ.get("VER") == "--ver": sys.exit(0)
 # Teto total de US$ 15: Workers até 10 e Durable Objects (usados pelos Containers) até 5; avisos na metade de cada um.
 politicas = [
-    ("Heimdall: bloqueio Workers US$ 10", "workers", 1000, "usage_block"),
-    ("Heimdall: bloqueio Durable Objects US$ 5", "durable_objects", 500, "usage_block"),
-    ("Heimdall: aviso Workers US$ 5", "workers", 500, "notification"),
-    ("Heimdall: aviso Durable Objects US$ 2,50", "durable_objects", 250, "notification"),
+    ("Studio: bloqueio Workers US$ 10", "workers", 1000, "usage_block"),
+    ("Studio: bloqueio Durable Objects US$ 5", "durable_objects", 500, "usage_block"),
+    ("Studio: aviso Workers US$ 5", "workers", 500, "notification"),
+    ("Studio: aviso Durable Objects US$ 2,50", "durable_objects", 250, "notification"),
 ]
 for nome, prod, cents, acao in politicas:
     if nome in existentes:
