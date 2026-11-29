@@ -991,7 +991,7 @@ def fazer_audio(titulo: str, texto: str, destino: Path):
 # ----------------------------------------------------------------------------------------
 # Calendário, Lembretes e busca em sites públicos (usados pelos fluxos de avisos)
 # ----------------------------------------------------------------------------------------
-NOME_AGENDA = "StudioLibre"  # calendário e lista de lembretes que o StudioLibre cria; nunca mexe nos seus outros
+NOME_AGENDA = "Studio"  # calendário e lista de lembretes que o StudioLibre cria; nunca mexe nos seus outros
 NOME_AGENDA_ANTIGO = "Heimdall"  # nome anterior: o calendário e a lista existentes são renomeados no lugar, com os eventos e lembretes
 AS_EVENTO = r'''
 on run argv
@@ -1248,7 +1248,7 @@ def criar_lembrete(dado: dict) -> dict:
 
 
 def desfazer_evento(dado: dict) -> dict:
-    """Apaga o evento do calendário StudioLibre com este título e data (usado pelo botão Desfazer do Studio Hub)."""
+    """Apaga o evento do calendário Studio com este título e data (usado pelo botão Desfazer do Studio Hub)."""
     migrar_agenda()
     titulo = _texto_curto(dado.get("titulo"), 200)
     if not titulo:

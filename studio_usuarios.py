@@ -2,7 +2,7 @@
 """Usuários do Heimdall: quem entra em quais serviços, no .env e no Cloudflare Access (aba Usuários do Controls).
 
 Heimdall: donos em STUDIO_CFACCESS_EMAILS (entram em tudo) e convidados em STUDIO_CFACCESS_CONVIDADOS ("ana@x.com=jogos+chat;beto@y.com=chat").
-Cloudflare: uma política reutilizável "StudioLibre: <serviço>" por serviço, com os e-mails que podem entrar, ligada ao aplicativo do endereço público
+Cloudflare: uma política reutilizável "Studio: <serviço>" por serviço, com os e-mails que podem entrar, ligada ao aplicativo do endereço público
 do serviço (criado se não existir). Só se mexe em política com esse nome; as de outra origem ficam como estão.
 Token: STUDIO_CLOUDFLARE_ACCESS_TOKEN (permissão "Access: Apps and Policies" de edição) e CLOUDFLARE_ACCOUNT_ID, no .env.
 Sempre há o plano antes (o que vai mudar) e o aplicar. Dono nunca é removido por aqui.
@@ -35,7 +35,7 @@ SERVICOS = {
     "status": ("Uptime Kuma", "STUDIO_KUMA_HOSTS", "status", False),
     "account": ("Account", "STUDIO_ACCOUNT_HOSTS", "account", False),  # tour dos serviços: entram todos os e-mails (donos e convidados), sem escolher
 }
-PREFIXO = "StudioLibre: "
+PREFIXO = "Studio: "
 PREFIXO_ANTIGO = "Heimdall: "   # políticas criadas antes da troca de nome: são reconhecidas e renomeadas na próxima aplicação
 
 
@@ -255,7 +255,7 @@ def aplicar(itens: list) -> list:
                 pid = _api("POST", "/access/policies", corpo)["id"]
             app = it["app"]
             if not app:
-                novo = {"name": f"StudioLibre {nome}", "domain": it["host"], "type": "self_hosted", "session_duration": "8h", "policies": [{"id": pid, "precedence": 1}]}
+                novo = {"name": f"Studio {nome}", "domain": it["host"], "type": "self_hosted", "session_duration": "8h", "policies": [{"id": pid, "precedence": 1}]}
                 idp = _idp()
                 if idp:
                     novo.update({"allowed_idps": [idp], "auto_redirect_to_identity": True})  # só o login da Microsoft, direto

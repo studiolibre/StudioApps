@@ -24,11 +24,11 @@ except ImportError:
 
 GROUPS = {
     # nome: (título do servidor, porta, função que devolve a lista de ferramentas)
-    "all": ("Heimdall", 8000, lambda m: m.ALL_TOOLS),
-    "mac": ("Heimdall Mac", 8000, lambda m: m.MAC_TOOLS),
-    "public": ("Heimdall Público", 8001, lambda m: m.PUBLIC_TOOLS),
+    "all": ("Studio", 8000, lambda m: m.ALL_TOOLS),
+    "mac": ("Studio Mac", 8000, lambda m: m.MAC_TOOLS),
+    "public": ("Studio Public", 8001, lambda m: m.PUBLIC_TOOLS),
     # só o banco pessoal, escutando apenas em 127.0.0.1, para o Open WebUI (veja DADOS_TOOLS)
-    "dados": ("Heimdall Dados", 8004, lambda m: m.DADOS_TOOLS),
+    "dados": ("Studio Data", 8004, lambda m: m.DADOS_TOOLS),
 }
 
 parser = argparse.ArgumentParser(description="Servidor MCP do StudioLibre")
