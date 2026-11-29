@@ -53,6 +53,7 @@ confere("cofre: e-mails oficiais vão para o Monitor de Privacidade", _ix.get("e
 confere("cofre: revisão de commits vai para GitOps", _ix.get("revisao-de-commits-22-11-2026") == "GitOps")
 confere("título Digest e Second Brain são classificados sem o cofre", mv.classificar("Digest 2026-11-01 6h", "") == "Digest" and mv.classificar("Second Brain: atenção", "") == "Second Brain")
 
+confere("avisos de diários e e-mail oficial vão para o Monitor de Privacidade", mv.classificar("Diários oficiais: consulta incompleta", "") == "Monitor de Privacidade" and mv.classificar("E-mail oficial: falha na verificação", "") == "Monitor de Privacidade")
 sys_exit = 1 if falhas else 0
 print("FALHAS:", falhas)
 raise SystemExit(sys_exit)

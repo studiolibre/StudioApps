@@ -162,6 +162,8 @@ def classificar(titulo, texto):
         return "GitOps"
     if baixo.startswith(("exposição do mac", "exposicao do mac", "logs de segurança", "segurança", "seguranca")):
         return "Segurança"
+    if baixo.startswith(("diários oficiais", "diarios oficiais", "e-mail oficial", "e-mails oficiais")):
+        return "Monitor de Privacidade"
     if "monitor de privacidade" in corpo or baixo.startswith("privacidade"):
         return "Monitor de Privacidade"
     if baixo.startswith(("saúde", "saude")):
