@@ -42,7 +42,10 @@ jobs:
           CONTA: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
-          lista="$(curl -fsS -H "Authorization: Bearer $TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CONTA/billing/spend-policies")"
+          TOKEN="$(printf '%s' "$TOKEN" | tr -d "'\"[:space:]")"   # aceita o valor copiado do .env com aspas ou quebra de linha
+          [ -n "$TOKEN" ] || { echo "Recusado: o segredo STUDIO_CF_LEITURA_TOKEN está vazio no GitHub."; exit 1; }
+          lista="$(curl -sS -H "Authorization: Bearer $TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CONTA/billing/spend-policies")"
+          echo "$lista" | jq -e '.success == true' > /dev/null || { echo "Recusado: a Cloudflare não aceitou o token de leitura: $(echo "$lista" | jq -c '.errors' 2>/dev/null || echo "$lista" | head -c 200)"; exit 1; }
           for p in workers durable_objects; do
             echo "$lista" | jq -e --arg p "$p" '[.result[] | select(.product_id == $p and .action == "usage_block")] | length > 0' > /dev/null \
               || { echo "Recusado: falta o bloqueio de gasto (usage_block) em $p."; exit 1; }
