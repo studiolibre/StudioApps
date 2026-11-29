@@ -34,22 +34,26 @@ def finance(raiz: Path = AQUI) -> Path:
 
 
 def db(raiz: Path = AQUI) -> Path:
-    """Banco pessoal (heimdall.db, caixa_recebidos, documentos...). Era banco/."""
+    """Banco pessoal (studiolibre.db, caixa_recebidos, documentos...). Era banco/."""
     return migrar(raiz, "banco", "db")
 
 
-NOME_BANCO = "studio.db"
-_BANCO_ANTIGO = "heimdall.db"
+NOME_BANCO = "studiolibre.db"
+_BANCOS_ANTIGOS = ("heimdall.db", "studio.db")   # nomes anteriores, do mais antigo ao mais recente
+_COPIAS_ANTIGAS = ("heimdall-", "studio-")
 
 
 def migrar_banco(pasta: Path) -> None:
-    """Banco pessoal: heimdall.db vira studio.db na mesma pasta (e as cópias diárias heimdall-AAAA-MM-DD.db viram studio-...).
-    Antes de renomear, o conteúdo do log (WAL) é gravado no arquivo principal e fica uma cópia de segurança heimdall.db.antes-do-studio.
-    Nada é sobrescrito nem apagado: se studio.db já existe, o antigo fica onde está."""
+    """Banco pessoal: heimdall.db ou studio.db vira studiolibre.db na mesma pasta (e as cópias diárias heimdall-AAAA-MM-DD.db ou
+    studio-AAAA-MM-DD.db viram studiolibre-...). Antes de renomear, o conteúdo do log (WAL) é gravado no arquivo principal e fica uma
+    cópia de segurança <nome antigo>.antes-do-studiolibre. Nada é sobrescrito nem apagado: se studiolibre.db já existe, o antigo fica onde está."""
     pasta = Path(pasta)
-    antigo, novo = pasta / _BANCO_ANTIGO, pasta / NOME_BANCO
+    novo = pasta / NOME_BANCO
     try:
-        if antigo.is_file() and not novo.exists():
+        for nome in reversed(_BANCOS_ANTIGOS):   # o mais recente primeiro: é o que tem os dados atuais
+            antigo = pasta / nome
+            if not antigo.is_file() or novo.exists():
+                continue
             import sqlite3
             try:
                 con = sqlite3.connect(antigo, timeout=5)
@@ -57,20 +61,21 @@ def migrar_banco(pasta: Path) -> None:
                 con.close()
             except sqlite3.Error:
                 pass
-            seguranca = pasta / (_BANCO_ANTIGO + ".antes-do-studio")
+            seguranca = pasta / (nome + ".antes-do-studiolibre")
             if not seguranca.exists():
                 shutil.copy2(antigo, seguranca)
             for sufixo in ("-wal", "-shm"):
-                a = pasta / (_BANCO_ANTIGO + sufixo)
+                a = pasta / (nome + sufixo)
                 if a.is_file() and not (pasta / (NOME_BANCO + sufixo)).exists():
                     os.replace(a, pasta / (NOME_BANCO + sufixo))
             os.replace(antigo, novo)
         copias = pasta / "copies"
         if copias.is_dir():
-            for c in copias.glob("heimdall-*.db"):
-                destino = copias / ("studio-" + c.name[len("heimdall-"):])
-                if not destino.exists():
-                    os.replace(c, destino)
+            for prefixo in _COPIAS_ANTIGAS:
+                for c in copias.glob(prefixo + "*.db"):
+                    destino = copias / ("studiolibre-" + c.name[len(prefixo):])
+                    if not destino.exists():
+                        os.replace(c, destino)
     except OSError as ex:
         sys.stderr.write(f"studio_pastas: não consegui migrar o banco em {pasta}: {ex}\n")
 

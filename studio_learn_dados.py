@@ -5,7 +5,7 @@ Fase 1 do Learn (guides/learn_especificacao.txt): pastas e subpastas criadas pel
 e TIPO (aberto: idiomas, programação, filosofia, medicina, exatas, humanas ou qualquer outro que o usuário cadastrar), importação de documentos
 e catalogação das pastas que já existiam em knowledge/. Lições, exercícios, cards e agenda entram nas próximas fases.
 
-Tudo fica no Mac. O banco é separado do banco pessoal (db/studio.db). Nenhuma função aqui apaga arquivo ou pasta do usuário.
+Tudo fica no Mac. O banco é separado do banco pessoal (db/studiolibre.db). Nenhuma função aqui apaga arquivo ou pasta do usuário.
 Usa só a biblioteca padrão do Python.
 """
 import hashlib

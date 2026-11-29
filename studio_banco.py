@@ -5,7 +5,7 @@ Guarda no Mac, fora do n8n e fora do Git, o histórico que hoje se perde ou fica
 saúde por dia, menções dos diários oficiais e análises do Second Brain. O agente (studio_agente.py)
 expõe isto em /banco/*; o n8n grava, e o chat e os painéis futuros consultam.
 
-Arquivo: STUDIO_DB_DIR/studio.db (padrão: ./db/studio.db). Cópia diária em db/copies (7 últimas).
+Arquivo: STUDIO_DB_DIR/studiolibre.db (padrão: ./db/studiolibre.db). Cópia diária em db/copies (7 últimas).
 Leitura livre só por SELECT (consulta_sql): conexão somente leitura + autorizador que recusa qualquer outra coisa.
 """
 import contextlib
@@ -23,7 +23,7 @@ from pathlib import Path
 
 PROJECT_DIR = Path(__file__).resolve().parent
 DB_DIR = Path(os.environ.get("STUDIO_DB_DIR", str(studio_pastas.db(PROJECT_DIR)))).expanduser()
-studio_pastas.migrar_bancos(DB_DIR)   # heimdall.db vira studio.db (com cópia de segurança) antes de qualquer uso
+studio_pastas.migrar_bancos(DB_DIR)   # heimdall.db vira studiolibre.db (com cópia de segurança) antes de qualquer uso
 DB_PATH = DB_DIR / studio_pastas.NOME_BANCO
 _RAIZ = DB_DIR   # a pasta de base não muda, mesmo quando banco.pessoa() troca DB_DIR
 _trava = threading.Lock()
@@ -449,7 +449,7 @@ def pasta_da_pessoa(nome: str) -> Path:
 
 @contextlib.contextmanager
 def pessoa(nome: str, padrao: str = ""):
-    """Dentro do bloco, TODO o módulo (e quem usa banco.DB_PATH) trabalha no banco da pessoa: db/people/<nome>/studio.db, com cópia diária própria.
+    """Dentro do bloco, TODO o módulo (e quem usa banco.DB_PATH) trabalha no banco da pessoa: db/people/<nome>/studiolibre.db, com cópia diária própria.
     Se `nome` for o do dono (`padrao`) ou vazio, nada muda e vale o banco de sempre. Troca variáveis do módulo: use só em processo próprio
     (o studio mailbox pull), nunca dentro do agente, que atende vários pedidos ao mesmo tempo."""
     global DB_DIR, DB_PATH
@@ -536,7 +536,7 @@ def _copia_diaria() -> None:
     destino = studio_pastas.migrar(pasta_em_uso(), "copias", "copies")
     try:
         destino.mkdir(parents=True, exist_ok=True)
-        hoje = destino / f"studio-{datetime.now():%Y-%m-%d}.db"
+        hoje = destino / f"studiolibre-{datetime.now():%Y-%m-%d}.db"
         if hoje.exists():
             return
         origem = conectar()
@@ -548,7 +548,7 @@ def _copia_diaria() -> None:
                 copia.close()
         finally:
             origem.close()
-        antigas = sorted(destino.glob("studio-*.db"))[:-7]
+        antigas = sorted(destino.glob("studiolibre-*.db"))[:-7]
         for a in antigas:
             a.unlink()
     except Exception:  # noqa: BLE001 - a cópia nunca pode derrubar o agente
