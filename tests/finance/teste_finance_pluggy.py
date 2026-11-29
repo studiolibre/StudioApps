@@ -111,6 +111,8 @@ confere("contas iguais ganham nomes diferentes", len(set(nm.values())) == 4, nm)
 confere("marca reconhecida vira nome curto (Nu Pagamentos → Nubank cartão de crédito)", nm["a4"].startswith("Nubank cartão de crédito"), nm)
 nm3 = fp.resolver_nomes(con, {"contas": {}}, [{"id": "k1", "itemId": "I", "type": "BANK", "subtype": "CHECKING_ACCOUNT", "name": "conta Nu Pagamentos S.A."}, {"id": "k2", "itemId": "I", "type": "CREDIT", "name": "platinum"}])
 confere("cartão sem nome de banco herda o banco da conta do mesmo item", nm3["k2"] == "Nubank cartão de crédito", nm3)
+nm4 = fp.resolver_nomes(con, {"contas": {}}, [{"id": "z1", "itemId": "J", "type": "CREDIT", "name": "Platinum", "_banco": "Itaú"}])
+confere("cartão só com o nome do produto herda o banco do item (conector)", nm4["z1"] == "Itaú cartão de crédito", nm4)
 nm2 = fp.resolver_nomes(con, {"contas": {"a2": {"nome": "Itaú conta"}}}, dup)
 confere("nome já guardado tem prioridade e ninguém mais o toma", nm2["a2"] == "Itaú conta" and list(nm2.values()).count("Itaú conta") == 1, nm2)
 # renomear depois de já ter sincronizado não duplica na releitura

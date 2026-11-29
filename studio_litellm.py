@@ -7,7 +7,7 @@ local continua na lista com o nome "<modelo>-local" e é o plano de volta: se a 
 Com STUDIO_NUVEM diferente de 1, vale o litellm_config.yaml sem mudança nenhuma (como antes da migração).
 
 O arquivo gerado (db/litellm_config_efetivo.yaml, fora do git, permissão 600) leva a chave lida do .env, por isso nunca é copiado.
-O Conversas usa outro modelo da nuvem (Qwen3 30B, STUDIO_NUVEM_CONVERSAS_MODELO muda), porque o gpt-oss recusa o que o gemma local não recusa.
+O Conversas usa outro modelo da nuvem (Llama 3.3 70B, STUDIO_NUVEM_CONVERSAS_MODELO muda), porque o gpt-oss recusa o que o gemma local não recusa.
 O gemma-4-uncensored continua disponível, só local, para quem quiser escolher à mão.
 
     python3 studio_litellm.py [opções do litellm]    gera a configuração e inicia o LiteLLM com ela
@@ -24,9 +24,9 @@ AQUI = Path(__file__).resolve().parent
 ORIGINAL = AQUI / "litellm_config.yaml"
 EFETIVO = studio_pastas.db(AQUI) / "litellm_config_efetivo.yaml"
 PADRAO_CHAT = "qwen3-vl-instruct,deepseek-coder-v2:16b,conversas"
-# O Conversas tem modelo próprio na nuvem: o Qwen3 30B custa bem menos por token que o gpt-oss e o Mistral (confira os preços no Workers AI),
+# O Conversas tem modelo próprio na nuvem: o Llama 3.3 70B custa bem menos por token que o gpt-oss e o Mistral (confira os preços no Workers AI),
 # aceita ferramentas e não recusa tanto. Outro modelo: studio env --set STUDIO_NUVEM_CONVERSAS_MODELO "workers-ai/@cf/mistralai/mistral-small-3.1-24b-instruct"
-MODELO_CONVERSAS = "workers-ai/@cf/qwen/qwen3-30b-a3b-fp8"
+MODELO_CONVERSAS = "workers-ai/@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 CHAVES_EXTRA = ("STUDIO_NUVEM_CHAT", "STUDIO_NUVEM_CONVERSAS_MODELO")
 
 

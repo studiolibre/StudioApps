@@ -489,6 +489,19 @@ def renomear_conta_finance(con, antigo: str, novo: str, estado: dict = None) -> 
     return n
 
 
+def _contas_do_item(cli, item_id: str) -> list:
+    """Contas do item, cada uma com `_banco`: o nome do banco do item (conector), para o cartão que só traz o nome do produto (Platinum, Gold) herdar o banco."""
+    contas = cli.contas(item_id)
+    try:
+        banco = str(((cli.item(item_id) or {}).get("connector") or {}).get("name") or "").strip()
+    except Exception:  # noqa: BLE001  (sem o banco do item, o nome segue o padrão de antes)
+        banco = ""
+    if banco:
+        for c in contas:
+            c["_banco"] = _marca(banco) or banco
+    return contas
+
+
 def resolver_nomes(con, estado: dict, contas: list, forcados: dict = None) -> dict:
     """Nome de cada conta (id -> nome): o forçado por --nomear, o já guardado, ou o padrão sem repetir nome dentro da mesma rodada."""
     forcados = forcados or {}
@@ -507,7 +520,7 @@ def resolver_nomes(con, estado: dict, contas: list, forcados: dict = None) -> di
             usados.add(n)
     for c in contas:
         if c["id"] not in saida:
-            saida[c["id"]] = nome_padrao(con, c, usados, marcas_item.get(c.get("itemId") or "", ""))
+            saida[c["id"]] = nome_padrao(con, c, usados, marcas_item.get(c.get("itemId") or "", "") or c.get("_banco", ""))
             usados.add(saida[c["id"]])
     return saida
 
@@ -596,7 +609,7 @@ def coletar(cfg: dict, estado: dict, con_leitura, desde: date = None, hoje: date
     pacotes, avisos, todas, faturas_cruas = [], [], [], {}
     for item_id in cfg["itens"]:
         avisos += _avisos_item(cli.item(item_id), hoje)
-        todas += cli.contas(item_id)
+        todas += _contas_do_item(cli, item_id)
     nomes_finais = resolver_nomes(con_leitura, estado, todas, nomes)
     for c in todas:
         g = guardados.get(c["id"], {})
@@ -663,7 +676,7 @@ def padronizar_nomes(con, estado: dict, cfg: dict, cliente: Cliente = None) -> l
     cli = cliente or Cliente(cfg)
     todas = []
     for item_id in cfg["itens"]:
-        todas += cli.contas(item_id)
+        todas += _contas_do_item(cli, item_id)
     padrao = resolver_nomes(con, {"contas": {}}, todas)
     feitos = []
     for c in todas:
@@ -687,7 +700,7 @@ def listar_contas(cfg: dict, estado: dict, con, cliente: Cliente = None) -> list
     cli = cliente or Cliente(cfg)
     todas = []
     for item_id in cfg["itens"]:
-        todas += cli.contas(item_id)
+        todas += _contas_do_item(cli, item_id)
     nomes = resolver_nomes(con, estado, todas)
     saida = []
     for c in todas:

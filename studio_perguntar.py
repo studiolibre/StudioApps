@@ -48,13 +48,13 @@ _LEVE = contextvars.ContextVar("perguntar_leve", default=False)
 
 
 def chamar_local(sistema: str, usuario: str, modelo: str = "", max_tokens: int = 700, timeout: int = 240, usar_nuvem: bool = True) -> str:
-    """Dentro de responder() (o Perguntar), a nuvem usa o modelo leve (Qwen3 30B) com /no_think, sem raciocínio; nos demais usos, o gpt-oss de sempre.
+    """Dentro de responder() (o Perguntar), a nuvem usa o modelo leve (Llama 3.3 70B) com /no_think, sem raciocínio; nos demais usos, o gpt-oss de sempre.
     O modelo local de volta é o mesmo nos dois casos."""
     leve = _LEVE.get()
     if usar_nuvem and nuvem.ativo():
         try:
             if leve:
-                return _sem_raciocinio(nuvem.chat(sistema + "\n/no_think", usuario, max_tokens=max_tokens, timeout=min(timeout, 120), modelo=nuvem.modelo_perguntar(), folga=300))
+                return _sem_raciocinio(nuvem.chat(sistema, usuario, max_tokens=max_tokens, timeout=min(timeout, 120), modelo=nuvem.modelo_perguntar(), folga=300))
             return nuvem.chat(sistema, usuario, max_tokens=max_tokens, timeout=min(timeout, 120))
         except RuntimeError as ex:
             print(f"[perguntar] nuvem falhou ({ex}); usando o modelo local.", file=sys.stderr)
@@ -68,7 +68,7 @@ def chamar_local(sistema: str, usuario: str, modelo: str = "", max_tokens: int =
 
 
 def chamar_leve(sistema: str, usuario: str, max_tokens: int = 200) -> str:
-    """Chamada curta ao modelo leve (Qwen3 30B sem raciocínio) para etapas de busca; sem conferência de valores."""
+    """Chamada curta ao modelo leve (Llama 3.3 70B sem raciocínio) para etapas de busca; sem conferência de valores."""
     marca = _LEVE.set(True)
     try:
         return chamar_local(sistema, usuario, max_tokens=max_tokens, timeout=60)
@@ -99,7 +99,7 @@ SISTEMA_PADRAO = ("Você responde em português do Brasil, em texto corrido ou l
 
 
 def responder(contexto: str, pergunta: str, sistema: str = "", modelo: str = "", conferir: bool = True, max_tokens: int = 700, instrucao: str = "Responda de forma direta e curta.") -> dict:
-    """{'texto', 'avisos'}. Usa o modelo leve da nuvem sem raciocínio (Qwen3 30B) quando a nuvem está ligada, e o modelo local se não.
+    """{'texto', 'avisos'}. Usa o modelo leve da nuvem sem raciocínio (Llama 3.3 70B) quando a nuvem está ligada, e o modelo local se não.
     conferir=False não procura valores sem base (para respostas com conhecimento geral, como o Perguntar do Lab). Levanta exceção se nenhum responder."""
     pedido = f"CONTEXTO:\n{contexto}\n\nPERGUNTA: {pergunta.strip()}\n\n{instrucao}"
     marca = _LEVE.set(True)
@@ -201,6 +201,8 @@ def renderizar(volta: str, pendentes: list, lista: list) -> str:
     pensando = any(t["estado"] == "pensando" for t in pendentes)
     h = f'<div id="perguntar-resp" data-volta="{e(volta)}">'
     for t in pendentes:
+        if t["estado"] == "pensando" and t.get("info"):
+            h += f'<p class="sub">Pergunta enviada: {e(t["info"])}</p>'
         if t["estado"] == "erro":
             h += f'<p class="erro" role="alert">Não consegui responder a pergunta "{e(t["info"])}": {e(t["erro"])}</p>'
     if lista:
