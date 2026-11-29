@@ -117,7 +117,7 @@ _studio_short() {  # opções curtas de cada comando -> opção longa em inglês
     account) printf '%s\n' "-L=--local" ;;
     learn) printf '%s\n' "-L=--local" "-s=--sync" "-m=--migrate" "-a=--apply" ;;
     trading|miner) printf '%s\n' "-L=--local" ;;
-    hub) printf '%s\n' "-L=--local" "-P=--paperless" "-m=--clean-mirrors" "-p=--clean-private" "-o=--copy-old" "-r=--run" ;;
+    hub) printf '%s\n' "-L=--local" "-P=--paperless" "-m=--clean-mirrors" "-p=--clean-private" "-o=--copy-old" "-s=--sort-old" "-r=--run" ;;
     games) printf '%s\n' "-p=--play" "-l=--list" "-L=--local" ;;
     finance) printf '%s\n' "-o=--open" "-i=--inspect" "-x=--explain" "-p=--preview" "-m=--import" "-b=--inbox" "-r=--retry" "-v=--values" "-f=--folder" "-l=--lines" "-a=--account" "-F=--force" "-B=--bill" "-D=--bills" "-P=--person" "-E=--read-email" "-S=--sync" "-L=--local" ;;
     db) printf '%s\n' "-s=--sql" ;;
@@ -362,7 +362,8 @@ studio() {
         --clean-mirrors) shift; _studio_py limpar_espelhos.py "$@" ;;
         --clean-private) shift; _studio_py limpar_privadas.py "$@" ;;
         --copy-old) shift; _studio_tr "--run=--executar" "$@"; _studio_py mover_notas_antigas.py "${_HA[@]}" ;;
-        -*) echo "Use: studio hub [--paperless] [--clean-mirrors] [--clean-private] [--copy-old [--run]] [--local]"; return 1 ;;
+        --sort-old) shift; _studio_tr "--run=--executar" "$@"; _studio_py mover_notas_antigas.py --peneirar "${_HA[@]}" ;;
+        -*) echo "Use: studio hub [--paperless] [--clean-mirrors] [--clean-private] [--copy-old [--run]] [--sort-old [--run]] [--local]"; return 1 ;;
         *) _studio_web "Studio Hub" HUB "$(_studio_port STUDIO_HUB_PORT 8021)" memory ;;
       esac ;;
     learn)

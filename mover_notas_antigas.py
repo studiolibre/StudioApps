@@ -2,9 +2,12 @@
 """Copia as notas das pastas antigas do app Notas (Heimdall-ai e pastas soltas) para a raiz Studio Hub.
 
 Sem argumentos: só conta o que há para copiar (nada é alterado).
+Com --peneirar: lê as notas soltas na raiz antiga (Heimdall-ai) e as classifica pelo título e pelo começo do texto; mostra para qual pasta do Studio Hub
+cada grupo iria e lista as que não foi possível classificar. Com --executar, MOVE as classificadas (as demais ficam onde estão).
 Com --executar: COPIA as notas que ainda não existem no destino. Nada é movido nem apagado: as pastas antigas ficam
 intactas e só o usuário as apaga, depois de conferir. Pode rodar de novo sem duplicar (notas com o mesmo título são puladas).
 """
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -106,12 +109,111 @@ for tema in sorted(ag.temas_conhecimento()):
     MAPA.append((tema, f"{RAIZ}/Estudos/{tema}"))
 
 
+AS_LISTAR = r'''on run argv
+	set caminho to item 1 of argv
+	tell application "Notes"
+		tell default account
+			set f to missing value
+			repeat with x in every folder
+				if (name of x) is caminho then set f to contents of x
+			end repeat
+			if f is missing value then return ""
+			set saida to ""
+			repeat with n in every note of f
+				set txt to plaintext of n
+				if (length of txt) > 400 then set txt to text 1 thru 400 of txt
+				set saida to saida & (id of n) & "\t" & (name of n) & "\t" & txt & "\n@@FIM@@\n"
+			end repeat
+			return saida
+		end tell
+	end tell
+end run
+'''
+
+AS_MOVER = "-- heimdall:mover\n" + HANDLER + r'''on run argv
+	set destino to item 1 of argv
+	set feitas to 0
+	tell application "Notes"
+		tell default account
+			set f to my achar_pasta(destino)
+			repeat with i from 2 to (count of argv)
+				try
+					move (first note whose id is (item i of argv)) to f
+					set feitas to feitas + 1
+				end try
+			end repeat
+			return feitas as string
+		end tell
+	end tell
+end run
+'''
+
+
+def classificar(titulo, texto):
+    """Pasta de destino (dentro da raiz) para uma nota solta, ou None. Pelo título e pelo começo do texto."""
+    t = titulo.strip()
+    baixo = t.lower()
+    corpo = texto.lower()
+    if baixo.startswith("digest"):
+        return "Digest"
+    if baixo.startswith(("second brain", "cérebro", "cerebro")):
+        return "Second Brain"
+    if baixo.startswith(("commit ", "gitops")):
+        return "GitOps"
+    if baixo.startswith(("exposição do mac", "exposicao do mac", "logs de segurança", "segurança", "seguranca")):
+        return "Segurança"
+    if "monitor de privacidade" in corpo or baixo.startswith("privacidade"):
+        return "Monitor de Privacidade"
+    if baixo.startswith(("saúde", "saude")):
+        return "Saúde"
+    m = re.search(r"tags:\s*([^\n.]+)", texto, re.I)
+    if m:
+        temas = ag.temas_conhecimento()
+        for tag in (x.strip() for x in m.group(1).split(",")):
+            if ag.tema_slug(tag) in temas and ag.tema_slug(tag) != "geral":
+                return "Estudos/" + ag.tema_slug(tag)
+    return None
+
+
+def peneirar(executar):
+    bruto = ag.osascript(AS_LISTAR, ANTIGA, timeout=170)
+    grupos, sobra = {}, []
+    for bloco in bruto.split("@@FIM@@"):
+        bloco = bloco.strip("\n")
+        if not bloco.strip():
+            continue
+        partes = bloco.split("\t", 2)
+        if len(partes) < 3:
+            continue
+        ident, titulo, texto = partes
+        destino = classificar(titulo, texto)
+        if destino:
+            grupos.setdefault(destino, []).append(ident)
+        else:
+            sobra.append(titulo)
+    print("Modo:", "MOVER" if executar else "só contar (use --executar para mover)")
+    for destino, ids in sorted(grupos.items()):
+        if executar:
+            n = ag.osascript(AS_MOVER, f"{RAIZ}/{destino}", *ids, timeout=170)
+            print(f"  {destino}: {n} de {len(ids)} movida(s)")
+        else:
+            print(f"  {destino}: {len(ids)} nota(s)")
+    print(f"Sem classificação (ficam em {ANTIGA}): {len(sobra)}")
+    for t in sobra[:60]:
+        print("   -", t[:90])
+    if len(sobra) > 60:
+        print(f"   ... e mais {len(sobra) - 60}")
+
+
 def rodar(antiga, destino, modo):
     return ag.osascript(AS_COPIAR, antiga, destino, modo)
 
 
 def main():
     executar = "--executar" in sys.argv
+    if "--peneirar" in sys.argv:
+        peneirar(executar)
+        return
     print("Modo:", "COPIAR" if executar else "só contar (use --executar para copiar)")
     total = 0
     for antiga, destino in MAPA:
