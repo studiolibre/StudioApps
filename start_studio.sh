@@ -166,10 +166,10 @@ echo "[1/7] Docker pronto."
 
 # Rede própria para os contêineres se enxergarem pelo nome.
 docker network inspect studio > /dev/null 2>&1 || docker network create studio > /dev/null
-# A rede antiga (heimdall) não pode ser renomeada: os contêineres ligados a ela passam para a rede studio, mantendo nome e dados, e a antiga é removida.
+# A rede antiga (heimdall) não pode ser renomeada, e o Docker guarda a rede dentro do contêiner: os contêineres ligados a ela são recriados
+# na rede studio (os dados ficam nas pastas e nos volumes, que não são apagados) e a rede antiga é removida.
 for c in $(docker ps -a --filter network=heimdall --format '{{.Names}}' 2>/dev/null); do
-    docker network connect studio "$c" > /dev/null 2>&1 || true
-    docker network disconnect heimdall "$c" > /dev/null 2>&1 || true
+    docker rm -f "$c" > /dev/null 2>&1 || true
 done
 docker network rm heimdall > /dev/null 2>&1 || true
 
