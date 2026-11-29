@@ -54,8 +54,12 @@ import studio_design as design  # noqa: E402  (padrão de interface: link lê, b
 import studio_paginacao as paginacao  # noqa: E402  (paginação em botões, igual no News e no Notas)
 
 VAULT = Path(os.environ.get("STUDIO_VAULT_DIR", str(studio_pastas.brain(PROJECT_DIR)))).expanduser()
+try:
+    studio_pastas.migrar_cofre(VAULT)
+except Exception:  # noqa: BLE001
+    pass
 KNOWLEDGE = Path(os.environ.get("STUDIO_KNOWLEDGE_DIR", str(PROJECT_DIR / "knowledge"))).expanduser()
-NOMES = {"heimdall-privacidade": "Monitor de Privacidade", "heimdall-cerebro": "Second Brain", "saude": "Saúde", "heimdall-digest": "Digest"}
+NOMES = {"monitor-de-privacidade": "Monitor de Privacidade", "second-brain": "Second Brain", "saude": "Saúde", "digest": "Digest"}
 EXT_NOTA = {".md", ".markdown", ".txt"}
 EXT_AUDIO = {".m4a", ".mp3"}
 EXT_DOC = {".pdf", ".md", ".markdown", ".txt", ".docx", ".epub", ".m4a", ".mp3"}
@@ -101,7 +105,7 @@ def pastas() -> dict:
     cfg = os.environ.get("STUDIO_NOTAS_PASTAS", "*").strip() or "*"
     tudo = cfg == "*"
     liberadas = {slug(x) for x in cfg.split(",") if x.strip()}
-    fora = {slug(x) for x in os.environ.get("STUDIO_NOTAS_EXCLUIR", "heimdall-digest").split(",") if x.strip()}
+    fora = {slug(x) for x in os.environ.get("STUDIO_NOTAS_EXCLUIR", "digest").split(",") if x.strip()}
     res = {}
     estudo_no_learn = learn_ativo()
     temas_de_estudo = {slug(d.name) for d in _subdirs(KNOWLEDGE)}

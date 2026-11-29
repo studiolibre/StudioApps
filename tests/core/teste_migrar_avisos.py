@@ -61,7 +61,7 @@ confere("finanças: importa a análise", len(fi) == 1 and fi[0]["titulo"] == "An
 confere("o frontmatter do cofre não vai para o aviso", all("tags:" not in a["texto"] for a in sa))
 confere("as 3 notas do app Notas foram apagadas depois da conferência", sorted(apagadas) == sorted(NOTAS) and r["apagados_notas"] == 3, (apagadas, r))
 confere("cofre: md e áudio de saúde e finanças apagados; outras pastas intactas", not (cofre / "saude" / "saude-semana.md").exists() and not (cofre / "saude" / "audio" / "saude-semana.m4a").exists()
-        and not (cofre / "heimdall-financas" / "analise-de-marco.md").exists() and (cofre / "heimdall-digest" / "digest.md").exists(), r)
+        and not (cofre / "heimdall-financas" / "analise-de-marco.md").exists() and (cofre / "digest" / "digest.md").exists(), r)
 confere("sem erros e sem a lista de saúde dentro da raiz tocada fora de StudioLibre", r["erros"] == [] and all(a[1] == ("Saúde", "StudioLibre") for a in chamadas if "listar-pasta" in a[0] and a[1][0] == "Saúde"), chamadas)
 apagadas.clear()
 r2 = mg.migrar(cofre, osa, "StudioLibre", log=lambda *_: None)

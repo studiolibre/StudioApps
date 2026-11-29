@@ -4,7 +4,7 @@
 Use depois de mover uma nota para a pasta "Privado" (ou outra listada em STUDIO_NOTAS_PRIVADAS) se ela já tinha
 sido analisada antes. O agente do Mac precisa estar no ar. O script remove, só dessas notas:
   1. os pontos na base vetorial (Qdrant, coleção studio_notas);
-  2. a cópia em Markdown em brain/heimdall-cerebro/;
+  2. a cópia em Markdown em brain/second-brain/;
   3. a nota espelho "Cérebro: <título>" na pasta "Cérebro" do app Notas (vai para "Apagadas Recentemente").
 A nota original nunca é tocada.
 
@@ -83,7 +83,7 @@ def main() -> None:
         print(f"1. Base vetorial: não consegui consultar ({e}).")
 
     # 2 e 3. Cópias em Markdown e notas espelho
-    pasta = COFRE / "heimdall-cerebro"
+    pasta = COFRE / "second-brain"
     espelhos = []
     for f in sorted(pasta.glob("*.md")) if pasta.exists() else []:
         cab = f.read_text(encoding="utf-8", errors="replace")[:2000]

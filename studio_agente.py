@@ -99,6 +99,10 @@ HOST = os.environ.get("STUDIO_AGENTE_HOST", "127.0.0.1")
 PORT = int(os.environ.get("STUDIO_AGENTE_PORT", "8003"))
 TOKEN = os.environ.get("STUDIO_AGENTE_TOKEN", "")
 VAULT = Path(os.environ.get("STUDIO_VAULT_DIR", str(studio_pastas.brain(PROJECT_DIR)))).expanduser()
+try:
+    studio_pastas.migrar_cofre(VAULT)
+except Exception:  # noqa: BLE001 - a migração nunca impede o agente de subir
+    pass
 PREFIXO_ESCRITA = "Heimdall"  # nomes antigos ("Heimdall Cérebro" etc.) continuam aceitos (ver LEGADAS) e nunca são lidos como fonte
 # Nome antigo -> pasta atual (dentro da raiz). Fluxos antigos que ainda mandam o nome velho gravam na pasta nova.
 LEGADAS = {"Heimdall Cérebro": "Second Brain", "Heimdall Digest": "Digest", "Heimdall Privacidade": "Monitor de Privacidade",
@@ -114,8 +118,8 @@ for _p in ("Saúde", "Segurança", "GitOps", "Second Brain", "Cérebro", "Studio
 # Para voltar às pastas soltas: STUDIO_NOTAS_RAIZ="" no .env.
 RAIZ_NOTAS = os.environ.get("STUDIO_NOTAS_RAIZ", "Studio Hub").strip()
 RAIZ_ANTIGA = "Heimdall-ai"  # raiz anterior: continua intacta no app Notas até o usuário apagá-la, e nunca é lida como fonte
-# Subpasta do cofre de cada pasta (mantém os nomes antigos para não separar o que já foi gravado).
-PASTA_DO_COFRE = {"Monitor de Privacidade": "heimdall-privacidade", "Digest": "heimdall-digest", "Cérebro": "heimdall-cerebro", "Second Brain": "heimdall-cerebro"}
+# Subpasta do cofre de cada pasta: o nome da pasta do app Notas (slug). "Cérebro" é o nome antigo de Second Brain.
+PASTA_DO_COFRE = {"Cérebro": "second-brain"}
 
 
 # Temas de estudo: cada subpasta de knowledge/ vira uma pasta no app Notas com o nome da tag do tema (o mesmo nome que

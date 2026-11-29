@@ -310,7 +310,7 @@ confere("usuários: página com donos, formulário com e-mail rotulado e serviç
 s, corpo, r = req("POST", "/usuarios/adicionar", {"csrf": CSRF, "email": "ana@x.com", "servico": ["jogos", "chat"]}, cookie=token, extra={"Origin": "null"})
 confere("adicionar convidado grava no .env com os serviços marcados", s == 303 and "STUDIO_CFACCESS_CONVIDADOS='ana@x.com=chat+jogos'" in hcf.ARQUIVO.read_text(), hcf.ARQUIVO.read_text())
 s, corpo, _ = req("GET", "/usuarios", cookie=token)
-confere("a tabela mostra o convidado, com legenda e Remover; o aviso de mudança liga o Recarregar", "<caption>" in corpo and "ana@x.com" in corpo and "Remover" in corpo and "Chat (Open WebUI)" in corpo and "salvo." in corpo and "data-mudou" in corpo)
+confere("a tabela mostra o convidado, com legenda e Remover; o aviso de mudança liga o Recarregar", "<caption>" in corpo and "ana@x.com" in corpo and "Remover" in corpo and "Chat" in corpo and "salvo." in corpo and "data-mudou" in corpo)
 s, corpo, _ = req("POST", "/usuarios/remover", {"csrf": CSRF, "email": "dono@x.com"}, cookie=token, extra={"Origin": "null"})
 s2, c2, _ = req("GET", "/usuarios", cookie=token)
 confere("dono não é removido pela aba", "dono não se remove" in c2 and "dono@x.com" in hcf.ARQUIVO.read_text())

@@ -110,7 +110,7 @@ confere("plano numa conta vazia: tudo a criar", all(i["acao"] == "mudar" for i i
 confere("plano não muda nada na Cloudflare", ESTADO["apps"] == [] and ESTADO["pols"] == [])
 res = u.aplicar(p)
 confere("aplicar cria política e aplicativo de cada serviço", len(ESTADO["apps"]) == 14 and len(ESTADO["pols"]) == 14 and all(r.endswith("feito.") for r in res[:14]), str(res))
-pn = next(x for x in ESTADO["pols"] if x["name"] == "Studio: Games")
+pn = next(x for x in ESTADO["pols"] if x["name"] == "Acesso ao Studio Games")
 confere("a política de Games tem dono e Ana", sorted(i["email"]["email"] for i in pn["include"]) == ["ana@x.com", "dono@x.com"])
 confere("toda política exige o Authenticator (MFA) e todo aplicativo novo só aceita o login da Microsoft, direto", all(x["require"] == [{"auth_method": {"auth_method": "mfa"}}] for x in ESTADO["pols"])
         and all(a["allowed_idps"] == ["ms1"] and a["auto_redirect_to_identity"] for a in ESTADO["apps"]))
@@ -120,17 +120,19 @@ confere("de novo: nada a fazer", all(i["acao"] == "nada" for i in u.plano()))
 # remover a Ana: a política do Lab perde o e-mail e as sessões dela são revogadas
 u.remover("ana@x.com")
 res = u.aplicar(u.plano())
-pn = next(x for x in ESTADO["pols"] if x["name"] == "Studio: Games")
+pn = next(x for x in ESTADO["pols"] if x["name"] == "Acesso ao Studio Games")
 confere("remover tira da política e revoga as sessões", [i["email"]["email"] for i in pn["include"]] == ["dono@x.com"] and ESTADO["revogados"] == ["ana@x.com"], str(res))
 
 # política criada antes da troca de nome ("Heimdall: Games"): é reconhecida e renomeada, sem criar outra
-_pn = next(x for x in ESTADO["pols"] if x["name"] == "Studio: Games")
+_pn = next(x for x in ESTADO["pols"] if x["name"] == "Acesso ao Studio Games")
 _pn["name"] = "Heimdall: Games"
 _n = len(ESTADO["pols"])
 _p = {i["servico"]: i for i in u.plano()}
 confere("política com o nome antigo vira 'renomear', não 'criar'", _p["jogos"]["acao"] == "mudar" and "renomear a política" in _p["jogos"]["texto"], _p["jogos"]["texto"])
 u.aplicar(u.plano())
-confere("aplicar renomeia a política antiga e não cria outra", len(ESTADO["pols"]) == _n and any(x["name"] == "Studio: Games" for x in ESTADO["pols"]) and not any(x["name"].startswith("Heimdall: ") for x in ESTADO["pols"]))
+confere("aplicar renomeia a política antiga e não cria outra", len(ESTADO["pols"]) == _n and any(x["name"] == "Acesso ao Studio Games" for x in ESTADO["pols"]) and not any(x["name"].startswith("Heimdall: ") for x in ESTADO["pols"]))
+
+confere("nomes antigos de política viram o padrão atual", u._nome_novo("Studio: Chat (Open WebUI)") == ("Acesso ao Studio Chat", True) and u._nome_novo("Heimdall: n8n") == ("Acesso ao Studio Flows", True) and u._nome_novo("Studio: Uptime Kuma")[0] == "Acesso ao Studio Status" and u._nome_novo("Acesso ao Studio Games") == ("Acesso ao Studio Games", False) and u._nome_novo("outra") == (None, False))
 
 # aplicativo compartilhado (vários endereços) e aplicativo só de caminho (RSS): o primeiro não é tocado, o segundo não conta
 ESTADO.update(apps=[{"id": "pes", "name": "Pessoal", "domain": "lab.studiolibre.io", "destinations": [{"type": "public", "uri": h} for h in ("lab.studiolibre.io", "notes.studiolibre.io")], "policies": []},

@@ -3,6 +3,7 @@
 Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recurso novo ganha um bloco "## AAAA-MM-DD - título" com itens iniciados por hífen, acima dos anteriores. As páginas do site são geradas deste arquivo.
 
 ## 2026-11-29 - Nome Studio nos conectores e no acesso
+- As pastas do cofre do Second Brain passam a ter o mesmo nome das pastas do app Notas. O conteúdo existente é movido automaticamente, sem perda.
 - Os conectores MCP passam a se chamar StudioLibre, Studio Mac, Studio Public e Studio Data, e o calendário e a lista de lembretes criados no Mac passam a se chamar Studio Events. Os aplicativos e as políticas de acesso na nuvem também usam o nome Studio.
 
 ## 2026-11-29 - Nomes do StudioLibre nas integrações

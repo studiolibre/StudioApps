@@ -37,6 +37,21 @@ def db(raiz: Path = AQUI) -> Path:
     return migrar(raiz, "banco", "db")
 
 
+COFRE_RENOMEADAS = {"heimdall-privacidade": "monitor-de-privacidade", "heimdall-digest": "digest", "heimdall-cerebro": "second-brain"}
+
+
+def migrar_cofre(cofre: Path) -> None:
+    """Subpastas do cofre do Second Brain: heimdall-privacidade para monitor-de-privacidade, heimdall-digest para digest e
+    heimdall-cerebro para second-brain (o nome do app Notas). O conteúdo é movido item por item, sem sobrescrever nem apagar nada."""
+    for antigo, novo in COFRE_RENOMEADAS.items():
+        a = Path(cofre) / antigo
+        try:
+            if a.is_dir():
+                _juntar(a, Path(cofre) / novo)
+        except OSError as ex:
+            sys.stderr.write(f"studio_pastas: não consegui migrar {a}: {ex}\n")
+
+
 def brain(raiz: Path = AQUI) -> Path:
     """Cofre do Second Brain (notas em Markdown e áudios). Era cerebro/."""
     return migrar(raiz, "cerebro", "brain")

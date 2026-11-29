@@ -2,7 +2,7 @@
 """Usuários do Heimdall: quem entra em quais serviços, no .env e no Cloudflare Access (aba Usuários do Controls).
 
 Heimdall: donos em STUDIO_CFACCESS_EMAILS (entram em tudo) e convidados em STUDIO_CFACCESS_CONVIDADOS ("ana@x.com=jogos+chat;beto@y.com=chat").
-Cloudflare: uma política reutilizável "Studio: <serviço>" por serviço, com os e-mails que podem entrar, ligada ao aplicativo do endereço público
+Cloudflare: uma política reutilizável "Acesso ao Studio <serviço>" por serviço, com os e-mails que podem entrar, ligada ao aplicativo do endereço público
 do serviço (criado se não existir). Só se mexe em política com esse nome; as de outra origem ficam como estão.
 Token: STUDIO_CLOUDFLARE_ACCESS_TOKEN (permissão "Access: Apps and Policies" de edição) e CLOUDFLARE_ACCOUNT_ID, no .env.
 Sempre há o plano antes (o que vai mudar) e o aplicar. Dono nunca é removido por aqui.
@@ -27,16 +27,26 @@ SERVICOS = {
     "memory": ("Hub", "STUDIO_HUB_HOSTS", "hub", True),
     "news": ("News", "STUDIO_NEWS_HOSTS", "news", True),
     "jogos": ("Games", "STUDIO_JOGOS_HOSTS", "games", True),
-    "chat": ("Chat (Open WebUI)", "STUDIO_WEBUI_HOST", "chat", True),
+    "chat": ("Chat", "STUDIO_WEBUI_HOST", "chat", True),
     "saude": ("Health", "STUDIO_SAUDE_PAINEL_HOSTS", "health", False),
     "finance": ("Finance", "STUDIO_FINANCE_HOSTS", "finance", False),
     "controls": ("Controls", "STUDIO_CONTROLS_HOSTS", "controls", False),
-    "flows": ("n8n", "STUDIO_N8N_HOSTS", "flows", False),
-    "status": ("Uptime Kuma", "STUDIO_KUMA_HOSTS", "status", False),
+    "flows": ("Flows", "STUDIO_N8N_HOSTS", "flows", False),
+    "status": ("Status", "STUDIO_KUMA_HOSTS", "status", False),
     "account": ("Account", "STUDIO_ACCOUNT_HOSTS", "account", False),  # tour dos serviços: entram todos os e-mails (donos e convidados), sem escolher
 }
-PREFIXO = "Studio: "
-PREFIXO_ANTIGO = "Heimdall: "   # políticas criadas antes da troca de nome: são reconhecidas e renomeadas na próxima aplicação
+PREFIXO = "Acesso ao Studio "
+PREFIXOS_ANTIGOS = ("Heimdall: ", "Studio: ")   # políticas criadas antes da troca de nome: são reconhecidas e renomeadas na próxima aplicação
+NOMES_ANTIGOS = {"Chat (Open WebUI)": "Chat", "Uptime Kuma": "Status", "n8n": "Flows"}
+
+
+def _nome_novo(nome_politica: str):
+    """Nome atual da política (ou None se não for de um serviço): aceita os prefixos e os nomes de serviço anteriores."""
+    for pref in (PREFIXO,) + PREFIXOS_ANTIGOS:
+        if nome_politica.startswith(pref):
+            resto = nome_politica[len(pref):]
+            return PREFIXO + NOMES_ANTIGOS.get(resto, resto), pref != PREFIXO or resto in NOMES_ANTIGOS
+    return None, False
 
 
 def _env() -> dict:
@@ -198,10 +208,12 @@ def plano() -> list:
     pols = {}
     for p in _tudo("/access/policies"):
         n = str(p.get("name", ""))
-        if n.startswith(PREFIXO_ANTIGO):
-            pols.setdefault(PREFIXO + n[len(PREFIXO_ANTIGO):], p)   # a antiga entra com o nome novo (o PUT da aplicação a renomeia)
-        elif n.startswith(PREFIXO):
-            pols[n] = p
+        novo, _antigo = _nome_novo(n)
+        if novo:
+            if _antigo:
+                pols.setdefault(novo, p)   # a antiga entra com o nome novo (o PUT da aplicação a renomeia)
+            else:
+                pols[novo] = p
     out = []
     for chave, emails in desejado().items():
         nome = SERVICOS[chave][0]
@@ -220,7 +232,7 @@ def plano() -> list:
             continue
         ligada = bool(app and pol and any(p.get("id") == pol["id"] for p in app.get("policies", [])))
         tarefas = []
-        antiga = bool(pol and str(pol.get("name", "")).startswith(PREFIXO_ANTIGO))
+        antiga = bool(pol and _nome_novo(str(pol.get("name", "")))[1])
         if antiga and atuais == emails and not (_mfa() and not _exige_mfa(pol)):
             tarefas.append("renomear a política")
         if atuais != emails or (pol and _mfa() and not _exige_mfa(pol)):

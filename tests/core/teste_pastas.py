@@ -97,6 +97,24 @@ confere("people: o que existe nos dois lugares não é sobrescrito nem apagado",
 confere("people: permissão 0700", stat.S_IMODE(r.stat().st_mode) == 0o700)
 hp.people(d6)
 confere("people: rodar de novo não muda nada", (d6 / "pessoas" / "pa" / "heimdall.db").exists() and (r / "pa" / "heimdall.db").read_text() == "versao-nova")
+# cofre do Second Brain: subpastas heimdall-* viram os nomes das pastas do app Notas, sem perder nada
+cv = Path(tempfile.mkdtemp()) / "brain"
+(cv / "heimdall-cerebro").mkdir(parents=True)
+(cv / "heimdall-cerebro" / "a.md").write_text("A", encoding="utf-8")
+(cv / "heimdall-digest").mkdir()
+(cv / "heimdall-digest" / "d.md").write_text("D", encoding="utf-8")
+(cv / "second-brain").mkdir()
+(cv / "second-brain" / "b.md").write_text("B", encoding="utf-8")
+(cv / "heimdall-privacidade").mkdir()
+(cv / "heimdall-privacidade" / "p.md").write_text("P", encoding="utf-8")
+hp.migrar_cofre(cv)
+confere("cofre: heimdall-cerebro, -digest e -privacidade viram second-brain, digest e monitor-de-privacidade",
+        (cv / "second-brain" / "a.md").read_text() == "A" and (cv / "second-brain" / "b.md").read_text() == "B"
+        and (cv / "digest" / "d.md").exists() and (cv / "monitor-de-privacidade" / "p.md").exists()
+        and not any((cv / n).exists() for n in ("heimdall-cerebro", "heimdall-digest", "heimdall-privacidade")))
+hp.migrar_cofre(cv)
+confere("cofre: rodar de novo não muda nada", (cv / "second-brain" / "a.md").exists())
+
 # organização do repositório
 soltos = [p.name for p in RAIZ.iterdir() if p.is_file() and (p.name.startswith(("teste_", "test_")) or p.name.startswith("LEIAME_") or p.name.startswith("prompt_chat_"))]
 confere("nenhum teste, guia LEIAME ou prompt solto na raiz", not soltos, ", ".join(soltos))
