@@ -83,7 +83,7 @@ echo "Projeto: $PROJECT_DIR"
 # --- Chave mestra do LiteLLM (guardada em .env, nunca no YAML) ---
 if [ -f .env ]; then
     # Troca no .env os nomes antigos de variável (HEIMDALL_*) pelos novos (STUDIO_*), com cópia em .env.bak
-    "$VENV_PYTHON" -c "import studio_config as c; t = c.renomear_antigas(); print('Variáveis do .env com o nome novo:', ', '.join(t)) if t else None" 2>/dev/null
+    "$VENV_PYTHON" -c "import studio_config as c; t = c.renomear_antigas(); print('Variáveis do .env que passaram a ter o nome novo:', len(t), '(cópia em .env.bak)') if t else None" 2>/dev/null
     set -a; source .env; set +a
     LAB_PORT="${STUDIO_LAB_PORT:-8010}"
 fi

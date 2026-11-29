@@ -175,7 +175,32 @@ def classificar(titulo, texto):
     return None
 
 
+def indice_cofre():
+    """slug do título -> destino, pelo cofre em Markdown: cada nota gravada pelo agente tem um arquivo <slug>.md numa subpasta que diz de onde veio."""
+    reverso = {v: k for k, v in ag.PASTA_DO_COFRE.items() if k != "Cérebro"}
+    proprias = {ag.slug(x): x for x in ag.PASTAS_PROPRIAS if x != "Cérebro"}
+    temas = ag.temas_conhecimento()
+    indice = {}
+    try:
+        subs = [d for d in ag.VAULT.iterdir() if d.is_dir() and not d.name.startswith(".")]
+    except OSError:
+        return indice
+    for d in subs:
+        if d.name in reverso:
+            destino = reverso[d.name]
+        elif d.name in proprias:
+            destino = proprias[d.name]
+        elif d.name in temas:
+            destino = "Estudos/" + d.name
+        else:
+            continue
+        for arq in d.glob("*.md"):
+            indice.setdefault(arq.stem, destino)
+    return indice
+
+
 def peneirar(executar):
+    cofre = indice_cofre()
     bruto = ag.osascript(AS_LISTAR, ANTIGA, timeout=170)
     grupos, sobra = {}, []
     for bloco in bruto.split("@@FIM@@"):
@@ -186,7 +211,7 @@ def peneirar(executar):
         if len(partes) < 3:
             continue
         ident, titulo, texto = partes
-        destino = classificar(titulo, texto)
+        destino = classificar(titulo, texto) or cofre.get(ag.slug(titulo.strip()))
         if destino:
             grupos.setdefault(destino, []).append(ident)
         else:

@@ -35,6 +35,24 @@ confere("destinos todos dentro da raiz nova", all(d.startswith("Studio Hub/") fo
 confere("só copia: o script não move nem apaga", "move" not in mv.AS_COPIAR.split("on run")[1].lower() and "delete" not in mv.AS_COPIAR.lower())
 confere("cria nota nova e pula as que já existem", "make new note" in mv.AS_COPIAR and "jaTem does not contain" in mv.AS_COPIAR)
 confere("origem da raiz antiga está no mapa", (f"{ag.RAIZ_ANTIGA}/Saúde", "Studio Hub/Saúde") in mv.MAPA and ("Heimdall Finanças", "Studio Hub/Studio Finance") in mv.MAPA)
+# ---- peneirar as notas soltas: pelo título, pelo texto e pelo cofre ----
+import tempfile  # noqa: E402
+from pathlib import Path as _P  # noqa: E402
+_tmp = _P(tempfile.mkdtemp())
+(_tmp / "knowledge" / "Hermetismo").mkdir(parents=True)
+(_tmp / "vault" / "hermetismo").mkdir(parents=True)
+(_tmp / "vault" / "monitor-de-privacidade").mkdir(parents=True)
+(_tmp / "vault" / "gitops").mkdir(parents=True)
+(_tmp / "vault" / "hermetismo" / "alma-como-essencia-imortal.md").write_text("x", encoding="utf-8")
+(_tmp / "vault" / "monitor-de-privacidade" / "e-mails-oficiais-2026-11-19-1944.md").write_text("x", encoding="utf-8")
+(_tmp / "vault" / "gitops" / "revisao-de-commits-22-11-2026.md").write_text("x", encoding="utf-8")
+ag.VAULT, ag.KNOWLEDGE = _tmp / "vault", _tmp / "knowledge"
+_ix = mv.indice_cofre()
+confere("cofre: nota de estudo vai para Estudos/<tema>", _ix.get("alma-como-essencia-imortal") == "Estudos/hermetismo", str(_ix))
+confere("cofre: e-mails oficiais vão para o Monitor de Privacidade", _ix.get("e-mails-oficiais-2026-11-19-1944") == "Monitor de Privacidade")
+confere("cofre: revisão de commits vai para GitOps", _ix.get("revisao-de-commits-22-11-2026") == "GitOps")
+confere("título Digest e Second Brain são classificados sem o cofre", mv.classificar("Digest 2026-11-01 6h", "") == "Digest" and mv.classificar("Second Brain: atenção", "") == "Second Brain")
+
 sys_exit = 1 if falhas else 0
 print("FALHAS:", falhas)
 raise SystemExit(sys_exit)
