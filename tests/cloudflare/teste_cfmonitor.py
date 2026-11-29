@@ -54,7 +54,7 @@ t = r["total"]
 confere("soma requisições, tokens e custo", r["ok"] and t["requisicoes"] == 13 and t["tokens_in"] == 9257 and t["tokens_out"] == 3149 and abs(t["custo"] - 0.5201) < 1e-9 and t["erros"] == 1, t)
 confere("agrupa por modelo, do mais caro ao mais barato", [m["modelo"] for m in r["por_modelo"]] == ["outro", "@cf/openai/gpt-oss-120b"] and r["por_modelo"][1]["requisicoes"] == 12)
 confere("agrupa por dia, do mais recente ao mais antigo", [d["dia"] for d in r["por_dia"]] == ["2026-11-21", "2026-11-20"] and r["por_dia"][1]["requisicoes"] == 11)
-confere("pede só o gateway heimdall e o período certo", visto["corpo"]["variables"]["g"] == "heimdall" and visto["corpo"]["variables"]["s"] == "2026-10-22T19:00:00Z" and visto["corpo"]["variables"]["e"] == "2026-11-21T19:00:00Z", visto["corpo"]["variables"])
+confere("pede só o gateway studio e o período certo", visto["corpo"]["variables"]["g"] == "studio" and visto["corpo"]["variables"]["s"] == "2026-10-22T19:00:00Z" and visto["corpo"]["variables"]["e"] == "2026-11-21T19:00:00Z", visto["corpo"]["variables"])
 confere("manda o token como Bearer e identifica o programa", visto["h"]["authorization"] == "Bearer segredo-de-teste" and visto["h"]["user-agent"] == "studio/1.0")
 confere("o período fica entre 1 e 31 dias", cm.consultar(99, env=ENV, abrir=abrir_ok, agora=AGORA)["dias"] == 31 and cm.consultar(0, env=ENV, abrir=abrir_ok, agora=AGORA)["dias"] == 1)
 tx = cm.texto(r, ligada=True)

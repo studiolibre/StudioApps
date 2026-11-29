@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Modelos grandes na nuvem (gpt-oss-120b no Workers AI) pelo gateway de IA "heimdall" da Cloudflare.
+"""Modelos grandes na nuvem (gpt-oss-120b no Workers AI) pelo gateway de IA "studio" da Cloudflare.
 
 Interruptor: STUDIO_NUVEM=1 no .env liga; qualquer outro valor (ou ausente) desliga e tudo volta aos modelos locais, sem reiniciar
 (o .env é lido a cada chamada). Se a nuvem falhar, quem chama cai para o modelo local (ver studio_perguntar.chamar_local).
@@ -17,7 +17,7 @@ import urllib.request
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
-GATEWAY = "heimdall"
+GATEWAY = "studio"
 MODELO_PADRAO = "workers-ai/@cf/openai/gpt-oss-120b"
 # Perguntar dos sites: modelo mais leve e barato, sem raciocínio (o /no_think vai no prompt). STUDIO_NUVEM_PERGUNTAR_MODELO troca.
 MODELO_PERGUNTAR = "workers-ai/@cf/qwen/qwen3-30b-a3b-fp8"

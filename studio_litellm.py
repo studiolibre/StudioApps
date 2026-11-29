@@ -2,7 +2,7 @@
 """Inicia o LiteLLM com a configuração certa para o interruptor da nuvem (STUDIO_NUVEM).
 
 Com STUDIO_NUVEM=1 (e a chave da Cloudflare no .env), os modelos do chat (STUDIO_NUVEM_CHAT, padrão qwen3-vl-instruct e
-deepseek-coder-v2:16b e conversas) passam a responder pelo gpt-oss-120b do gateway "heimdall" da Cloudflare (teto de gasto no gateway). O modelo
+deepseek-coder-v2:16b e conversas) passam a responder pelo gpt-oss-120b do gateway "studio" da Cloudflare (teto de gasto no gateway). O modelo
 local continua na lista com o nome "<modelo>-local" e é o plano de volta: se a nuvem falhar ou o limite cortar, o LiteLLM tenta o local sozinho.
 Com STUDIO_NUVEM diferente de 1, vale o litellm_config.yaml sem mudança nenhuma (como antes da migração).
 
