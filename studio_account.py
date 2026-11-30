@@ -115,7 +115,7 @@ def _passos_hae(url: str) -> str:
              f"No campo de endereço (URL), coloque: {url}",
              "Método: POST. Formato: JSON. Escolha as métricas de saúde e, se quiser, os treinos.",
              "Em cabeçalhos (headers), acrescente o nome Authorization com o valor Bearer, um espaço e o token mostrado nesta página.",
-             "Salve e rode a automação uma vez. No Mac, studio mailbox pull importa o que chegou; o StudioLibre também busca sozinho de tempos em tempos."]
+             "Salve e rode a automação uma vez. O StudioLibre busca os dados enviados a cada poucos minutos."]
     return "<ol>" + "".join(f"<li>{e(x)}</li>" for x in itens) + "</ol>"
 
 

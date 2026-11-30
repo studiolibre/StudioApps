@@ -3,6 +3,7 @@
 Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recurso novo ganha um bloco "## AAAA-MM-DD - título" com itens iniciados por hífen, acima dos anteriores. As páginas do site são geradas deste arquivo.
 
 ## 2026-11-29 - Nome Studio no banco, nos backups e nos avisos
+- A caixa de correio dos celulares passa a ser consultada automaticamente a cada 5 minutos: o que os aparelhos deixam na nuvem (como a saúde de outras pessoas) chega ao StudioLibre sem nenhum comando. O texto da página Integrações foi ajustado para refletir isso.
 - Os Workers de saúde e de caixa de correio da nuvem passam a ter o nome StudioLibre, e os armazenamentos de dados da nuvem também.
 - Finance: a lista de cartões e as faturas passam a mostrar o nome da conta no Finance, que já traz o banco (por exemplo, Nubank cartão de crédito), em vez do nome do produto (platinum). Perguntar e Chat trocam o modelo de nuvem descontinuado (Qwen3 30B) pelo Llama 3.3 70B, e o Perguntar mostra a pergunta enviada enquanto o modelo pensa.
 - O Worker de vigilância passa a se chamar studiolibre-vigia e continua avisando por e-mail quando um endereço do StudioLibre cai ou volta.

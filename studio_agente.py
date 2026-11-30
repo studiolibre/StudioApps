@@ -66,6 +66,7 @@ from urllib.parse import parse_qs, urlparse
 import urllib.parse
 
 import studio_backup as backup
+import studio_caixa as caixa
 import studio_continuidade as continuidade
 import studio_banco as banco
 import studio_exames as exames
@@ -1630,6 +1631,7 @@ def main() -> int:
     threading.Thread(target=eventkit.verificar_na_partida, daemon=True).start()   # pede as permissões de Lembretes e Calendário e registra no log
     threading.Thread(target=_vigiar_documentos, daemon=True).start()
     threading.Thread(target=continuidade.vigiar, daemon=True).start()   # cópia cifrada dos bancos para o R2, só com STUDIO_CONTINUIDADE=1
+    threading.Thread(target=caixa.vigiar, daemon=True).start()   # busca a caixa de correio dos celulares, só com STUDIO_CAIXA=1
     srv = ThreadingHTTPServer((HOST, PORT), Handler)
     print(f"Agente StudioLibre em http://{HOST}:{PORT} (cofre: {VAULT})", flush=True)
     try:

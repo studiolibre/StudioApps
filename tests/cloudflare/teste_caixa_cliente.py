@@ -122,5 +122,33 @@ try:
 except RuntimeError as e:
     confere("rede fora vira erro claro, sem vazar o token", "sem resposta da caixa" in str(e) and "hc_" not in str(e))
 
+# consulta periódica
+import subprocess
+confere("intervalo padrão: 5 minutos", cx.intervalo_s({}) == 300)
+confere("intervalo configurável e limitado entre 1 e 60 minutos", cx.intervalo_s({"STUDIO_CAIXA_INTERVALO_MIN": "10"}) == 600 and cx.intervalo_s({"STUDIO_CAIXA_INTERVALO_MIN": "0"}) == 60 and cx.intervalo_s({"STUDIO_CAIXA_INTERVALO_MIN": "999"}) == 3600 and cx.intervalo_s({"STUDIO_CAIXA_INTERVALO_MIN": "x"}) == 300)
+rod = []
+falso = lambda: (rod.append(1), subprocess.CompletedProcess([], 0, "Recebidos 2, apagados 2, falhas 0.", ""))[1]  # noqa: E731
+confere("caixa desligada: não busca", cx.uma_rodada({"STUDIO_CAIXA": "0", "STUDIO_CAIXA_TOKEN": "hc_dono"}, rodar=falso) is None and not rod)
+r = cx.uma_rodada(ENV, rodar=falso)
+confere("caixa ligada: busca e devolve o resultado", r == {"ok": True, "saida": "Recebidos 2, apagados 2, falhas 0."} and len(rod) == 1, r)
+def quebra(): raise subprocess.TimeoutExpired("pull", 1)
+confere("tempo esgotado vira falha, sem derrubar", cx.uma_rodada(ENV, rodar=quebra) == {"ok": False, "saida": "TimeoutExpired"})
+os.environ["STUDIO_CAIXA"], os.environ["STUDIO_CAIXA_TOKEN"] = "1", "hc_dono"
+dorm = []
+_err = sys.stderr
+sys.stderr = io.StringIO()
+cx.vigiar(dormir=dorm.append, rodadas=3, rodar=falso)
+saida_log = sys.stderr.getvalue()
+sys.stderr = _err
+confere("o laço roda as rodadas pedidas e dorme o intervalo entre elas", len(rod) == 4 and len(dorm) == 3 and dorm[0] == cx.intervalo_s(), (len(rod), dorm))
+confere("o laço registra no log quando algo chegou", "Recebidos 2" in saida_log, saida_log)
+vazio = lambda: subprocess.CompletedProcess([], 0, "Recebidos 0, apagados 0, falhas 0. Cópias em db/mailbox/.", "")  # noqa: E731
+sys.stderr = io.StringIO()
+cx.vigiar(dormir=lambda s: None, rodadas=1, rodar=vazio)
+silencio = sys.stderr.getvalue()
+sys.stderr = _err
+confere("sem novidade, o laço não escreve no log", silencio == "", silencio)
+os.environ.pop("STUDIO_CAIXA", None); os.environ.pop("STUDIO_CAIXA_TOKEN", None)
+
 print("\nFALHAS: %d" % falhas if falhas else "\nTudo certo.")
 sys.exit(1 if falhas else 0)

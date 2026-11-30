@@ -11,12 +11,16 @@ Antes de apagar qualquer item da caixa, o Mac grava uma cópia em db/mailbox/<pe
                                               (o seu celular é a pessoa 'eu', ou o nome em STUDIO_CAIXA_MEU_NOME: a saúde dele entra no banco de saúde)
     python3 studio_caixa.py remove NOME     revoga o token de uma pessoa
     python3 studio_caixa.py pull            busca as entradas, grava a cópia local e apaga da caixa
+
+O agente do Mac chama `pull` sozinho a cada STUDIO_CAIXA_INTERVALO_MIN minutos (padrão 5), enquanto STUDIO_CAIXA=1 (vigiar). A busca roda em processo
+separado: a troca de banco por pessoa (studio_banco.pessoa) não pode acontecer dentro do agente, que atende vários pedidos ao mesmo tempo.
 """
 import json
 import studio_pastas
 import os
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -24,7 +28,7 @@ from pathlib import Path
 AQUI = Path(__file__).resolve().parent
 URL_PADRAO = "https://studiolibre-caixa.mbolonhinic.workers.dev"
 USER_AGENT = "StudioLibre/1.0"
-CHAVES = ("STUDIO_CAIXA", "STUDIO_CAIXA_URL", "STUDIO_CAIXA_TOKEN", "STUDIO_CAIXA_MEU_NOME", "CLOUDFLARE_API_TOKEN")
+CHAVES = ("STUDIO_CAIXA", "STUDIO_CAIXA_INTERVALO_MIN", "STUDIO_CAIXA_URL", "STUDIO_CAIXA_TOKEN", "STUDIO_CAIXA_MEU_NOME", "CLOUDFLARE_API_TOKEN")
 PASTA = studio_pastas.db_mailbox(AQUI)
 
 
@@ -159,6 +163,47 @@ def tratar_padrao(item: dict, env=None, importar=None) -> None:
     env = _env() if env is None else env
     if item.get("tipo") == "saude":
         (importar or importar_saude)(item.get("usuario", ""), item.get("dados"), env.get("STUDIO_CAIXA_MEU_NOME", "eu"))
+
+
+def intervalo_s(env=None) -> int:
+    """Segundos entre uma busca e outra: STUDIO_CAIXA_INTERVALO_MIN minutos (padrão 5, entre 1 e 60)."""
+    env = _env() if env is None else env
+    try:
+        m = int(env.get("STUDIO_CAIXA_INTERVALO_MIN") or 5)
+    except ValueError:
+        m = 5
+    return max(1, min(60, m)) * 60
+
+
+def _rodar_pull() -> subprocess.CompletedProcess:
+    return subprocess.run([sys.executable, str(AQUI / "studio_caixa.py"), "pull"], cwd=str(AQUI), capture_output=True, text=True, timeout=300)
+
+
+def uma_rodada(env=None, rodar=None):
+    """Uma busca da caixa em processo separado. Devolve None se a caixa está desligada; senão {'ok', 'saida'}."""
+    env = _env() if env is None else env
+    if not ativa(env):
+        return None
+    try:
+        r = (rodar or _rodar_pull)()
+    except (OSError, subprocess.SubprocessError) as ex:
+        return {"ok": False, "saida": type(ex).__name__}
+    return {"ok": r.returncode == 0, "saida": ((r.stdout or "") + (r.stderr or "")).strip()[:300]}
+
+
+def vigiar(dormir=time.sleep, rodadas=None, rodar=None) -> None:
+    """Laço do agente do Mac: busca a caixa a cada STUDIO_CAIXA_INTERVALO_MIN minutos enquanto STUDIO_CAIXA=1 (o interruptor vale sem reiniciar).
+    Só escreve no log quando algo chegou ou a busca falhou."""
+    feitas = 0
+    while rodadas is None or feitas < rodadas:
+        try:
+            r = uma_rodada(rodar=rodar)
+            if r is not None and (not r["ok"] or not r["saida"].startswith("Recebidos 0,")):
+                sys.stderr.write(f"{time.strftime('%H:%M:%S')} caixa: {r['saida'] or 'sem saída'}\n")
+        except Exception as ex:  # a busca nunca derruba o agente
+            sys.stderr.write(f"caixa: {type(ex).__name__}\n")
+        feitas += 1
+        dormir(intervalo_s())
 
 
 def _copiar(texto: str) -> bool:
