@@ -14,7 +14,7 @@
    ],
    "parameters": {
     "httpMethod": "POST",
-    "path": "heimdall-gitops",
+    "path": "studio-gitops",
     "responseMode": "onReceived",
     "options": {}
    },

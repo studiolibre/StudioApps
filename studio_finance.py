@@ -825,7 +825,7 @@ CSP_PAGINA = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; form
 
 
 class Finance(nuvem.ManipuladorBase):
-    server_version = "HeimdallFinance"
+    server_version = "StudioFinance"
     sys_version = ""
     protocol_version = "HTTP/1.0"
 
@@ -965,7 +965,7 @@ class Finance(nuvem.ManipuladorBase):
             titulo, corpo = r
         elif rota == "/exportar.csv":
             self._enviar(200, fn.exportar_csv(banco()).encode("utf-8-sig"), "text/csv; charset=utf-8",
-                         [("Content-Disposition", 'attachment; filename="heimdall-finance.csv"')])
+                         [("Content-Disposition", 'attachment; filename="studio-finance.csv"')])
             return
         else:
             m = re.fullmatch(r"/transacao/(\d{1,9})", rota)

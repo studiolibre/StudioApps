@@ -13,16 +13,17 @@
 #     bash scripts/instalar_email_oficial.sh --remover    (desliga o agendamento e apaga a senha do .env)
 #
 # A senha fica só no .env (permissão 600, ignorado pelo git). Ela dá acesso ao Gmail inteiro: se quiser revogar,
-# apague a senha de aplicativo "Heimdall" na página do Google.
+# apague a senha de aplicativo "StudioLibre" na página do Google.
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$PROJECT_DIR" || exit 1
 fail() { echo "Erro: $*" >&2; exit 1; }
 umask 077
 
-LABEL="ai.heimdall.email-oficial"
+LABEL="ai.studiolibre.email-oficial"
+LABEL_ANTIGO="ai.heimdall.email-oficial"   # agendamento anterior à troca de nome: é desligado e removido
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
-LOG="$HOME/Library/Logs/heimdall-email-oficial.log"
+LOG="$HOME/Library/Logs/studio-email-oficial.log"
 PY="$PROJECT_DIR/venv/bin/python"
 [ -x "$PY" ] || PY="$(command -v python3)"
 [ -n "$PY" ] || fail "não encontrei o Python."
@@ -42,6 +43,8 @@ PYEOF
 
 desligar_agendamento() {
     launchctl bootout "gui/$(id -u)/$LABEL" > /dev/null 2>&1 || launchctl unload "$PLIST" > /dev/null 2>&1
+    launchctl bootout "gui/$(id -u)/$LABEL_ANTIGO" > /dev/null 2>&1
+    rm -f "$HOME/Library/LaunchAgents/$LABEL_ANTIGO.plist" "$HOME/Library/LaunchAgents/$LABEL_ANTIGO.plist.antes-do-studio"
 }
 
 if [ "${1:-}" = "--remover" ]; then

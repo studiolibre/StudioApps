@@ -280,7 +280,7 @@ if command -v ollama > /dev/null 2>&1; then
 fi
 if [ "$SKIP_GIT" = "0" ]; then
     echo
-    echo "GitOps: o endereço do webhook é http://localhost:5678/webhook/heimdall-gitops"
+    echo "GitOps: o endereço do webhook é http://localhost:5678/webhook/studio-gitops"
     echo "Para ligar um repositório, rode:  bash scripts/instalar_hook_gitops.sh /caminho/do/repositorio"
 fi
 if [ "${NOVO_AGENTE:-0}" = "1" ]; then

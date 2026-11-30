@@ -97,7 +97,7 @@ CSS = nuvem.CSS + """
 
 BUILTINS = ["cd", "pwd", "echo", "export", "unset", "alias", "unalias", "source", "type", "which", "where", "history", "jobs", "fg", "bg", "kill",
             "exit", "read", "set", "setopt", "unsetopt", "typeset", "print", "printf", "test", "true", "false", "eval", "exec", "wait", "umask",
-            "ulimit", "pushd", "popd", "dirs", "rehash", "hash", "command", "builtin", "heimdall"]
+            "ulimit", "pushd", "popd", "dirs", "rehash", "hash", "command", "builtin"]
 _EXE = {"em": 0.0, "nomes": []}
 
 
@@ -928,15 +928,15 @@ document.addEventListener('click', function(ev){
 """
 
 
-# Botão "Recarregar StudioLibre" do rodapé: desabilitado até uma configuração mudar (evento heimdall:mudou). Guarda o estado na sessão do navegador.
+# Botão "Recarregar StudioLibre" do rodapé: desabilitado até uma configuração mudar (evento studio:mudou). Guarda o estado na sessão do navegador.
 SCRIPT_RECARGA = r"""
 (function(){
 var b = function(){ return document.getElementById('recarregar'); };
-function lido(){ try { return sessionStorage.getItem('heimdall-mudou') === '1'; } catch (e) { return false; } }
+function lido(){ try { return sessionStorage.getItem('studio-mudou') === '1'; } catch (e) { return false; } }
 function ligar(){ var x = b(); if (x) { x.disabled = false; var d = document.getElementById('desc-recarregar'); if (d) { d.textContent = 'Há alterações. Reinicia todos os serviços, inclusive este painel, e espere cerca de um minuto.'; } } }
-if (lido() || document.querySelector('[data-mudou]')) { try { sessionStorage.setItem('heimdall-mudou', '1'); } catch (e) {} ligar(); }
-document.addEventListener('heimdall:mudou', function(){ try { sessionStorage.setItem('heimdall-mudou', '1'); } catch (e) {} ligar(); });
-document.addEventListener('submit', function(ev){ if (ev.target.id === 'form-recarregar') { try { sessionStorage.removeItem('heimdall-mudou'); } catch (e) {} } });
+if (lido() || document.querySelector('[data-mudou]')) { try { sessionStorage.setItem('studio-mudou', '1'); } catch (e) {} ligar(); }
+document.addEventListener('studio:mudou', function(){ try { sessionStorage.setItem('studio-mudou', '1'); } catch (e) {} ligar(); });
+document.addEventListener('submit', function(ev){ if (ev.target.id === 'form-recarregar') { try { sessionStorage.removeItem('studio-mudou'); } catch (e) {} } });
 })();
 """
 
@@ -957,7 +957,7 @@ document.addEventListener('submit', function(ev){
     .then(function(r){ return r.json(); })
     .then(function(d){
       dizer(d.erro ? d.erro : (d.ok ? d.mensagem : 'Não gravei: ' + d.mensagem));
-      if (d.ok) { document.dispatchEvent(new Event('heimdall:mudou')); }
+      if (d.ok) { document.dispatchEvent(new Event('studio:mudou')); }
       if (d.ok && f.querySelector('input[name=nome][type=text]')) { f.elements['nome'].value = ''; f.elements['valor'].value = ''; }
     })
     .catch(function(){ dizer('Não consegui falar com o painel. Recarregue a página.'); });

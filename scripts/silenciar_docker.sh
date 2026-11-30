@@ -11,8 +11,8 @@ else echo "Não achei a configuração do Docker Desktop em $PASTA. Abra o Docke
 if [ -z "$DOCKER_CONFIG_PASTA" ] && pgrep -x "Docker Desktop" >/dev/null 2>&1; then
   echo "O Docker Desktop está aberto. Feche-o (menu do Docker, Quit Docker Desktop), rode este comando e abra de novo com: studio up"; exit 1
 fi
-cp "$ARQ" "$ARQ.heimdall-bak" || exit 1
-python3 - "$ARQ" "$CHAVE" "$DESFAZER" <<'PYEOF' || { echo "Não consegui alterar. A cópia está em $ARQ.heimdall-bak"; exit 1; }
+cp "$ARQ" "$ARQ.studio-bak" || exit 1
+python3 - "$ARQ" "$CHAVE" "$DESFAZER" <<'PYEOF' || { echo "Não consegui alterar. A cópia está em $ARQ.studio-bak"; exit 1; }
 import json, sys
 arq, chave, desfazer = sys.argv[1], sys.argv[2], sys.argv[3] == "1"
 d = json.load(open(arq, encoding="utf-8"))
@@ -20,4 +20,4 @@ d[chave] = not desfazer
 json.dump(d, open(arq, "w", encoding="utf-8"), indent=2)
 PYEOF
 if [ "$DESFAZER" = 1 ]; then echo "Pronto: o Docker volta a abrir o painel ao iniciar."
-else echo "Pronto: o Docker Desktop não abrirá mais o painel ao iniciar. Cópia da configuração: $ARQ.heimdall-bak"; fi
+else echo "Pronto: o Docker Desktop não abrirá mais o painel ao iniciar. Cópia da configuração: $ARQ.studio-bak"; fi

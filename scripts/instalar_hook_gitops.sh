@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Liga um repositório git local ao GitOps do Heimdall: instala o gancho pre-push, que avisa o n8n a cada git push.
+# Liga um repositório git local ao GitOps do StudioLibre: instala o gancho pre-push, que avisa o n8n a cada git push.
 #
 # Uso:  bash scripts/instalar_hook_gitops.sh /caminho/do/repositorio
 #       bash scripts/instalar_hook_gitops.sh --remover /caminho/do/repositorio
@@ -19,10 +19,11 @@ REPO_DIR="$(cd "$REPO_DIR" 2>/dev/null && pwd)" || fail "a pasta não existe."
 git -C "$REPO_DIR" rev-parse --git-dir > /dev/null 2>&1 || fail "esta pasta não é um repositório git."
 HOOKS_DIR="$(cd "$REPO_DIR" && cd "$(git rev-parse --git-path hooks)" 2>/dev/null && pwd)" || fail "não achei a pasta de ganchos do repositório."
 HOOK="$HOOKS_DIR/pre-push"
-MARCA="# heimdall-gitops"
+MARCA="# studio-gitops"
+MARCA_ANTIGA="# heimdall-gitops"   # ganchos instalados antes da troca de nome são reconhecidos e substituídos
 
 if [ "$REMOVER" = "1" ]; then
-    if [ -f "$HOOK" ] && grep -q "$MARCA" "$HOOK"; then
+    if [ -f "$HOOK" ] && grep -q -e "$MARCA" -e "$MARCA_ANTIGA" "$HOOK"; then
         rm -f "$HOOK"
         [ -f "$HOOK.antes" ] && mv "$HOOK.antes" "$HOOK"
         echo "Gancho removido de $REPO_DIR."
@@ -46,30 +47,31 @@ SLUG="$(printf '%s' "$REMOTE_URL" | sed -E 's#^(git@github\.com:|ssh://git@githu
 [[ "$SLUG" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || fail "o remoto 'origin' não parece ser do GitHub: $REMOTE_URL"
 
 # Arquivo de configuração do gancho, só seu (fora do repositório).
-CONF="$HOME/.heimdall_gitops"
+CONF="$HOME/.studio_gitops"
+rm -f "$HOME/.heimdall_gitops"
 umask 077
 {
-    echo "STUDIO_GITOPS_URL='http://localhost:5678/webhook/heimdall-gitops'"
+    echo "STUDIO_GITOPS_URL='http://localhost:5678/webhook/studio-gitops'"
     echo "STUDIO_GITOPS_TOKEN='$STUDIO_GITOPS_TOKEN'"
 } > "$CONF"
 chmod 600 "$CONF"
 
 # Guarda um gancho pre-push anterior, se existir, e o chama depois.
-if [ -f "$HOOK" ] && ! grep -q "$MARCA" "$HOOK"; then
+if [ -f "$HOOK" ] && ! grep -q -e "$MARCA" -e "$MARCA_ANTIGA" "$HOOK"; then
     mv "$HOOK" "$HOOK.antes"
     echo "Havia um gancho pre-push: foi guardado como pre-push.antes e continua sendo executado."
 fi
 
 cat > "$HOOK" <<'HOOKEOF'
 #!/bin/sh
-# heimdall-gitops
+# studio-gitops
 # Avisa o n8n (em segundo plano) a cada push de branch para o GitHub. Nunca atrapalha o push.
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ENTRADA="$(cat)"
 if [ -x "$HERE/pre-push.antes" ]; then
     printf '%s\n' "$ENTRADA" | "$HERE/pre-push.antes" "$@" || exit $?
 fi
-CONF="$HOME/.heimdall_gitops"
+CONF="$HOME/.studio_gitops"
 [ -r "$CONF" ] || exit 0
 # shellcheck disable=SC1090
 . "$CONF"
