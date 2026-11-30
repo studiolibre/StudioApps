@@ -21,7 +21,7 @@ import studio_avisos as av  # noqa: E402
 # serviço -> (pasta do cofre, nome da pasta no app Notas, True se fica dentro da pasta-raiz Heimdall-ai)
 ORIGENS = {"saude": ("saude", "Saúde", True), "financas": ("heimdall-financas", "Heimdall Finanças", False)}
 
-AS_LISTAR_PASTA = r'''-- heimdall:listar-pasta
+AS_LISTAR_PASTA = r'''-- studio:listar-pasta
 on run argv
 	set pn to item 1 of argv
 	set raiz to item 2 of argv
@@ -46,7 +46,7 @@ on run argv
 	return out
 end run
 '''
-AS_APAGAR_NOTA = r'''-- heimdall:apagar-nota
+AS_APAGAR_NOTA = r'''-- studio:apagar-nota
 on run argv
 	tell application "Notes"
 		delete (first note whose id is (item 1 of argv))

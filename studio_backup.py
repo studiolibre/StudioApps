@@ -13,7 +13,7 @@ cada um na subpasta com o nome dele (learn/, financas/; para uma pessoa, people/
 
 Configuração (no .env, nunca no Git):
     STUDIO_BACKUP_SENHA   senha das cópias (gerada por:  python3 studio_backup.py preparar)
-    STUDIO_BACKUP_DESTINO pasta de destino (opcional), ex.: ~/Library/Mobile Documents/com~apple~CloudDocs/Heimdall-backup
+    STUDIO_BACKUP_DESTINO pasta de destino (opcional), ex.: ~/Library/Mobile Documents/com~apple~CloudDocs/Studio-backup
     STUDIO_R2_ENDPOINT    https://<id da conta>.r2.cloudflarestorage.com   (opcional, junto com as três abaixo)
     STUDIO_R2_BUCKET, STUDIO_R2_KEY_ID, STUDIO_R2_SECRET
 

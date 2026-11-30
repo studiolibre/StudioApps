@@ -43,7 +43,7 @@ def osa(script, *args):
     if "listar-pasta" in script:
         pasta, raiz = args
         return "".join(f"{i}\t{t}\n" for i, (p, t, _) in NOTAS.items() if p == pasta)
-    if "heimdall:ler" in script:
+    if "studio:ler" in script:
         p, t, corpo = NOTAS[args[0]]
         return f"{t}\n<<<CORPO>>>\n{corpo}"
     if "apagar-nota" in script:

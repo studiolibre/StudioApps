@@ -6,18 +6,18 @@ import Foundation
 import UserNotifications
 import WebKit
 
-let pastaHeimdall: String = ProcessInfo.processInfo.environment["STUDIO_DIR"] ?? (NSHomeDirectory() + "/StudioApps")
+let pastaStudio: String = ProcessInfo.processInfo.environment["STUDIO_DIR"] ?? (NSHomeDirectory() + "/StudioApps")
 
 func tirarCodigos(_ texto: String) -> String {
     return texto.replacingOccurrences(of: "\u{1B}\\[[0-9;?]*[A-Za-z]", with: "", options: .regularExpression)
 }
 
 /// Roda `studio <args>` num zsh, com o PATH dos programas do Homebrew, e devolve o texto e o código de saída.
-func rodarHeimdall(_ args: [String]) -> (String, Int32) {
+func rodarStudio(_ args: [String]) -> (String, Int32) {
     let p = Process()
     p.executableURL = URL(fileURLWithPath: "/bin/zsh")
     let roteiro = "export STUDIO_DIR=\"$1\"; shift; source \"$STUDIO_DIR/studio.zsh\" 2>/dev/null; studio \"$@\""
-    p.arguments = ["-c", roteiro, "studio", pastaHeimdall] + args
+    p.arguments = ["-c", roteiro, "studio", pastaStudio] + args
     var ambiente = ProcessInfo.processInfo.environment
     ambiente["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:" + (ambiente["PATH"] ?? "")
     ambiente["TERM"] = "dumb"
@@ -39,7 +39,7 @@ func rodarHeimdall(_ args: [String]) -> (String, Int32) {
 
 /// Lê um valor do .env do projeto. O app só usa isto para ver interruptores (0 ou 1) e a porta do Controls; nunca lê chaves.
 func valorDoEnv(_ chave: String) -> String? {
-    guard let texto = try? String(contentsOfFile: pastaHeimdall + "/.env", encoding: .utf8) else { return nil }
+    guard let texto = try? String(contentsOfFile: pastaStudio + "/.env", encoding: .utf8) else { return nil }
     for linha in texto.split(separator: "\n") {
         let l = linha.trimmingCharacters(in: .whitespaces)
         let sem = l.hasPrefix("export ") ? String(l.dropFirst(7)) : l
@@ -266,9 +266,9 @@ final class Delegado: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUserNot
     func pastaDeAvisos() -> String {
         // Pastas novas (db/alerts); se o Mac ainda estiver com as antigas (banco/avisos_mac), usa-as até o StudioLibre migrar.
         let fm = FileManager.default
-        var base = valorDoEnv("STUDIO_DB_DIR") ?? (pastaHeimdall + "/db")
-        if valorDoEnv("STUDIO_DB_DIR") == nil && !fm.fileExists(atPath: base) && fm.fileExists(atPath: pastaHeimdall + "/banco") {
-            base = pastaHeimdall + "/banco"
+        var base = valorDoEnv("STUDIO_DB_DIR") ?? (pastaStudio + "/db")
+        if valorDoEnv("STUDIO_DB_DIR") == nil && !fm.fileExists(atPath: base) && fm.fileExists(atPath: pastaStudio + "/banco") {
+            base = pastaStudio + "/banco"
         }
         base = (base as NSString).expandingTildeInPath
         if !fm.fileExists(atPath: base + "/alerts") && fm.fileExists(atPath: base + "/avisos_mac") {
@@ -353,7 +353,7 @@ final class Delegado: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUserNot
     // --- estado: o que está ligado agora (cada serviço tem a sua porta; os itens do menu se habilitam por isto)
     func carregarPortas() {
         DispatchQueue.global().async {
-            let (texto, codigo) = rodarHeimdall(["urls"])
+            let (texto, codigo) = rodarStudio(["urls"])
             var achadas: [(String, Int)] = []
             if codigo == 0 {
                 for linha in texto.split(separator: "\n") {
@@ -473,7 +473,7 @@ final class Delegado: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUserNot
 
     func carregarSites() {
         DispatchQueue.global().async {
-            let (texto, codigo) = rodarHeimdall(["urls", "--public"])
+            let (texto, codigo) = rodarStudio(["urls", "--public"])
             var achados: [(String, String)] = []
             if codigo == 0 {
                 for linha in texto.split(separator: "\n") {
@@ -503,7 +503,7 @@ final class Delegado: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUserNot
         ocupado = true
         item.button?.title = "StudioLibre (trabalhando)"
         DispatchQueue.global().async {
-            let (texto, codigo) = rodarHeimdall(args)
+            let (texto, codigo) = rodarStudio(args)
             DispatchQueue.main.async {
                 self.ocupado = false
                 self.situacaoCache = nil
@@ -517,7 +517,7 @@ final class Delegado: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUserNot
         if ocupado { return }
         ocupado = true
         DispatchQueue.global().async {
-            let (texto, codigo) = rodarHeimdall(["mailbox", "pull"])
+            let (texto, codigo) = rodarStudio(["mailbox", "pull"])
             DispatchQueue.main.async {
                 self.ocupado = false
                 self.ultimaBusca = texto + (codigo == 0 ? "" : "\n(código de saída \(codigo))")

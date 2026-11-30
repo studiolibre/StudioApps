@@ -187,7 +187,7 @@ _lock = threading.Lock()  # o app Notas atende um pedido de cada vez
 # ----------------------------------------------------------------------------------------
 # AppleScript
 # ----------------------------------------------------------------------------------------
-AS_LISTAR = r'''-- heimdall:listar
+AS_LISTAR = r'''-- studio:listar
 on pad(n)
 	return text -2 thru -1 of ("0" & (n as integer))
 end pad
@@ -236,7 +236,7 @@ on run argv
 end run
 '''
 
-AS_LER = r'''-- heimdall:ler
+AS_LER = r'''-- studio:ler
 on run argv
 	set theId to item 1 of argv
 	tell application "Notes"
@@ -246,7 +246,7 @@ on run argv
 end run
 '''
 
-AS_GRAVAR = r'''-- heimdall:gravar
+AS_GRAVAR = r'''-- studio:gravar
 on partes(txt)
 	set AppleScript's text item delimiters to "/"
 	set l to text items of txt
@@ -316,7 +316,7 @@ on run argv
 end run
 '''
 
-AS_NOMES_PASTAS = r'''-- heimdall:nomes-pastas
+AS_NOMES_PASTAS = r'''-- studio:nomes-pastas
 set t to ""
 tell application "Notes"
 	repeat with f in (every folder)
@@ -328,7 +328,7 @@ end tell
 return t
 '''
 
-AS_PRIVADAS = r'''-- heimdall:privadas
+AS_PRIVADAS = r'''-- studio:privadas
 on lista(f)
 	set t to ""
 	tell application "Notes"
@@ -361,7 +361,7 @@ on run argv
 end run
 '''
 
-AS_CONTAR = r'''-- heimdall:contar
+AS_CONTAR = r'''-- studio:contar
 tell application "Notes" to return (count of notes) as string
 '''
 
@@ -518,7 +518,7 @@ def osascript(script: str, *args: str, timeout: int = 0) -> str:
 # Só os espelhos do próprio Second Brain ficam de fora da análise (evita laço). Todo o resto entra: suas notas, os
 # estudos, o digest, os diários oficiais, os monitores e a saúde (as pastas privadas continuam protegidas). Também são ignoradas pelo título,
 # para não entrarem num laço caso o app Notas não informe a pasta de uma nota.
-TITULO_DO_HEIMDALL = re.compile(r"^(C[ée]rebro: |Second Brain: )")
+TITULO_DO_STUDIO = re.compile(r"^(C[ée]rebro: |Second Brain: )")
 
 
 def pasta_ignorada(nome: str) -> bool:
@@ -626,7 +626,7 @@ def _listar_alteradas(desde: float, quieto: int, limite: int) -> list[dict]:
         if len(partes) < 4:
             continue
         nid, pasta, titulo, data = partes[0], partes[1], "\t".join(partes[2:-1]), partes[-1]
-        if nid in privadas or pasta_ignorada(pasta) or TITULO_DO_HEIMDALL.match(titulo.strip()):
+        if nid in privadas or pasta_ignorada(pasta) or TITULO_DO_STUDIO.match(titulo.strip()):
             continue
         try:
             mod = datetime.strptime(data.strip(), "%Y-%m-%d %H:%M:%S").timestamp()
@@ -803,7 +803,7 @@ def gravar(pasta: str, titulo: str, markdown: str, audio: str = "") -> dict:
     return r
 
 
-AS_ANEXAR = r'''-- heimdall:anexar
+AS_ANEXAR = r'''-- studio:anexar
 on partes(txt)
 	set AppleScript's text item delimiters to "/"
 	set l to text items of txt
