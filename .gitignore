@@ -38,7 +38,7 @@ export.zip
 apple_health_export/
 
 # Dados financeiros do Studio Finance (nunca vão para o git)
-finance/
+/finance/
 dados_financas/  # nome antigo da pasta do Finance (migrada para finance/ na primeira subida)
 .studio_desligados.json
 
