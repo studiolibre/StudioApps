@@ -212,6 +212,12 @@ def bloco_html(dono: str, csrf: str, volta: str, titulo: str = "Perguntar", dica
     return h + "</section>"
 
 
+def data_br(quando: str) -> str:
+    """'2026-11-29 21:15:10' (como o banco guarda) vira '29/11/2026 21:15'; o que já estiver em dd/mm/aaaa fica como está."""
+    m = re.fullmatch(r"(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::\d{2})?", str(quando or "").strip())
+    return f"{m.group(3)}/{m.group(2)}/{m.group(1)} {m.group(4)}:{m.group(5)}" if m else str(quando or "")
+
+
 def renderizar(volta: str, pendentes: list, lista: list) -> str:
     """Área das respostas (id perguntar-resp, que o script troca sozinho) e a linha de estado (perguntar-estado, role status). `lista` vem da mais recente
     para a mais antiga e é mostrada em ordem de conversa: a mais recente embaixo, perto do campo. Item com a chave 'html' usa esse HTML no lugar do texto."""
@@ -228,7 +234,7 @@ def renderizar(volta: str, pendentes: list, lista: list) -> str:
         h += "<h3>Respostas, da mais antiga para a mais recente</h3>"
         for r in reversed(lista):
             corpo = r.get("html") or "".join(f"<p>{e(p)}</p>" for p in r["texto"].split("\n") if p.strip())
-            h += (f'<article><h4>{e(r["pergunta"])}</h4><p class="sub">Perguntado em {e(r["quando"])}.</p>{corpo}'
+            h += (f'<article><h4>{e(r["pergunta"])}</h4><p class="sub">Perguntado em {e(data_br(r["quando"]))}.</p>{corpo}'
                   + (f'<p role="status">{e(r["avisos"])}</p>' if r.get("avisos") else "") + "</article>")
     h += "</div>"
     h += (f'<p id="perguntar-estado" role="status" data-pensando="{1 if pensando else 0}">'

@@ -199,14 +199,26 @@ def contexto_pergunta(con, pergunta: str, hoje=None, mes_pagina: str = "") -> st
     if not ms:
         raise fn.ErroFinance("O Finance ainda não tem lançamentos. Importe um extrato primeiro.")
     nomes = {"janeiro": 1, "fevereiro": 2, "marco": 3, "março": 3, "abril": 4, "maio": 5, "junho": 6, "julho": 7, "agosto": 8, "setembro": 9, "outubro": 10, "novembro": 11, "dezembro": 12}
-    pedidos = [ms[0], fn.mes_anterior(ms[0])]
-    if mes_pagina in ms and mes_pagina not in pedidos:
-        pedidos.insert(0, mes_pagina)  # o mês que o usuário está olhando na página entra primeiro
+    # Escopo padrão: o último mês com dados. Muda se a pergunta citar um mês ou pedir tudo, ou se o usuário escolheu outro mês (ou "todos") no filtro da página.
+    nomeados = []
     for palavra in re.findall(r"[a-zçã]+", pergunta.lower()):
         if palavra in nomes:
             cand = [m for m in ms if int(m[5:7]) == nomes[palavra]]
-            if cand and cand[0] not in pedidos:
-                pedidos.append(cand[0])
+            if cand and cand[0] not in nomeados:
+                nomeados.append(cand[0])
+    pede_tudo = bool(re.search(r"\b(todo|toda|todos|todas|tudo|sempre|historico|inicio|ano|geral)\b", fn.norm(pergunta)))
+    if nomeados:
+        escopo = nomeados
+    elif pede_tudo or mes_pagina == "todos":
+        escopo = None
+    elif mes_pagina in ms:
+        escopo = [mes_pagina]
+    else:
+        escopo = [ms[0]]
+    pedidos = list(escopo or [ms[0]])
+    for m in (ms[0], fn.mes_anterior(ms[0])):
+        if m not in pedidos:
+            pedidos.append(m)
     partes = []
     for m in pedidos[:4]:
         if m not in ms:
@@ -235,20 +247,19 @@ def contexto_pergunta(con, pergunta: str, hoje=None, mes_pagina: str = "") -> st
         pass
     if entendida != pergunta:
         partes.append(f"[PERGUNTA ENTENDIDA] {entendida}")
-    palavras = [p for p in re.findall(r"[a-zçãéíóúâêô0-9]{4,}", fn.norm(pergunta)) if p not in {"quanto", "quais", "qual", "gastei", "gastou", "esse", "esta", "este", "mes", "meses", "foram", "tenho", "valor", "total", "ultimo", "ultimos", "passado", "sobre", "minhas", "minha", "mais", "como"}]
+    palavras = [p for p in re.findall(r"[a-zçãéíóúâêô0-9]{4,}", fn.norm(pergunta)) if p not in {"quanto", "quais", "qual", "gastei", "gastou", "esse", "esta", "este", "mes", "meses", "foram", "tenho", "valor", "total", "ultimo", "ultimos", "passado", "sobre", "minhas", "minha", "mais", "como", "tudo", "todo", "toda", "todos", "todas", "sempre", "historico", "geral", "inicio"}]
     vistos = 0
     for p in (termos_modelo + [x for x in palavras if x not in termos_modelo])[:4]:
-        total, linhas = fn.listar(con, "", "", p, 12)
-        if linhas:
-            partes.append(f"[Lançamentos com '{p}': {total} no total; os mais recentes] " + "; ".join(f"{fn.data_br(t['data'])} {t['descricao'][:40]} {fn.brl(t['valor'], True)} ({t['categoria']})" for t in linhas))
+        for m in (escopo or [""]):
+            rotulo = fn.nome_mes(m) if m else "todo o histórico"
+            total, linhas = fn.listar(con, m, "", p, 12)
+            if not linhas:
+                continue
+            partes.append(f"[Lançamentos com '{p}' em {rotulo}: {total} no total; os mais recentes] " + "; ".join(f"{fn.data_br(t['data'])} {t['descricao'][:40]} {fn.brl(t['valor'], True)} ({t['categoria']})" for t in linhas))
             vistos += 1
-            try:   # o total já calculado, para o modelo citar sem somar (ele não faz conta): por mês e no histórico inteiro
-                g = fn.somas_listagem(con, "", "", p)
-                partes.append(f"[Soma dos lançamentos com '{p}', todo o histórico] saídas {fn.brl(g['saidas'])}, entradas {fn.brl(g['entradas'])}, {g['n']} lançamentos.")
-                for m in pedidos[:2]:
-                    gm = fn.somas_listagem(con, m, "", p)
-                    if gm["n"]:
-                        partes.append(f"[Soma com '{p}' em {fn.nome_mes(m)}] saídas {fn.brl(gm['saidas'])}, entradas {fn.brl(gm['entradas'])}.")
+            try:   # o total já calculado, para o modelo citar sem somar (ele não faz conta)
+                g = fn.somas_listagem(con, m, "", p)
+                partes.append(f"[Soma dos lançamentos com '{p}' em {rotulo}] saídas {fn.brl(g['saidas'])}, entradas {fn.brl(g['entradas'])}, {g['n']} lançamentos.")
             except Exception:  # noqa: BLE001
                 pass
     return "\n".join(partes)[:9000]

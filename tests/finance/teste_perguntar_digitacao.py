@@ -35,5 +35,6 @@ q, t = p.entender("Quanto gastei?", ["uber"])
 confere("modelo fora do ar não derruba a pergunta", q == "Quanto gastei?" and t == [], (q, t))
 p.chamar_leve = original
 confere("o prompt manda entender erros de digitação", "erros de digitação" in p.SISTEMA_PADRAO)
+confere("data no formato dd/mm/aaaa", p.data_br("2026-11-29 21:15:10") == "29/11/2026 21:15" and p.data_br("29/11/2026 20:00") == "29/11/2026 20:00" and p.data_br("") == "", p.data_br("2026-11-29 21:15:10"))
 print("\nFALHAS:", falhas)
 _sys.exit(1 if falhas else 0)

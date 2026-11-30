@@ -87,6 +87,12 @@ confere("modelo fora do ar: texto fixo com aviso", r["origem"] == "regras" and "
 # perguntar
 ctx = fa.contexto_pergunta(con, "Quanto gastei com supermercado em outubro?", hoje)
 confere("contexto da pergunta: mês pedido, previsto e busca por palavra", "[outubro de 2026]" in ctx and "[Previsto" in ctx and "supermercado" in ctx.lower() and "SUPERMERCADO BOM PRECO" in ctx, ctx[:400])
+ctx_pad = fa.contexto_pergunta(con, "Quanto gastei com supermercado?", hoje)
+ctx_tudo = fa.contexto_pergunta(con, "Quanto gastei com supermercado no total, de tudo?", hoje)
+ctx_filtro = fa.contexto_pergunta(con, "Quanto gastei com supermercado?", hoje, "todos")
+ultimo = fn.nome_mes(fn.meses(con)[0])
+confere("sem mês na pergunta, a busca vale para o último mês", f"em {ultimo}" in ctx_pad and "todo o histórico" not in ctx_pad, ctx_pad[:300])
+confere("pedir tudo, ou escolher Todos no filtro, busca no histórico inteiro", "todo o histórico" in ctx_tudo and "todo o histórico" in ctx_filtro, ctx_tudo[:300])
 confere("contexto: boletos em aberto", "[Boletos em aberto]" in ctx and "PADARIA" in ctx)
 confere("contexto tem limite de tamanho", len(ctx) <= 9000)
 hp.chamar_local = lambda *a, **k: "Em outubro você gastou R$ 450,00 em supermercado."

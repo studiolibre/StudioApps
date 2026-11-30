@@ -288,14 +288,14 @@ def pg_resumo(mes: str, visao: str = "") -> tuple:
         corpo.append('<div class="aviso" role="status"><h2>Faturas pagas sem fatura importada</h2>'
                      f'<p>{len(r["sem_fatura"])} pagamento(s) de fatura deste mês não têm fatura importada que os explique. Entraram nas despesas como "{e(fn.SEM_FATURA)}", para você não perder o gasto. '
                      f'Se a fatura for de outra pessoa, mude a categoria do pagamento para "{e(fn.TERCEIROS)}" e ele sai das somas.</p><ul>{itens}</ul>'
-                     + design.botao("/transacoes", "Ver todos os pagamentos sem fatura importada", {"produto": "fatura_sem"}) + '</div>')
+                     + design.botao("/transacoes", "Ver todos os pagamentos sem fatura importada", {"produto": "fatura_sem", "mes": "todos"}) + '</div>')
     if r["sem_categoria"]:
         corpo.append(f'<div class="aviso" role="status">{r["sem_categoria"]} lançamento(s) sem categoria neste mês. '
                      + design.botao("/transacoes", "Classificar agora", {"mes": mes, "cat": fn.SEM_CATEGORIA}) + '</div>')
     linhas = []
     for c in r["categorias"]:
         var = "sem gasto no mês anterior" if c["variacao"] is None else (f'{c["variacao"]:+d}%' if c["variacao"] else "igual")
-        elo = "/transacoes?produto=fatura_sem" if c["categoria"] == fn.SEM_FATURA else f'/transacoes?mes={e(mes)}&amp;cat={e(c["categoria"])}'
+        elo = "/transacoes?produto=fatura_sem&amp;mes=todos" if c["categoria"] == fn.SEM_FATURA else f'/transacoes?mes={e(mes)}&amp;cat={e(c["categoria"])}'
         linhas.append([f'<a href="{elo}">{e(c["categoria"])}</a>', e(fn.brl(c["total"])), f'{c["pct"]:.1f}%'.replace(".", ","), e(var)])
     corpo.append("<h2>Gastos por categoria</h2>" + (tabela(f"Gastos por categoria em {fn.nome_mes(mes)}", ["Categoria", "Total", "Parte das despesas", "Variação sobre o mês anterior"], linhas, {1, 2}) if linhas else "<p>Sem despesas neste mês.</p>"))
     mx = [[e(fn.data_br(m["data"])), e(m["descricao"]), e(m["categoria"]), e(fn.brl(-m["valor"])), e(m["conta"])] for m in r["maiores"]]
@@ -304,8 +304,14 @@ def pg_resumo(mes: str, visao: str = "") -> tuple:
 
 
 def pg_transacoes(q: dict, sess: dict) -> tuple:
-    mes, cat, busca = (q.get("mes") or [""])[0], (q.get("cat") or [""])[0], (q.get("q") or [""])[0][:80]
+    mes_param, cat, busca = (q.get("mes") or [""])[0], (q.get("cat") or [""])[0], (q.get("q") or [""])[0][:80]
     conta, produto = (q.get("conta") or [""])[0][:80], (q.get("produto") or [""])[0][:20]
+    meses_banco = fn.meses(banco())
+    if mes_param == "todos" or (mes_param and mes_param not in meses_banco):
+        mes_param = "todos"
+    elif not mes_param:   # padrão: o último mês com lançamentos; "Todos os meses" no filtro mostra tudo
+        mes_param = meses_banco[0] if meses_banco else "todos"
+    mes = "" if mes_param == "todos" else mes_param
     soma = fn.somas_listagem(banco(), mes, cat, busca, conta, produto)
     paginas = paginacao.total_de_paginas(soma["n"], POR_PAGINA)
     pg = paginacao.limitar((q.get("pg") or ["1"])[0], paginas)
@@ -314,7 +320,7 @@ def pg_transacoes(q: dict, sess: dict) -> tuple:
     opconta = '<option value="">Todas</option>' + "".join(f'<option value="{e(c)}"{" selected" if c == conta else ""}>{e(c)} ({n})</option>' for c, n in contas)
     opprod = '<option value="">Todos</option>' + "".join(f'<option value="{e(k)}"{" selected" if k == produto else ""}>{e(fn.PRODUTOS[k])} ({n})</option>' for k, n in produtos)
     ms = fn.meses(banco())
-    opmes = '<option value="">Todos</option>' + "".join(f'<option value="{e(m)}"{" selected" if m == mes else ""}>{e(fn.nome_mes(m))}</option>' for m in ms)
+    opmes = f'<option value="todos"{" selected" if mes_param == "todos" else ""}>Todos os meses</option>' + "".join(f'<option value="{e(m)}"{" selected" if m == mes else ""}>{e(fn.nome_mes(m))}</option>' for m in ms)
     filtro = ('<form method="get" action="/transacoes"><label for="mes">Mês</label><select id="mes" name="mes">' + opmes + '</select>'
               f'<label for="conta">Conta (banco e tipo)</label><select id="conta" name="conta">{opconta}</select>'
               f'<label for="produto">Produto</label><select id="produto" name="produto">{opprod}</select>'
@@ -330,10 +336,10 @@ def pg_transacoes(q: dict, sess: dict) -> tuple:
         else:
             acao = design.botao(f"/transacao/{t['id']}", "Alterar categoria", None, f"Alterar categoria de {t['descricao'][:40]}")
         rows.append([e(fn.data_br(t["data"])), e(t["descricao"]), e(fn.brl(t["valor"], True)), e(t["categoria"]) + (" (manual)" if t["manual"] else ""), e(t["conta"]), e(fn.PRODUTOS.get(t["produto"], "")), acao])
-    corpo = [filtro, f"<p>{total} lançamento(s) encontrado(s). Entradas: {e(fn.brl(soma['entradas']))}. Saídas: {e(fn.brl(soma['saidas']))}. Saldo do filtro: {e(fn.brl(soma['liquido'], True))}.</p>"]
+    corpo = [filtro, f"<p>{'Todos os meses' if not mes else fn.nome_mes(mes)}: {total} lançamento(s) encontrado(s). Entradas: {e(fn.brl(soma['entradas']))}. Saídas: {e(fn.brl(soma['saidas']))}. Saldo do filtro: {e(fn.brl(soma['liquido'], True))}.</p>"]
     if rows:
         corpo.append(tabela("Lançamentos", ["Data", "Descrição", "Valor", "Categoria", "Conta", "Produto", "Ação"], rows, {2}))
-    corpo.append(paginacao.html_paginacao("/transacoes", pg, paginas, {"mes": mes, "cat": cat, "q": busca, "conta": conta, "produto": produto}, f"{total} lançamentos", "pg"))
+    corpo.append(paginacao.html_paginacao("/transacoes", pg, paginas, {"mes": mes_param, "cat": cat, "q": busca, "conta": conta, "produto": produto}, f"{total} lançamentos", "pg"))
     corpo.append(design.botao("/exportar.csv", "Baixar tudo em CSV"))
     return "Transações", "".join(corpo)
 
@@ -1001,7 +1007,7 @@ class Finance(nuvem.ManipuladorBase):
             sess["flash"] = ("ok", f"Categoria salva. {n} lançamento(s) atualizado(s).")
             if veio_da_lista:
                 mes = campos["volta"] if re.fullmatch(r"\d{4}-\d{2}", campos["volta"]) else ""
-                self._ir("/transacoes?cat=Sem%20categoria" + (f"&mes={mes}" if mes else ""))
+                self._ir("/transacoes?cat=Sem%20categoria&mes=" + (mes if mes else "todos"))
             else:
                 self._ir("/transacoes")
             return
@@ -1052,7 +1058,7 @@ class Finance(nuvem.ManipuladorBase):
             if len(q_) < 3:
                 raise fn.ErroFinance("Digite a pergunta.")
             volta = _volta_valida(campos.get("volta", "/"))
-            mes_p = campos.get("mes", "") if re.fullmatch(r"\d{4}-\d{2}", campos.get("mes", "")) else ""
+            mes_p = campos.get("mes", "") if re.fullmatch(r"\d{4}-\d{2}|todos", campos.get("mes", "")) else ""
             ctx = fanal.contexto_pergunta(banco(), q_, None, mes_p)
             perguntar.iniciar(sess["csrf"], "pergunta", lambda: _responder_e_guardar(ctx, q_, volta), q_)
             sess["flash"] = ("ok", "Pergunta enviada ao modelo. A resposta aparece sozinha acima do campo.")
