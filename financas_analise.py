@@ -242,4 +242,13 @@ def contexto_pergunta(con, pergunta: str, hoje=None, mes_pagina: str = "") -> st
         if linhas:
             partes.append(f"[Lançamentos com '{p}': {total} no total; os mais recentes] " + "; ".join(f"{fn.data_br(t['data'])} {t['descricao'][:40]} {fn.brl(t['valor'], True)} ({t['categoria']})" for t in linhas))
             vistos += 1
+            try:   # o total já calculado, para o modelo citar sem somar (ele não faz conta): por mês e no histórico inteiro
+                g = fn.somas_listagem(con, "", "", p)
+                partes.append(f"[Soma dos lançamentos com '{p}', todo o histórico] saídas {fn.brl(g['saidas'])}, entradas {fn.brl(g['entradas'])}, {g['n']} lançamentos.")
+                for m in pedidos[:2]:
+                    gm = fn.somas_listagem(con, m, "", p)
+                    if gm["n"]:
+                        partes.append(f"[Soma com '{p}' em {fn.nome_mes(m)}] saídas {fn.brl(gm['saidas'])}, entradas {fn.brl(gm['entradas'])}.")
+            except Exception:  # noqa: BLE001
+                pass
     return "\n".join(partes)[:9000]
