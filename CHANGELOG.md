@@ -6,6 +6,7 @@ Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recur
 - Os Workers de saúde e de caixa de correio da nuvem passam a ter o nome StudioLibre, e os armazenamentos de dados da nuvem também.
 - Finance: a lista de cartões e as faturas passam a mostrar o nome da conta no Finance, que já traz o banco (por exemplo, Nubank cartão de crédito), em vez do nome do produto (platinum). Perguntar e Chat trocam o modelo de nuvem descontinuado (Qwen3 30B) pelo Llama 3.3 70B, e o Perguntar mostra a pergunta enviada enquanto o modelo pensa.
 - O Worker de vigilância passa a se chamar studiolibre-vigia e continua avisando por e-mail quando um endereço do StudioLibre cai ou volta.
+- Perguntar: entende perguntas digitadas com erros (o modelo corrige e escolhe termos entre os que existem nos dados) e a resposta pronta é anunciada sem juntar a pergunta e a data.
 - Trading: código de ativo que não existe na B3 (como ITAUSA) passa a avisar isso e sugerir códigos parecidos, em vez de dizer que a brapi falhou.
 - Finance: os nomes nas tabelas de lançamentos por conta e por cartão deixam de ser links (levavam à lista de transações sem ajudar); o filtro por conta continua em Transações.
 - Finance: a tabela "Cartões no Pluggy" (limites) deixa de aparecer na Fatura aberta, que mostra só os lançamentos por cartão.

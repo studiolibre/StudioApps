@@ -224,9 +224,20 @@ def contexto_pergunta(con, pergunta: str, hoje=None, mes_pagina: str = "") -> st
     bol = fb.listar(con, hoje)
     if bol:
         partes.append("[Boletos em aberto] " + "; ".join(fb.frase(b) + f" ({b['estado']})" for b in bol[:10]) + ".")
+    entendida, termos_modelo = pergunta, []
+    try:
+        import studio_perguntar as _perg
+        from collections import Counter
+        freq = Counter(t for (d,) in con.execute("SELECT descricao FROM transacoes ORDER BY id DESC LIMIT 4000") for t in re.findall(r"[a-z]{4,}", fn.norm(d)))
+        vocab = [w for w, _ in freq.most_common(150)]
+        entendida, termos_modelo = _perg.entender(pergunta, vocab)
+    except Exception:  # noqa: BLE001
+        pass
+    if entendida != pergunta:
+        partes.append(f"[PERGUNTA ENTENDIDA] {entendida}")
     palavras = [p for p in re.findall(r"[a-zçãéíóúâêô0-9]{4,}", fn.norm(pergunta)) if p not in {"quanto", "quais", "qual", "gastei", "gastou", "esse", "esta", "este", "mes", "meses", "foram", "tenho", "valor", "total", "ultimo", "ultimos", "passado", "sobre", "minhas", "minha", "mais", "como"}]
     vistos = 0
-    for p in palavras[:3]:
+    for p in (termos_modelo + [x for x in palavras if x not in termos_modelo])[:4]:
         total, linhas = fn.listar(con, "", "", p, 12)
         if linhas:
             partes.append(f"[Lançamentos com '{p}': {total} no total; os mais recentes] " + "; ".join(f"{fn.data_br(t['data'])} {t['descricao'][:40]} {fn.brl(t['valor'], True)} ({t['categoria']})" for t in linhas))

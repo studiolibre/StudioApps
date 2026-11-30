@@ -323,7 +323,7 @@ function aplicar(texto){
     if (!pensando || !estado.textContent) { estado.textContent = n_estado.textContent; }
   } else if (pensando) {
     var ult = novo.querySelectorAll('article'); ult = ult.length ? ult[ult.length - 1] : null;
-    estado.textContent = ult ? 'Resposta pronta. ' + ult.textContent.replace(/\s+/g, ' ').trim() : '';
+    var ps = ult ? Array.prototype.slice.call(ult.querySelectorAll('p:not(.sub)')).map(function(x){ return x.textContent.trim(); }).join(' ') : ''; estado.textContent = ps ? 'Resposta pronta. ' + ps : '';
   }
   estado.setAttribute('data-pensando', agora ? '1' : '0');
   pensando = agora;
