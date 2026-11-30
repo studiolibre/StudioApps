@@ -297,7 +297,7 @@ def tem_cartoes(con) -> bool:
 def _tabela_lancamentos(linhas, cartao: bool) -> str:
     rot = ("Gastos em 30 dias" if cartao else "Saídas em 30 dias", "Créditos em 30 dias" if cartao else "Entradas em 30 dias")
     return tabela("Lançamentos por cartão" if cartao else "Lançamentos por conta", ["Nome", "Lançamentos", "Primeiro", "Último", rot[1], rot[0]],
-                  [[f'<a href="/transacoes?conta={e(c["conta"])}">{e(c["conta"])}</a>', str(c["n"]), e(fn.data_br(c["ini"])), e(fn.data_br(c["fim"])), e(fn.brl(c["ent"])), e(fn.brl(-c["sai"]))]
+                  [[e(c["conta"]), str(c["n"]), e(fn.data_br(c["ini"])), e(fn.data_br(c["fim"])), e(fn.brl(c["ent"])), e(fn.brl(-c["sai"]))]
                    for c in linhas], {1, 4, 5})
 
 
