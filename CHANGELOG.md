@@ -10,7 +10,7 @@ Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recur
 - Finance: Transações e Perguntar passam a considerar, por padrão, o último mês com lançamentos; o filtro de mês tem a opção Todos os meses, e a pergunta pode citar outro mês ou pedir o histórico inteiro. A data de cada pergunta passa a aparecer como dd/mm/aaaa.
 - Perguntar: entende perguntas digitadas com erros (o modelo corrige e escolhe termos entre os que existem nos dados) e a resposta pronta é anunciada sem juntar a pergunta e a data.
 - Trading: código de ativo que não existe na B3 (como ITAUSA) passa a avisar isso e sugerir códigos parecidos, em vez de dizer que a brapi falhou.
-- Finance: os nomes nas tabelas de lançamentos por conta e por cartão deixam de ser links (levavam à lista de transações sem ajudar); o filtro por conta continua em Transações.
+- Finance: os nomes nas tabelas de lançamentos por conta e por cartão voltam a ser links para as transações daquela conta ou cartão, em todos os meses (o filtro padrão mostrava só o último mês).
 - Finance: a tabela "Cartões no Pluggy" (limites) deixa de aparecer na Fatura aberta, que mostra só os lançamentos por cartão.
 - Chat: o microfone voltou a transcrever; a transcrição passa a usar sempre o idioma português (o código pt-BR enviado pelo navegador era recusado).
 - Chat: os modelos passam a pensar e responder sempre em português do Brasil (regra de idioma em todos os prompts, raciocínio reduzido nos modelos da nuvem e resposta nunca vazia diante de pergunta ambígua).
