@@ -2,7 +2,7 @@
 """Uptime Kuma (status.studiolibre.io) visto pelo Controls: ler a situação de cada monitor e pausar/retomar o monitor de um serviço.
 
 Ler: a página de status pública do Kuma, pelo endereço local (STUDIO_KUMA_URL, padrão http://127.0.0.1:3001) e o nome da página
-(STUDIO_KUMA_SLUG, padrão heimdall). Não precisa de senha.
+(STUDIO_KUMA_SLUG, padrão studiolibre). Não precisa de senha.
 Pausar e retomar: o Kuma só oferece isso pela API autenticada (socket.io). Precisa de STUDIO_KUMA_USUARIO e STUDIO_KUMA_SENHA no .env
 e do pacote python-socketio. Sem eles o Controls continua ligando e desligando o serviço de verdade e avisa que o Kuma não foi mexido.
 O monitor de um serviço é achado pelo nome: o primeiro monitor cujo nome contém o nome do serviço (sem acento, sem maiúsculas).
@@ -14,7 +14,7 @@ import unicodedata
 import urllib.request
 
 URL = os.environ.get("STUDIO_KUMA_URL", "http://127.0.0.1:3001").rstrip("/")
-SLUG = os.environ.get("STUDIO_KUMA_SLUG", "heimdall")
+SLUG = os.environ.get("STUDIO_KUMA_SLUG", "studiolibre")
 
 
 def _norm(t: str) -> str:
