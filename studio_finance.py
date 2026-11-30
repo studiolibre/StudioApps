@@ -336,7 +336,7 @@ def pg_transacoes(q: dict, sess: dict) -> tuple:
         else:
             acao = design.botao(f"/transacao/{t['id']}", "Alterar categoria", None, f"Alterar categoria de {t['descricao'][:40]}")
         rows.append([e(fn.data_br(t["data"])), e(t["descricao"]), e(fn.brl(t["valor"], True)), e(t["categoria"]) + (" (manual)" if t["manual"] else ""), e(t["conta"]), e(fn.PRODUTOS.get(t["produto"], "")), acao])
-    corpo = [filtro, f"<p>{'Todos os meses' if not mes else fn.nome_mes(mes)}: {total} lançamento(s) encontrado(s). Entradas: {e(fn.brl(soma['entradas']))}. Saídas: {e(fn.brl(soma['saidas']))}. Saldo do filtro: {e(fn.brl(soma['liquido'], True))}.</p>"]
+    corpo = [filtro, f"<p>{'Todos os meses' if not mes else fn.nome_mes(mes)}{(', ' + e(conta)) if conta else ''}: {total} lançamento(s) encontrado(s). Entradas: {e(fn.brl(soma['entradas']))}. Saídas: {e(fn.brl(soma['saidas']))}. Saldo do filtro: {e(fn.brl(soma['liquido'], True))}.</p>"]
     if rows:
         corpo.append(tabela("Lançamentos", ["Data", "Descrição", "Valor", "Categoria", "Conta", "Produto", "Ação"], rows, {2}))
     corpo.append(paginacao.html_paginacao("/transacoes", pg, paginas, {"mes": mes_param, "cat": cat, "q": busca, "conta": conta, "produto": produto}, f"{total} lançamentos", "pg"))
