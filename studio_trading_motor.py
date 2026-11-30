@@ -19,6 +19,7 @@ import sqlite3
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import zlib
 from datetime import datetime
@@ -132,6 +133,17 @@ def _preco_simulado(ticker: str, t: float) -> float:
 _cache_brapi = {}
 
 
+def _sugestoes_brapi(ticker: str, token: str) -> str:
+    """Até quatro códigos parecidos com o digitado (busca da brapi); vazio se a busca falhar."""
+    try:
+        url = "https://brapi.dev/api/available?search=" + urllib.parse.quote(ticker[:6]) + (f"&token={token}" if token else "")
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "StudioLibre-Trading"}), timeout=5) as r:
+            achados = [str(x) for x in (json.loads(r.read(100_000)).get("stocks") or [])][:4]
+    except Exception:  # noqa: BLE001  (a sugestão nunca atrapalha a mensagem principal)
+        return ""
+    return " Códigos parecidos: " + ", ".join(achados) + "." if achados else ""
+
+
 def _preco_brapi(ticker: str, agora: float) -> float:
     ant = _cache_brapi.get(ticker)
     if ant and agora - ant[0] < 15:
@@ -141,6 +153,10 @@ def _preco_brapi(ticker: str, agora: float) -> float:
     try:
         with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "StudioLibre-Trading"}), timeout=8) as r:
             preco = float(json.loads(r.read(200_000))["results"][0]["regularMarketPrice"])
+    except urllib.error.HTTPError as ex:
+        if ex.code == 404:   # código que não existe na B3 (ITAUSA em vez de ITSA4): sugere os parecidos
+            raise ErroTrading(f"O código {ticker} não existe na B3. Use o código de negociação, como ITSA4 ou PETR4." + _sugestoes_brapi(ticker, token)) from None
+        raise ErroTrading(f"Não consegui a cotação de {ticker} na brapi (erro {ex.code}). Tente de novo ou mude a fonte em Ajustes.") from None
     except (urllib.error.URLError, OSError, ValueError, KeyError, IndexError, TypeError):
         raise ErroTrading(f"Não consegui a cotação de {ticker} na brapi. Tente de novo ou mude a fonte em Ajustes.") from None
     _cache_brapi[ticker] = (agora, preco)
