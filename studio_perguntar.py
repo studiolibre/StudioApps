@@ -118,7 +118,9 @@ def entender(pergunta: str, vocabulario: list) -> tuple:
 def responder(contexto: str, pergunta: str, sistema: str = "", modelo: str = "", conferir: bool = True, max_tokens: int = 700, instrucao: str = "Responda de forma direta e curta.") -> dict:
     """{'texto', 'avisos'}. Usa o modelo leve da nuvem sem raciocínio (Llama 3.3 70B) quando a nuvem está ligada, e o modelo local se não.
     conferir=False não procura valores sem base (para respostas com conhecimento geral, como o Perguntar do Lab). Levanta exceção se nenhum responder."""
-    pedido = f"CONTEXTO:\n{contexto}\n\nPERGUNTA: {pergunta.strip()}\n\n{instrucao}"
+    achada = re.search(r"\[PERGUNTA ENTENDIDA\] (.+)", contexto or "")
+    texto_pergunta = f"{pergunta.strip()}\nPERGUNTA ENTENDIDA (a mesma, sem os erros de digitação): {achada.group(1).strip()}" if achada else pergunta.strip()
+    pedido = f"CONTEXTO:\n{contexto}\n\nPERGUNTA: {texto_pergunta}\n\n{instrucao} Se o CONTEXTO tiver uma soma pronta para o termo da pergunta, responda com ela, dizendo o período."
     marca = _LEVE.set(True)
     try:
         texto = chamar_local(sistema or SISTEMA_PADRAO, pedido, modelo, max_tokens=max_tokens)
