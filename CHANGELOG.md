@@ -6,6 +6,7 @@ Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recur
 - Os Workers de saúde e de caixa de correio da nuvem passam a ter o nome StudioLibre, e os armazenamentos de dados da nuvem também.
 - Finance: a lista de cartões e as faturas passam a mostrar o nome da conta no Finance, que já traz o banco (por exemplo, Nubank cartão de crédito), em vez do nome do produto (platinum). Perguntar e Chat trocam o modelo de nuvem descontinuado (Qwen3 30B) pelo Llama 3.3 70B, e o Perguntar mostra a pergunta enviada enquanto o modelo pensa.
 - O Worker de vigilância passa a se chamar studiolibre-vigia e continua avisando por e-mail quando um endereço do StudioLibre cai ou volta.
+- Finance: a tabela "Cartões no Pluggy" (limites) deixa de aparecer na Fatura aberta, que mostra só os lançamentos por cartão.
 - Chat: o microfone voltou a transcrever; a transcrição passa a usar sempre o idioma português (o código pt-BR enviado pelo navegador era recusado).
 - Chat: os modelos passam a pensar e responder sempre em português do Brasil (regra de idioma em todos os prompts, raciocínio reduzido nos modelos da nuvem e resposta nunca vazia diante de pergunta ambígua).
 - O banco pessoal passa a se chamar studiolibre.db, e as cópias diárias e os backups novos usam o prefixo studiolibre-; os anteriores continuam na lista e podem ser restaurados.

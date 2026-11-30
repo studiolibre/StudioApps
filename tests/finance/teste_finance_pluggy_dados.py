@@ -128,7 +128,7 @@ confere("rótulos em português", ("/credito/veiculo", "Financiamento de veícul
 t, c = hfp.get(con, "/contas", {}, {"csrf": "x"}, None)
 confere("Contas separa extrato de cartão e mostra saldo do banco", "Itaú conta" in c and "Nubank cartão" not in c and "R$ 1.600,00" in c and "Cheque especial" in c, c[:300])
 t, c = hfp.get(con, "/cartoes", {}, {"csrf": "x"}, None)
-confere("Cartões mostra limite, fechamento e faturas", "Nubank cartão" in c and "R$ 10.000,00" in c and "2026-12-05" in c and "Limites e fatura atual" in c and "R$ 800,00" in hfp.get(con, "/cartoes/fechadas", {}, {"csrf": "x"}, None)[1], c[:400])
+confere("Cartões não mostra a tabela de limites do Pluggy e mostra as faturas fechadas", "Cartões no Pluggy" not in c and "Limites e fatura atual" not in c and "R$ 800,00" in hfp.get(con, "/cartoes/fechadas", {}, {"csrf": "x"}, None)[1], c[:400])
 t, c = hfp.get(con, "/credito/imovel", {}, {"csrf": "x"}, None)
 confere("aba de financiamento imobiliário", t == "Financiamento imobiliário" and "R$ 310.000,00" in c, c[:300])
 t, c = hfp.get(con, "/emprestimos", {}, {"csrf": "x"}, None)
