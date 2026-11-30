@@ -206,7 +206,7 @@ def contexto_pergunta(con, pergunta: str, hoje=None, mes_pagina: str = "") -> st
             cand = [m for m in ms if int(m[5:7]) == nomes[palavra]]
             if cand and cand[0] not in nomeados:
                 nomeados.append(cand[0])
-    pede_tudo = bool(re.search(r"\b(todo|toda|todos|todas|tudo|sempre|historico|inicio|ano|geral)\b", fn.norm(pergunta)))
+    pede_tudo = bool(re.search(r"\b(todo|toda|todos|todas|tudo|sempre|historico|inicio|ano|geral)\b|\bno total\b|\bao todo\b|\bem total\b", fn.norm(pergunta)))
     if nomeados:
         escopo = nomeados
     elif pede_tudo or mes_pagina == "todos":
