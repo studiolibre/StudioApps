@@ -79,11 +79,11 @@ model_list:
 # http://<host>:9000/mcp para clientes como o open-client.
 mcp_servers:
   # Ferramentas do Mac (arquivos, métricas, memória, documentos): só administrador.
-  heimdall:
+  studiolibre:
     url: http://localhost:8000/mcp
     transport: http
   # Ferramentas seguras (web, cálculo, RSS etc.): podem ser compartilhadas.
-  heimdall_public:
+  studiolibre_public:
     url: http://localhost:8001/mcp
     transport: http
 

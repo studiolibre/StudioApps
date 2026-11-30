@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Monitor da Cloudflare: tokens, requisições e custo estimado do gateway de IA "heimdall", mais o teto de gasto combinado.
+"""Monitor da Cloudflare: tokens, requisições e custo estimado do gateway de IA "studiolibre", mais o teto de gasto combinado.
 
     python3 studio_cfmonitor.py            resumo dos últimos 30 dias, no terminal
     python3 studio_cfmonitor.py --dias 7   outro período (de 1 a 31 dias)
@@ -68,7 +68,7 @@ def consultar(dias: int = 30, env: dict = None, abrir=None, agora: datetime = No
 
 def _erro_http(codigo: int) -> str:
     if codigo in (401, 403):
-        return ("O token não tem permissão de ler análises. Na Cloudflare, edite o token heimdall-news e acrescente Conta > Análises "
+        return ("O token não tem permissão de ler análises. Na Cloudflare, edite o token de leitura da Cloudflare e acrescente Conta > Análises "
                 "(Account Analytics) > Leitura; o valor do token não muda.")
     return f"A Cloudflare respondeu com erro {codigo}."
 

@@ -588,7 +588,7 @@
     },
     "sendBody": true,
     "specifyBody": "json",
-    "jsonBody": "={{ JSON.stringify({ device_key: '__BARK_KEY__', title: 'PR em rascunho aberto', body: String($('Consolidar').first().json.titulo + ' (' + $('Consolidar').first().json.repo + ')').slice(0, 900), group: 'heimdall', url: $json.html_url }) }}",
+    "jsonBody": "={{ JSON.stringify({ device_key: '__BARK_KEY__', title: 'PR em rascunho aberto', body: String($('Consolidar').first().json.titulo + ' (' + $('Consolidar').first().json.repo + ')').slice(0, 900), group: 'studio', url: $json.html_url }) }}",
     "options": {
      "timeout": 30000
     }
@@ -656,7 +656,7 @@
     },
     "sendBody": true,
     "specifyBody": "json",
-    "jsonBody": "={{ JSON.stringify({ device_key: '__BARK_KEY__', title: 'GitOps: o PR não abriu, branch apagada', body: String('O GitHub recusou abrir o Pull Request em ' + $('Consolidar').first().json.repo + ': ' + String((($('Abrir PR em rascunho').first().json.error || {}).message) || $('Abrir PR em rascunho').first().json.message || 'motivo desconhecido').slice(0, 200) + '. ' + ($json.error ? 'Não consegui apagar a branch ' + $('Consolidar').first().json.branch + '; apague à mão. ' : 'Apaguei a branch ' + $('Consolidar').first().json.branch + ' para não deixar lixo. ') + 'Achados descartados com a branch: ' + String($('Consolidar').first().json.corpo || '').replace(/\\s+/g, ' ').slice(0, 450)).slice(0, 900), group: 'heimdall' }) }}",
+    "jsonBody": "={{ JSON.stringify({ device_key: '__BARK_KEY__', title: 'GitOps: o PR não abriu, branch apagada', body: String('O GitHub recusou abrir o Pull Request em ' + $('Consolidar').first().json.repo + ': ' + String((($('Abrir PR em rascunho').first().json.error || {}).message) || $('Abrir PR em rascunho').first().json.message || 'motivo desconhecido').slice(0, 200) + '. ' + ($json.error ? 'Não consegui apagar a branch ' + $('Consolidar').first().json.branch + '; apague à mão. ' : 'Apaguei a branch ' + $('Consolidar').first().json.branch + ' para não deixar lixo. ') + 'Achados descartados com a branch: ' + String($('Consolidar').first().json.corpo || '').replace(/\\s+/g, ' ').slice(0, 450)).slice(0, 900), group: 'studio' }) }}",
     "options": {
      "timeout": 30000
     }
@@ -685,7 +685,7 @@
     },
     "sendBody": true,
     "specifyBody": "json",
-    "jsonBody": "={{ JSON.stringify({ device_key: '__BARK_KEY__', title: $json.titulo, body: String($json.motivo).slice(0, 900), group: 'heimdall' }) }}",
+    "jsonBody": "={{ JSON.stringify({ device_key: '__BARK_KEY__', title: $json.titulo, body: String($json.motivo).slice(0, 900), group: 'studio' }) }}",
     "options": {
      "timeout": 30000
     }
@@ -714,7 +714,7 @@
     },
     "sendBody": true,
     "specifyBody": "json",
-    "jsonBody": "={{ JSON.stringify({ device_key: '__BARK_KEY__', title: $json.titulo, body: String($json.motivo).slice(0, 900), group: 'heimdall' }) }}",
+    "jsonBody": "={{ JSON.stringify({ device_key: '__BARK_KEY__', title: $json.titulo, body: String($json.motivo).slice(0, 900), group: 'studio' }) }}",
     "options": {
      "timeout": 30000
     }
@@ -743,7 +743,7 @@
     },
     "sendBody": true,
     "specifyBody": "json",
-    "jsonBody": "={{ JSON.stringify({ device_key: '__BARK_KEY__', title: $json.titulo, body: String($json.motivo).slice(0, 900), group: 'heimdall' }) }}",
+    "jsonBody": "={{ JSON.stringify({ device_key: '__BARK_KEY__', title: $json.titulo, body: String($json.motivo).slice(0, 900), group: 'studio' }) }}",
     "options": {
      "timeout": 30000
     }
@@ -823,7 +823,7 @@
     },
     "sendBody": true,
     "specifyBody": "json",
-    "jsonBody": "={{ JSON.stringify({ title: 'PR em rascunho aberto', body: String($('Consolidar').first().json.titulo + ' (' + $('Consolidar').first().json.repo + ')').slice(0, 900), group: 'heimdall', url: $json.html_url }) }}",
+    "jsonBody": "={{ JSON.stringify({ title: 'PR em rascunho aberto', body: String($('Consolidar').first().json.titulo + ' (' + $('Consolidar').first().json.repo + ')').slice(0, 900), group: 'studio', url: $json.html_url }) }}",
     "options": {
      "timeout": 30000
     }
@@ -857,7 +857,7 @@
     },
     "sendBody": true,
     "specifyBody": "json",
-    "jsonBody": "={{ JSON.stringify({ title: 'GitOps: o PR não abriu, branch apagada', body: String('O GitHub recusou abrir o Pull Request em ' + $('Consolidar').first().json.repo + ': ' + String((($('Abrir PR em rascunho').first().json.error || {}).message) || $('Abrir PR em rascunho').first().json.message || 'motivo desconhecido').slice(0, 200) + '. ' + ($json.error ? 'Não consegui apagar a branch ' + $('Consolidar').first().json.branch + '; apague à mão. ' : 'Apaguei a branch ' + $('Consolidar').first().json.branch + ' para não deixar lixo. ') + 'Achados descartados com a branch: ' + String($('Consolidar').first().json.corpo || '').replace(/\\s+/g, ' ').slice(0, 450)).slice(0, 900), group: 'heimdall' }) }}",
+    "jsonBody": "={{ JSON.stringify({ title: 'GitOps: o PR não abriu, branch apagada', body: String('O GitHub recusou abrir o Pull Request em ' + $('Consolidar').first().json.repo + ': ' + String((($('Abrir PR em rascunho').first().json.error || {}).message) || $('Abrir PR em rascunho').first().json.message || 'motivo desconhecido').slice(0, 200) + '. ' + ($json.error ? 'Não consegui apagar a branch ' + $('Consolidar').first().json.branch + '; apague à mão. ' : 'Apaguei a branch ' + $('Consolidar').first().json.branch + ' para não deixar lixo. ') + 'Achados descartados com a branch: ' + String($('Consolidar').first().json.corpo || '').replace(/\\s+/g, ' ').slice(0, 450)).slice(0, 900), group: 'studio' }) }}",
     "options": {
      "timeout": 30000
     }
@@ -891,7 +891,7 @@
     },
     "sendBody": true,
     "specifyBody": "json",
-    "jsonBody": "={{ JSON.stringify({ title: $json.titulo, body: String($json.motivo).slice(0, 900), group: 'heimdall' }) }}",
+    "jsonBody": "={{ JSON.stringify({ title: $json.titulo, body: String($json.motivo).slice(0, 900), group: 'studio' }) }}",
     "options": {
      "timeout": 30000
     }
@@ -925,7 +925,7 @@
     },
     "sendBody": true,
     "specifyBody": "json",
-    "jsonBody": "={{ JSON.stringify({ title: $json.titulo, body: String($json.motivo).slice(0, 900), group: 'heimdall' }) }}",
+    "jsonBody": "={{ JSON.stringify({ title: $json.titulo, body: String($json.motivo).slice(0, 900), group: 'studio' }) }}",
     "options": {
      "timeout": 30000
     }
@@ -959,7 +959,7 @@
     },
     "sendBody": true,
     "specifyBody": "json",
-    "jsonBody": "={{ JSON.stringify({ title: $json.titulo, body: String($json.motivo).slice(0, 900), group: 'heimdall' }) }}",
+    "jsonBody": "={{ JSON.stringify({ title: $json.titulo, body: String($json.motivo).slice(0, 900), group: 'studio' }) }}",
     "options": {
      "timeout": 30000
     }
