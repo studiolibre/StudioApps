@@ -159,8 +159,9 @@ confere("conectar conta mostra a conta e nunca a senha", s == 303 and "ana@gmail
 s, _, r = req("POST", "/ajustes/fontes/correio", {"csrf": csrf, "rotina_tipo": "palavra", "rotina_palavra": "fatura", "rotina_nome": "Faturas"}, tk)
 h = req("GET", "/ajustes/fontes/correio", tk)[1]
 confere("adicionar rotina por tipo aparece na lista", s == 303 and "Faturas" in h and "Remover a rotina Faturas" in h, h[-300:])
-s, h, _ = req("POST", "/ajustes/fontes/correio", {"csrf": csrf, "rotina_tipo": "remetente", "rotina_de": ""}, tk)
-confere("erro volta com botão para a página anterior", s == 400 and "Voltar à página anterior" in h and 'action="/ajustes/fontes/correio"' in h, (s, h[h.find("Voltar")-300:h.find("Voltar")+100]))
+s, _, r = req("POST", "/ajustes/fontes/correio", {"csrf": csrf, "rotina_tipo": "remetente", "rotina_de": ""}, tk)
+h = req("GET", "/ajustes/fontes/correio", tk)[1]
+confere("erro volta à tela de onde a ação partiu, com o aviso em região ativa", s == 303 and r.getheader("Location") == "/ajustes/fontes/correio" and 'role="alert"' in h and "Informe o remetente" in h and 'id="aviso-pagina"' in h and 'id="aviso-pagina" tabindex' not in h, (s, r.getheader("Location")))
 s, _, _ = req("POST", "/ajustes/fontes/correio/remover", {"csrf": csrf, "id": __import__("studio_correio").contas()[0]["id"]}, tk)
 confere("remover conta", s == 303 and not __import__("studio_correio").contas())
 s, h, _ = req("GET", "/ajustes/ajuda", tk)

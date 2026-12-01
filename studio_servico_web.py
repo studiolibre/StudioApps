@@ -135,7 +135,7 @@ class Ctx:
             return ""
         self.sess["flash"] = None
         tipo, texto = f
-        return f'<p id="aviso-pagina" tabindex="-1" class="{"erro" if tipo == "erro" else "ok"}" role="{"alert" if tipo == "erro" else "status"}">{e(texto)}</p>'
+        return f'<p id="aviso-pagina" class="{"erro" if tipo == "erro" else "ok"}" role="{"alert" if tipo == "erro" else "status"}">{e(texto)}</p>'
 
     def flash(self, tipo: str, texto: str) -> None:
         self.sess["flash"] = (tipo, texto)
@@ -309,10 +309,15 @@ def criar_manipulador(cfg: Config, hosts_ok: set):
                         sess["atual"] = self.path
                         self._get(rota, q, sess)
             except cfg.erro as ex:
+                if metodo == "POST" and sess:   # o erro aparece na própria tela de onde a ação partiu, como aviso, sem página à parte
+                    sess["flash"] = ("erro", str(ex))
+                    volta = sess.get("atual", "")
+                    self._ir(volta if volta.startswith("/") and not volta.startswith("//") else cfg.abas[0][1][0][0])
+                    return
                 volta = (sess or {}).get("atual", "") if sess else ""
                 if not volta.startswith("/") or volta.startswith("//"):
                     volta = cfg.abas[0][1][0][0]
-                self._pagina(400, "Não foi possível", f'<p id="aviso-pagina" tabindex="-1" class="erro" role="alert">{e(ex)}</p><p>{design.botao(volta, "Voltar à página anterior")}</p>', sess)
+                self._pagina(400, "Não foi possível", f'<p id="aviso-pagina" class="erro" role="alert">{e(ex)}</p><p>{design.botao(volta, "Voltar à página anterior")}</p>', sess)
             except Exception as ex:  # noqa: BLE001
                 sys.stderr.write(f"{time.strftime('%H:%M:%S')} erro em {rota}: {type(ex).__name__}: {str(ex)[:200]}\n")
                 self._pagina(500, "Erro", '<p class="erro" role="alert">Não consegui abrir esta página.</p>', sess)

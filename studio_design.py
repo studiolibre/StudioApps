@@ -247,7 +247,7 @@ def com_abas(itens: list, atual: str, conteudo: str, foco: bool = True) -> str:
 def script(extra: str = "") -> str:
     """<script> com as abas (setas, Home, End e Option+Shift+número) e `extra`, com um nonce novo. Use `csp()` ao enviar a página."""
     import secrets
-    return f'<script nonce="{secrets.token_urlsafe(16)}">{SCRIPT_ABAS}{SCRIPT_DETALHES}{SCRIPT_PERGUNTAR}{SCRIPT_ALTERNA}{extra}{SCRIPT_AVISO}</script>'
+    return f'<script nonce="{secrets.token_urlsafe(16)}">{SCRIPT_ABAS}{SCRIPT_DETALHES}{SCRIPT_PERGUNTAR}{SCRIPT_ALTERNA}{SCRIPT_LINKS}{extra}{SCRIPT_AVISO}</script>'
 
 
 def csp(base: str, corpo: bytes, conectar: bool = True) -> str:
@@ -315,10 +315,32 @@ SCRIPT_ALTERNA = r"""
 SCRIPT_AVISO = r"""
 (function () {
   var a = document.getElementById('aviso-pagina');
-  if (a) { setTimeout(function () { a.focus(); }, 0); }
+  if (!a) { return; }
+  var t = a.textContent;   // o aviso vem na página; é reescrito logo depois para a região ativa (aria-live) ser lida, sem tirar o foco de onde o usuário está
+  a.textContent = '';
+  setTimeout(function () { a.textContent = t; }, 150);
+  var ps = document.querySelectorAll('[role=tabpanel]');   // o foco volta ao painel da aba de onde a ação partiu (o mais interno, se houver subabas)
+  var p = ps.length ? ps[ps.length - 1] : document.getElementById('principal');
+  if (p) { if (!p.hasAttribute('tabindex')) { p.setAttribute('tabindex', '-1'); } p.focus(); }
 })();
 """
-"""Depois de uma ação (salvar, remover), leva o foco ao aviso do resultado, para o leitor de tela lê-lo e o teclado seguir dali."""
+"""Depois de uma ação (salvar, remover) o aviso do resultado é lido pela região ativa (aria-live) e o foco vai ao painel da aba da ação, nunca ao aviso."""
+
+SCRIPT_LINKS = r"""
+(function () {
+  function marcar(raiz) {
+    Array.prototype.forEach.call(raiz.querySelectorAll('a[href]:not([tabindex])'), function (a) { if (a.getAttribute('role') !== 'tab') { a.setAttribute('tabindex', '0'); } });
+  }
+  marcar(document);
+  new MutationObserver(function (ms) {
+    ms.forEach(function (m) { Array.prototype.forEach.call(m.addedNodes, function (n) { if (n.nodeType === 1) {
+      if (n.matches && n.matches('a[href]:not([tabindex])') && n.getAttribute('role') !== 'tab') { n.setAttribute('tabindex', '0'); }
+      marcar(n);
+    } }); });
+  }).observe(document.body, {childList: true, subtree: true});
+})();
+"""
+"""Todo link entra na ordem do Tab, como manda o HTML5. O Safari, por padrão, pula links no Tab; o tabindex=0 explícito o faz parar neles. Links das abas (role=tab) seguem a regra das setas."""
 
 SCRIPT_DETALHES = r"""
 document.addEventListener('keydown', function (ev) {
