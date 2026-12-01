@@ -1188,7 +1188,7 @@ class News(nuvem.ManipuladorBase):
             self._get(rota, q, sess)
         except Exception as ex:  # noqa: BLE001
             sys.stderr.write(f"{time.strftime('%H:%M:%S')} erro em {rota.split('/')[1] if rota.startswith('/rss/') else rota}: {type(ex).__name__}: {str(ex)[:200]}\n")
-            self._pagina(500, "Erro", '<p class="erro" role="alert">Não consegui abrir esta página.</p><p><a href="/">Voltar</a></p>', sess)
+            self._pagina(500, *design.erro_pagina(500, "/", "Ver as notícias", (sess or {}).get("atual") or self.path), sess)
 
     def _rss(self, rota: str) -> None:
         ip = self._ip()
@@ -1252,7 +1252,7 @@ class News(nuvem.ManipuladorBase):
             import studio_ajuda
             self._pagina(200, "Ajuda", studio_ajuda.ajuda_do_servico("news", design.base_ajuda()), sess)
         else:
-            self._pagina(404, "Não encontrei", '<p>Esta página não existe.</p><p><a href="/">Voltar às notícias</a></p>', sess)
+            self._pagina(404, *design.erro_pagina(404, "/", "Ver as notícias"), sess)
 
 
 # ----------------------------------------------------------------------------------------

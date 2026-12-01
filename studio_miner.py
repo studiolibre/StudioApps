@@ -72,9 +72,9 @@ def _pendentes(ctx, area: str) -> tuple:
     nome = dados.AREAS[area][0]
     itens = dados.pendentes(area)
     if not dados.AREAS[area][1]:
-        corpo = "<p>Nenhum acompanhamento ativo nesta área.</p>"
+        corpo = "<p>Nenhum acompanhamento ativo nesta área. Ative uma fonte em Ajustes, Fontes.</p>"
     elif not itens:
-        corpo = "<p>Nenhum item pendente.</p>"
+        corpo = "<p>Nenhum item pendente. Novas ocorrências das fontes ativas aparecem aqui.</p>"
     else:
         corpo = "".join(_item(it, ctx.csrf, "/" + area) for it in itens)
     return f"{nome}: pendentes", corpo

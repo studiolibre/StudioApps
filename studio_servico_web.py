@@ -327,7 +327,7 @@ def criar_manipulador(cfg: Config, hosts_ok: set):
                 self._pagina(400, "Não foi possível", f'<p id="aviso-pagina" class="erro" role="alert">{e(ex)}</p><p>{design.botao(volta, "Voltar à página anterior")}</p>', sess)
             except Exception as ex:  # noqa: BLE001
                 sys.stderr.write(f"{time.strftime('%H:%M:%S')} erro em {rota}: {type(ex).__name__}: {str(ex)[:200]}\n")
-                self._pagina(500, "Erro", '<p class="erro" role="alert">Não consegui abrir esta página.</p>', sess)
+                self._pagina(500, *design.erro_pagina(500, cfg.abas[0][1][0][0], "Ir ao início", (sess or {}).get("atual") or self.path), sess)
 
         def _entrar(self, metodo: str) -> None:
             if metodo == "GET":
@@ -373,7 +373,7 @@ def criar_manipulador(cfg: Config, hosts_ok: set):
                 return
             func = cfg.get.get(rota)
             if not func:
-                self._pagina(404, "Página não encontrada", f'<p>Esta página não existe.</p><p>{design.botao(cfg.abas[0][1][0][0], "Voltar ao início")}</p>', sess, rota)
+                self._pagina(404, *design.erro_pagina(404, cfg.abas[0][1][0][0]), sess, rota)
                 return
             r = func(ctx)
             if isinstance(r, Arquivo):

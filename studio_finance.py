@@ -298,9 +298,9 @@ def pg_resumo(mes: str, visao: str = "") -> tuple:
         var = "sem gasto no mês anterior" if c["variacao"] is None else (f'{c["variacao"]:+d}%' if c["variacao"] else "igual")
         elo = "/transacoes?produto=fatura_sem&amp;mes=todos" if c["categoria"] == fn.SEM_FATURA else f'/transacoes?mes={e(mes)}&amp;cat={e(c["categoria"])}'
         linhas.append([f'<a href="{elo}">{e(c["categoria"])}</a>', e(fn.brl(c["total"])), f'{c["pct"]:.1f}%'.replace(".", ","), e(var)])
-    corpo.append("<h2>Gastos por categoria</h2>" + (tabela(f"Gastos por categoria em {fn.nome_mes(mes)}", ["Categoria", "Total", "Parte das despesas", "Variação sobre o mês anterior"], linhas, {1, 2}) if linhas else "<p>Sem despesas neste mês.</p>"))
+    corpo.append("<h2>Gastos por categoria</h2>" + (tabela(f"Gastos por categoria em {fn.nome_mes(mes)}", ["Categoria", "Total", "Parte das despesas", "Variação sobre o mês anterior"], linhas, {1, 2}) if linhas else "<p>Sem despesas neste mês. Importe um extrato em Importar ou escolha outro mês.</p>"))
     mx = [[e(fn.data_br(m["data"])), e(m["descricao"]), e(m["categoria"]), e(fn.brl(-m["valor"])), e(m["conta"])] for m in r["maiores"]]
-    corpo.append("<h2>Maiores gastos</h2>" + (tabela(f"Dez maiores gastos de {fn.nome_mes(mes)}", ["Data", "Descrição", "Categoria", "Valor", "Conta"], mx, {3}) if mx else "<p>Sem despesas neste mês.</p>"))
+    corpo.append("<h2>Maiores gastos</h2>" + (tabela(f"Dez maiores gastos de {fn.nome_mes(mes)}", ["Data", "Descrição", "Categoria", "Valor", "Conta"], mx, {3}) if mx else "<p>Sem despesas neste mês. Importe um extrato em Importar ou escolha outro mês.</p>"))
     return "Visão geral", "".join(corpo)
 
 
@@ -712,7 +712,7 @@ def pg_boletos(sess: dict) -> tuple:
         pass
     lista = fb.listar(banco(), incluir_pagos=True)
     if not lista:
-        corpo.append("<p>Nenhum boleto registrado ainda.</p>")
+        corpo.append("<p>Nenhum boleto registrado. Informe a linha digitável acima para registrar o primeiro.</p>")
         return "Boletos", "".join(corpo) + _bloco_pessoas(csrf)
     totais = {}
     for b in lista:
@@ -922,7 +922,7 @@ class Finance(nuvem.ManipuladorBase):
             self._ir(_volta_de_erro(rota))
         except Exception as ex:  # noqa: BLE001
             sys.stderr.write(f"{time.strftime('%H:%M:%S')} erro em {rota}: {type(ex).__name__}: {str(ex)[:200]}\n")
-            self._enviar(500, pagina("Erro", '<p class="erro" role="alert">Não consegui abrir esta página.</p><p><a href="/">Voltar</a></p>', sess))
+            self._enviar(500, pagina(*design.erro_pagina(500, "/", "Ir à visão geral", (sess or {}).get("atual") or self.path), sess))
 
     def _get(self, rota: str, q: dict, sess: dict) -> None:
         sess["atual"] = self.path
@@ -965,7 +965,7 @@ class Finance(nuvem.ManipuladorBase):
         elif hfp.eh_rota_get(rota):
             r = hfp.get(banco(), rota, q, sess, DIR_DADOS)
             if not r:
-                self._enviar(404, pagina("Não encontrei", '<p><a href="/importar">Voltar para Importar</a></p>', sess))
+                self._enviar(404, pagina(*design.erro_pagina(404, "/importar", "Ir para Importar", detalhe="Este item não existe ou já foi removido."), sess))
                 return
             titulo, corpo = r
         elif rota == "/exportar.csv":
@@ -976,7 +976,7 @@ class Finance(nuvem.ManipuladorBase):
             m = re.fullmatch(r"/transacao/(\d{1,9})", rota)
             r = pg_transacao(int(m.group(1)), sess) if m else None
             if not r:
-                self._enviar(404, pagina("Não encontrei", '<p><a href="/">Voltar ao resumo</a></p>', sess))
+                self._enviar(404, pagina(*design.erro_pagina(404, "/", "Ir à visão geral"), sess))
                 return
             titulo, corpo = r
         self._enviar(200, pagina(titulo, corpo, sess))

@@ -784,7 +784,7 @@ class Painel(nuvem.ManipuladorBase):
                     return
                 funcao = ROTAS.get(rota)
                 if not funcao:
-                    self._enviar(404, pagina("Não encontrei", '<p>Esta página não existe.</p><p><a href="/">Voltar à visão geral</a></p>', sess))
+                    self._enviar(404, pagina(*design.erro_pagina(404, "/", "Ir à visão geral"), sess))
                     return
                 q["_csrf"] = [sess["csrf"]]
                 q["_dono"] = ["1" if pessoa == "dono" else "0"]
@@ -797,7 +797,7 @@ class Painel(nuvem.ManipuladorBase):
                 self._enviar(200, pagina(titulo, corpo, sess, rota, recarregar))
         except Exception as ex:  # noqa: BLE001
             sys.stderr.write(f"{time.strftime('%H:%M:%S')} erro em {rota}: {type(ex).__name__}: {str(ex)[:200]}\n")
-            self._enviar(500, pagina("Erro", '<p class="erro" role="alert">Não consegui abrir esta página.</p><p><a href="/">Voltar</a></p>', sess))
+            self._enviar(500, pagina(*design.erro_pagina(500, "/", "Ir à visão geral", (sess or {}).get("atual") or self.path), sess))
 
     def _entrar(self, metodo: str) -> None:
         if metodo == "GET":

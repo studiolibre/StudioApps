@@ -461,7 +461,7 @@ class Jogos(nuvem.ManipuladorBase):
             self._enviar(200, pagina(r[0], r[1], sess, scripts_=r[2], atual=aba_do_jogo(m.group(1))))
         except Exception as ex:  # noqa: BLE001
             sys.stderr.write(f"{time.strftime('%H:%M:%S')} erro em {rota}: {type(ex).__name__}: {str(ex)[:200]}\n")
-            self._enviar(500, pagina("Erro", '<p class="erro" role="alert">Não consegui abrir esta página.</p><p><a href="/">Voltar</a></p>', sess))
+            self._enviar(500, pagina(*design.erro_pagina(500, "/", "Ver todos os jogos", (sess or {}).get("atual") or self.path), sess))
 
     def _entrar(self, metodo: str) -> None:
         if metodo == "GET":

@@ -715,7 +715,7 @@ class Learn(nuvem.ManipuladorBase):
             self._pagina(400, "Não foi possível", f'<p class="erro" role="alert">{e(ex)}</p><p>{design.botao("/", "Voltar ao início")}</p>', sess)
         except Exception as ex:  # noqa: BLE001
             sys.stderr.write(f"{time.strftime('%H:%M:%S')} erro em {rota}: {type(ex).__name__}: {str(ex)[:200]}\n")
-            self._pagina(500, "Erro", '<p class="erro" role="alert">Não consegui abrir esta página.</p>', sess)
+            self._pagina(500, *design.erro_pagina(500, "/", "Ir ao início", (sess or {}).get("atual") or self.path), sess)
 
     def _entrar(self, metodo: str) -> None:
         if metodo == "GET":
@@ -816,7 +816,7 @@ class Learn(nuvem.ManipuladorBase):
         elif rota == "/tipos":
             self._pagina(200, "Tipos de estudo", pg_tipos(sess), sess)
         else:
-            self._pagina(404, "Não encontrei", '<p>Esta página não existe.</p><p><a href="/">Voltar ao início</a></p>', sess)
+            self._pagina(404, *design.erro_pagina(404), sess)
 
     def _post(self, rota: str, token: str, sess: dict) -> None:
         if rota == "/licao/voz":

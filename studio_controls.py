@@ -515,7 +515,7 @@ def pg_usuarios(q: dict, sess: dict) -> tuple:
                       f'<form class="linha" method="post" action="/usuarios/remover" data-confirma="Remover {e(em)}? A pessoa perde o acesso."><input type="hidden" name="csrf" value="{csrf}"><input type="hidden" name="email" value="{e(em)}">'
                       f'<button type="submit" aria-label="Remover {e(em)}">Remover</button></form></td></tr>')
     tabela = ('<table><caption>Convidados e os serviços a que têm acesso</caption><thead><tr><th scope="col">E-mail</th><th scope="col">Serviços</th><th scope="col">Ação</th></tr></thead><tbody>'
-              + "".join(linhas) + "</tbody></table>") if linhas else "<p>Nenhum convidado ainda.</p>"
+              + "".join(linhas) + "</tbody></table>") if linhas else "<p>Nenhum convidado. Adicione um e-mail acima para dar acesso.</p>"
     caixas = "".join(f'<label><input type="checkbox" name="servico" value="{k}"> {e(v[0])}</label> ' for k, v in usuarios.SERVICOS.items() if v[3])
     falta = usuarios.configurado()
     if falta:
@@ -573,7 +573,7 @@ def pg_nuvem(q: dict, sess: dict) -> tuple:
                   f'<th scope="col">Limite</th><th scope="col">Situação</th></tr></thead><tbody>{linhas}</tbody></table>'
                   f'<p>O teto combinado do projeto é US$ {est["teto"]:.0f} por mês. O valor já gasto no mês está no painel de faturamento da Cloudflare; aqui aparece só a situação de cada limite.</p>')
     else:
-        gastos = '<h2>Limites de gasto</h2><p role="status">' + e(g.get("erro", "Nenhum limite encontrado. Rode ./scripts/limites_gasto_cloudflare.sh.")) + "</p>"
+        gastos = '<h2>Limites de gasto</h2><p role="status">' + e(g.get("erro", "Nenhum limite de gasto encontrado na Cloudflare.")) + "</p>"
     c = est.get("consumo", {})
     if c.get("ok"):
         usd = lambda v: "US$ " + f"{v:.2f}".replace(".", ",")  # noqa: E731
@@ -1175,7 +1175,7 @@ class Painel(nuvem.ManipuladorBase):
                 return
             funcao = ROTAS.get(rota)
             if not funcao:
-                self._enviar(404, pagina("Não encontrei", '<p>Esta página não existe.</p><p><a href="/">Voltar à visão geral</a></p>', sess))
+                self._enviar(404, pagina(*design.erro_pagina(404, "/", "Ir à visão geral"), sess))
                 return
             titulo, corpo = funcao(q, sess)
             nonce = secrets.token_urlsafe(16)
@@ -1187,7 +1187,7 @@ class Painel(nuvem.ManipuladorBase):
             if ajax:
                 self._json(500, {"erro": "Erro interno."})
             else:
-                self._enviar(500, pagina("Erro", '<p class="erro" role="alert">Não consegui abrir esta página.</p><p><a href="/">Voltar</a></p>', sess))
+                self._enviar(500, pagina(*design.erro_pagina(500, "/", "Ir à visão geral", (sess or {}).get("atual") or self.path), sess))
 
     # ---------------------------------------------------------------- ações (POST)
     def _acao(self, rota: str, sess: dict, token: str, ajax: bool) -> None:

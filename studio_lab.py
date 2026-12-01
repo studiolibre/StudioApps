@@ -594,7 +594,7 @@ def pg_s3(sess: dict) -> str:
                    f'<label class="linha"><input type="checkbox" name="esvaziar" value="1"> esvaziar antes</label> '
                    f'<button type="submit">Apagar bucket {e(n)}</button></form></td></tr>')
     tabela = (f'<table><caption>Buckets ({len(buckets)})</caption><thead><tr><th scope="col">Nome</th><th scope="col">Criado em</th><th scope="col">Ações</th></tr></thead>'
-              f'<tbody>{linhas or "<tr><td colspan=3>Nenhum bucket ainda.</td></tr>"}</tbody></table>')
+              f'<tbody>{linhas or "<tr><td colspan=3>Nenhum bucket. Use o formulário desta tela.</td></tr>"}</tbody></table>')
     form = (f'<h2>Criar bucket</h2><form method="post" action="/s3/criar">{csrf(sess)}<label for="nb">Nome (letras minúsculas, números, ponto e hífen; 3 a 63 caracteres)</label>'
             '<input id="nb" name="bucket" type="text" required><button type="submit">Criar bucket</button></form>')
     return tabela + form
@@ -650,7 +650,7 @@ def pg_lambda(sess: dict, resultado: str = "") -> str:
                    f'<form class="linha" method="post" action="/lambda/apagar" data-confirma="Apagar a função {e(n)}? Não é possível desfazer.">{csrf(sess)}<input type="hidden" name="nome" value="{e(n)}">'
                    f'<button type="submit">Apagar {e(n)}</button></form></td></tr>')
     tabela = (f'<table><caption>Funções ({len(fns)})</caption><thead><tr><th scope="col">Nome</th><th scope="col">Runtime</th><th scope="col">Handler</th>'
-              f'<th scope="col">Modificada em</th><th scope="col">Ações</th></tr></thead><tbody>{linhas or "<tr><td colspan=5>Nenhuma função ainda.</td></tr>"}</tbody></table>')
+              f'<th scope="col">Modificada em</th><th scope="col">Ações</th></tr></thead><tbody>{linhas or "<tr><td colspan=5>Nenhuma função. Use o formulário desta tela.</td></tr>"}</tbody></table>')
     nota = ('<p class="nota">As funções executam em contêineres do Docker, que o LocalStack controla. Na primeira execução de cada runtime o Docker baixa a imagem, '
             'o que pode demorar. Para desligar a execução: STUDIO_LOCALSTACK_DOCKER=0 no .env.</p>')
     opcoes = "".join(f'<option value="{e(f["FunctionName"])}">{e(f["FunctionName"])}</option>' for f in fns)
@@ -738,7 +738,7 @@ def pg_glue(sess: dict) -> str:
         f'<tr><td><a href="/glue/tabelas?{urlencode({"banco": b["Name"]})}">{e(b["Name"])}</a></td><td>'
         f'{_botao(sess, "/glue/banco/apagar", {"nome": b["Name"]}, "Apagar banco " + b["Name"])}</td></tr>' for b in bancos)
     t_bancos = (f'<table><caption>Bancos de dados ({len(bancos)})</caption><thead><tr><th scope="col">Nome (abre as tabelas)</th><th scope="col">Ações</th></tr></thead>'
-                f'<tbody>{linhas or "<tr><td colspan=2>Nenhum banco ainda.</td></tr>"}</tbody></table>')
+                f'<tbody>{linhas or "<tr><td colspan=2>Nenhum banco. Use o formulário desta tela.</td></tr>"}</tbody></table>')
     f_banco = (f'<h2>Criar banco de dados</h2><form method="post" action="/glue/banco/criar">{csrf(sess)}'
                '<label for="gb">Nome (minúsculas, números e sublinhado)</label><input id="gb" name="nome" type="text" required>'
                '<button type="submit">Criar banco</button></form>')
@@ -752,7 +752,7 @@ def pg_glue(sess: dict) -> str:
                f'{_botao(sess, "/glue/crawler/iniciar", {"nome": n}, "Executar " + n)} {_botao(sess, "/glue/crawler/apagar", {"nome": n}, "Apagar " + n)}</td></tr>')
     t_crawlers = (f'<h2>Crawlers</h2><table><caption>Crawlers ({len(crawlers)})</caption><thead><tr><th scope="col">Nome</th><th scope="col">Banco</th>'
                   f'<th scope="col">Pasta no S3</th><th scope="col">Situação</th><th scope="col">Ações</th></tr></thead>'
-                  f'<tbody>{lc or "<tr><td colspan=5>Nenhum crawler ainda.</td></tr>"}</tbody></table>')
+                  f'<tbody>{lc or "<tr><td colspan=5>Nenhum crawler. Use o formulário desta tela.</td></tr>"}</tbody></table>')
     opcoes = "".join(f'<option value="{e(b["Name"])}">{e(b["Name"])}</option>' for b in bancos)
     f_crawler = (f'<h3>Criar crawler</h3><form method="post" action="/glue/crawler/criar">{csrf(sess)}<label for="cn">Nome</label><input id="cn" name="nome" type="text" required>'
                  f'<label for="cb">Banco onde as tabelas serão criadas</label><select id="cb" name="banco" required>{opcoes}</select>'
@@ -770,7 +770,7 @@ def pg_glue(sess: dict) -> str:
         lj += (f'<tr><td>{e(n)}</td><td>{e(str(j.get("GlueVersion", "")))}</td><td>{e(ultimo)}</td><td>'
                f'{_botao(sess, "/glue/job/iniciar", {"nome": n}, "Executar " + n)} {_botao(sess, "/glue/job/apagar", {"nome": n}, "Apagar " + n)}</td></tr>')
     t_jobs = (f'<h2>Jobs</h2><table><caption>Jobs ({len(jobs)})</caption><thead><tr><th scope="col">Nome</th><th scope="col">Versão do Glue</th>'
-              f'<th scope="col">Última execução</th><th scope="col">Ações</th></tr></thead><tbody>{lj or "<tr><td colspan=4>Nenhum job ainda.</td></tr>"}</tbody></table>')
+              f'<th scope="col">Última execução</th><th scope="col">Ações</th></tr></thead><tbody>{lj or "<tr><td colspan=4>Nenhum job. Use o formulário desta tela.</td></tr>"}</tbody></table>')
     f_job = (f'<h3>Criar job</h3><form method="post" action="/glue/job/criar">{csrf(sess)}<label for="jn">Nome</label><input id="jn" name="nome" type="text" required>'
              '<label for="jv">Versão do Glue</label><select id="jv" name="versao"><option>4.0</option><option>5.0</option></select>'
              f'<label for="jc">Script Python (é guardado no bucket {BUCKET_SCRIPTS}, criado se faltar)</label><textarea id="jc" name="codigo">{e(SCRIPT_GLUE_PADRAO)}</textarea>'
@@ -788,7 +788,7 @@ def pg_glue_tabelas(sess: dict, banco: str) -> str:
                    f'{_botao(sess, "/glue/tabela/apagar", {"banco": banco, "nome": t["Name"]}, "Apagar tabela " + t["Name"])}</td></tr>')
     tabela = (f'<p><a href="/glue">Voltar ao Glue</a></p><table><caption>Tabelas de {e(banco)} ({len(tabelas)})</caption><thead><tr><th scope="col">Nome</th>'
               f'<th scope="col">Colunas</th><th scope="col">Local no S3</th><th scope="col">Formato</th><th scope="col">Ações</th></tr></thead>'
-              f'<tbody>{linhas or "<tr><td colspan=5>Nenhuma tabela ainda.</td></tr>"}</tbody></table>')
+              f'<tbody>{linhas or "<tr><td colspan=5>Nenhuma tabela. Use o formulário desta tela.</td></tr>"}</tbody></table>')
     form = (f'<h2>Criar tabela</h2><form method="post" action="/glue/tabela/criar">{csrf(sess)}<input type="hidden" name="banco" value="{e(banco)}">'
             '<label for="tn">Nome da tabela (minúsculas, números e sublinhado)</label><input id="tn" name="nome" type="text" required>'
             '<label for="tl">Pasta no S3 onde estão os arquivos (como s3://meu-bucket/clientes/)</label><input id="tl" name="local" type="text" required>'

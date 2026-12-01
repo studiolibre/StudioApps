@@ -3,6 +3,7 @@
 Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recurso novo ganha um bloco "## AAAA-MM-DD - título" com itens iniciados por hífen, acima dos anteriores. As páginas do site são geradas deste arquivo.
 
 ## 2026-12-01
+- Todos os serviços: páginas de erro padronizadas (página inexistente leva ao início; falha ao abrir diz para tentar de novo e, se continuar, usar Ajuda e suporte, com o botão Tentar de novo). Ao enviar um formulário, o leitor de tela ouve "Processando, aguarde." (ou "Enviando, aguarde." com arquivo) e um segundo envio é ignorado até a resposta. Listas vazias dizem o que fazer a seguir (Finance, Lab, Controls, Miner), sem instrução de terminal.
 - Studio Hub: em E-mail, o servidor IMAP é detectado pelo endereço (Gmail, Outlook, iCloud, Yahoo, UOL, Zoho); só é preciso informá-lo para outros provedores. Na conexão do iCloud, o Apple ID vem preenchido com o endereço iCloud já conectado em E-mails no Studio Miner.
 - Formulários em todos os serviços: se uma ação dá erro, o que foi digitado volta aos campos (senhas e chaves nunca são guardadas), e o aviso de erro é lido pelo leitor de tela e leva o foco ao formulário.
 - Studio Miner, E-mails: o provedor é detectado pelo endereço (Gmail, Outlook, iCloud, Yahoo, UOL, Zoho); só é preciso escolher manualmente para outros servidores. Em Vazamentos, o endereço de uma conta de e-mail já conectada vem preenchido.
