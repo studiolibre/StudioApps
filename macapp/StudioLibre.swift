@@ -125,6 +125,7 @@ final class JanelaSite: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownload
     init(titulo: String, url: URL) {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = WKWebsiteDataStore.default()
+        config.preferences.tabFocusesLinks = true   // o Tab para em links, como manda o HTML5 (o WKWebView, por padrão, os pula)
         web = WKWebView(frame: .zero, configuration: config)
         janela = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 780),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable],
