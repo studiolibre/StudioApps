@@ -1010,7 +1010,7 @@ def pagina(titulo: str, corpo: str, sess: dict = None, atual: str = "", nonce: s
                  '<button type="submit" id="recarregar" aria-describedby="desc-recarregar" disabled>Recarregar StudioLibre</button> '
                  '<span class="nota" id="desc-recarregar">Sem alterações para carregar.</span></form>')
     rodape = design.rodape(extra, "controls")
-    todo = ((design.SCRIPT_ABAS + design.SCRIPT_DETALHES + design.SCRIPT_SEGREDO + SCRIPT_RECARGA + SCRIPT_SERVICOS + SCRIPT_CONFIG) if sess else "") + script
+    todo = ((design.SCRIPT_PADRAO + design.SCRIPT_SEGREDO + SCRIPT_RECARGA + SCRIPT_SERVICOS + SCRIPT_CONFIG) if sess else "") + script
     js = f'<script nonce="{nonce}">{todo}</script>' if todo and nonce else ""
     return (f'<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
             f'<meta name="robots" content="noindex,nofollow"><title>{e(titulo)} - Controls</title>{nuvem.ICONE}<style>{CSS}</style></head><body><!--email_off-->'

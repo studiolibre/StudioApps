@@ -135,7 +135,7 @@ class Ctx:
             return ""
         self.sess["flash"] = None
         tipo, texto = f
-        return f'<p id="aviso-pagina" class="{"erro" if tipo == "erro" else "ok"}" role="{"alert" if tipo == "erro" else "status"}">{e(texto)}</p>'
+        return f'<p id="aviso-pagina" class="{"erro" if tipo == "erro" else "ok"}" role="{"alert" if tipo == "erro" else "status"}"><!--email_off-->{e(texto)}<!--/email_off--></p>'
 
     def flash(self, tipo: str, texto: str) -> None:
         self.sess["flash"] = (tipo, texto)
@@ -173,7 +173,7 @@ def pagina(cfg: Config, titulo: str, corpo: str, sess: dict = None, rota: str = 
                     conteudo = design.com_abas(itens, atual, conteudo)
         sair = (f'<form class="linha" method="post" action="/sair"><input type="hidden" name="csrf" value="{e(sess["csrf"])}">'
                 '<button type="submit">Sair</button></form>')
-        abas_js = design.SCRIPT_ABAS + design.SCRIPT_DETALHES + design.SCRIPT_PERGUNTAR
+        abas_js = design.SCRIPT_PADRAO
     extra = cfg.script_pagina(rota) if (cfg.script_pagina and sess) else script_publico
     js = f'<script nonce="{e(nonce)}">{abas_js}{extra}</script>' if (abas_js or extra) and nonce else ""
     return (f'<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'

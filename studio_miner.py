@@ -285,7 +285,7 @@ def _aj_fonte(chave: str):
         mod = next((m for m in studio_cidadania.fontes() if m.CHAVE == chave), None)
         corpo = re.sub(r"^\s*<h2[^>]*>.*?</h2>", "", mod.formulario(ctx.csrf), count=1, flags=re.S)   # o título da página já é o nome da fonte
         # o Cloudflare troca endereços de e-mail por "[email protected]": a marca abaixo o impede nesta página
-        return mod.ROTULO, f'<p><a href="/ajustes/fontes">Voltar para Fontes</a></p><!--email_off-->{corpo}<!--/email_off-->'
+        return mod.ROTULO, f'<!--email_off-->{corpo}<!--/email_off--><p><a href="/ajustes/fontes">Voltar para Fontes</a></p>'
     return f
 
 

@@ -232,6 +232,11 @@ confere("remover apaga conta e senha", not cor.contas() and not cid.tem_segredo(
 cor._verificar_login = lambda conta, senha: "recusada"
 confere("senha recusada pelo servidor não salva a conta", _recusa(lambda: cor.salvar({"provedor": "icloud", "usuario": "ana@icloud.com", "senha": "errada"})) and not any(x["usuario"] == "ana@icloud.com" for x in cor.contas()))
 cor._verificar_login = lambda conta, senha: "sem resposta"
+try:
+    cor.salvar({"provedor": "gmail", "usuario": "ana@icloud.com", "senha": "abcdabcdabcdabcd"}); _msg = ""
+except d.ErroMiner as _ex:
+    _msg = str(_ex)
+confere("endereço de outro provedor recebe orientação clara e não grava", "Escolha iCloud" in _msg and not any(x["usuario"] == "ana@icloud.com" for x in cor.contas()), _msg)
 confere("sem rede, a conta é salva com aviso", "não foi possível testar" in cor.salvar({"provedor": "icloud", "usuario": "ana@icloud.com", "senha": "abcdabcdabcdabcd"}))
 cor._verificar_login = lambda conta, senha: ""
 confere("acesso confirmado diz isso", "acesso confirmado" in cor.salvar({"provedor": "icloud", "usuario": "ana@icloud.com", "senha": "abcdabcdabcdabcd"}))

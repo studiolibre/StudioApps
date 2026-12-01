@@ -34,6 +34,8 @@ PROVEDORES = {
     "zoho": ("Zoho", "imap.zoho.com"),
     "outro": ("Outro servidor IMAP", ""),
 }
+DOMINIOS = {"icloud.com": "icloud", "me.com": "icloud", "mac.com": "icloud", "gmail.com": "gmail", "googlemail.com": "gmail", "outlook.com": "outlook",
+            "hotmail.com": "outlook", "live.com": "outlook", "yahoo.com": "yahoo", "yahoo.com.br": "yahoo", "uol.com.br": "uol", "zoho.com": "zoho"}
 MAX_CONTAS, MAX_ROTINAS = 3, 20
 LIMITE_CABECALHOS, LIMITE_CORPO, LIMITE_COMPLETA, JANELA_INICIAL_DIAS = 200, 200_000, 30_000_000, 3
 _CAMPOS = "FROM SUBJECT DATE MESSAGE-ID AUTHENTICATION-RESULTS"
@@ -166,6 +168,10 @@ def salvar(campos: dict) -> str:
     if not re.fullmatch(r"[^@\s]{1,64}@[^@\s]{1,120}|[\w.+-]{2,80}", usuario):
         raise dados.ErroMiner("Informe o endereço de e-mail ou o usuário da conta.")
     servidor = PROVEDORES[prov][1]
+    dominio = usuario.rpartition("@")[2].lower() if "@" in usuario else ""
+    certo = DOMINIOS.get(dominio)
+    if certo and prov != "outro" and certo != prov:
+        raise dados.ErroMiner(f"O endereço {usuario} é do provedor {PROVEDORES[certo][0]}. Escolha {PROVEDORES[certo][0]} em Provedor.")
     if prov == "outro":
         servidor = (campos.get("servidor", "") or "").strip().lower()
         cid.validar_url("https://" + servidor)   # só servidor público
@@ -479,7 +485,7 @@ def formulario(csrf: str) -> str:
     routine = (forms.select("crtipo", "Tipo de rotina", "rotina_tipo", list(TIPOS_ROTINA.items()), switch=True)
                + forms.when(["remetente", "ambos"], forms.field("crde", "Remetente", "rotina_de", help="Endereço ou domínio, como cobranca@empresa.com.br ou empresa.com.br"))
                + forms.when(["palavra", "ambos"], forms.field("crpal", "Palavra no assunto ou no texto", "rotina_palavra"))
-               + forms.field("crnome", "Nome da rotina (opcional)", "rotina_nome"))
+               + forms.field("crnome", "Nome da rotina (opcional)", "rotina_nome", free=True))
     return (
         '<p>O Miner lê só para consultar: não marca como lido, move, apaga nem envia nada. Use uma senha de aplicativo, que você revoga no provedor quando quiser.</p>'
         '<h2>Contas conectadas</h2>' + lists.items(accounts, "Nenhuma conta conectada. Use o formulário abaixo para conectar a primeira.")
