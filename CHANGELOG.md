@@ -2,6 +2,9 @@
 
 Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recurso novo ganha um bloco "## AAAA-MM-DD - título" com itens iniciados por hífen, acima dos anteriores. As páginas do site são geradas deste arquivo.
 
+## 2026-12-01
+- App do Mac: o menu Abrir e a escolha do serviço inicial passam a incluir Miner, Hub e Trading (Notes saiu). Atalhos por ordem alfabética: Chat 1, Controls 2, Finance 3, Games 4, Health 5, Hub 6, Lab 7, Learn 8, Miner 9; Account Command+0.
+
 ## 2026-11-30 - Studio Miner: vazamentos, domínios, veículos, concursos e monitor de páginas
 - Identidade: o Miner consulta, todo dia, se os seus e-mails aparecem em vazamentos de dados conhecidos e avisa cada vazamento novo, com a orientação de proteção. O endereço aparece mascarado no aviso e só é consultado depois da sua confirmação de que é seu.
 - Patrimônio: avisa quando um domínio está perto de vencer (60, 30, 15 e 7 dias, no dia e depois de vencido; ao aceitar, vira evento no Calendário) e quando o preço Fipe de um veículo varia 2% ou mais.
