@@ -90,12 +90,17 @@ def _lista(ctx, rota: str) -> tuple:
     return nome, _tabela(f"{nome}: registros, do mais novo ao mais antigo", ["Data", "Título", "Situação"], linhas)
 
 
+def _sem_ocultar_email(r: tuple) -> tuple:
+    """O Cloudflare troca endereços de e-mail por "[email protected]"; a marca impede isso nas telas do Miner, onde o endereço é o dado."""
+    return (r[0], "<!--email_off-->" + r[1] + "<!--/email_off-->") + tuple(r[2:])
+
+
 def _rota_area(area: str):
-    return lambda ctx: _pendentes(ctx, area)
+    return lambda ctx: _sem_ocultar_email(_pendentes(ctx, area))
 
 
 def _rota_lista(rota: str):
-    return lambda ctx: _lista(ctx, rota)
+    return lambda ctx: _sem_ocultar_email(_lista(ctx, rota))
 
 
 def contexto_perguntar(ctx) -> str:
@@ -203,13 +208,45 @@ def _orientacao_push(ctx) -> str:
             + "".join(linhas) + "</ol>")
 
 
+GRUPOS_FONTES = [
+    ("Identidade", ["vazamentos"]),
+    ("Cidadania", ["dou", "diarios", "legislacao", "licitacoes", "certidoes", "agendamentos", "mni"]),
+    ("Patrimônio", ["patrimonio"]),
+    ("Carreira", ["carreira", "vagas"]),
+    ("Rotina", ["correio", "monitor"]),
+]
+
+
+def _situacao(mod) -> str:
+    import studio_cidadania as sc
+    if not sc.ligada(mod):
+        return "Desligada"
+    return "Ativa" if mod.configurado(sc.cfg(mod.CHAVE)) else "Não configurada"
+
+
 def aj_fontes(ctx) -> tuple:
     import studio_cidadania
+    por_chave = {m.CHAVE: m for m in studio_cidadania.fontes()}
+    usadas = {k for _, ks in GRUPOS_FONTES for k in ks}
+    grupos = GRUPOS_FONTES + ([("Outras", [k for k in por_chave if k not in usadas])] if any(k not in usadas for k in por_chave) else [])
     partes = [_orientacao_push(ctx)]
-    for mod in studio_cidadania.fontes():
-        partes.append(mod.formulario(ctx.csrf))
+    for nome, chaves in grupos:
+        itens = "".join(f'<li><a href="/ajustes/fontes/{k}">{e(por_chave[k].ROTULO)}</a> <span class="meta">{e(_situacao(por_chave[k]))}</span></li>' for k in chaves if k in por_chave)
+        if itens:
+            partes.append(f'<h2>{e(nome)}</h2><ul class="lista-fontes">{itens}</ul>')
     consultar = design.botao_post("/ajustes/fontes/consultar", "Consultar fontes agora", ctx.csrf, None, "Consultar agora todas as fontes do Miner")
     return "Fontes", "".join(partes) + consultar
+
+
+def _aj_fonte(chave: str):
+    def f(ctx) -> tuple:
+        import re
+        import studio_cidadania
+        mod = next((m for m in studio_cidadania.fontes() if m.CHAVE == chave), None)
+        corpo = re.sub(r"^\s*<h2[^>]*>.*?</h2>", "", mod.formulario(ctx.csrf), count=1, flags=re.S)   # o título da página já é o nome da fonte
+        # o Cloudflare troca endereços de e-mail por "[email protected]": a marca abaixo o impede nesta página
+        return mod.ROTULO, f'<p><a href="/ajustes/fontes">Voltar para Fontes</a></p><!--email_off-->{corpo}<!--/email_off-->'
+    return f
 
 
 def _post_fonte(chave: str, acao: str):
@@ -217,7 +254,7 @@ def _post_fonte(chave: str, acao: str):
         import studio_cidadania
         mod = next((m for m in studio_cidadania.fontes() if m.CHAVE == chave), None)
         ctx.flash("ok", getattr(mod, acao)(campos))
-        return "/ajustes/fontes"
+        return f"/ajustes/fontes/{chave}"
     return f
 
 
@@ -263,7 +300,8 @@ def _agendador() -> None:
     threading.Thread(target=laco, name="miner-djen", daemon=True).start()
 
 
-GET = {"/ajustes/perfil": aj_perfil, "/ajustes/cidadania": aj_cidadania, "/ajustes/fontes": aj_fontes}
+GET = {"/ajustes/perfil": aj_perfil, "/ajustes/cidadania": aj_cidadania, "/ajustes/fontes": aj_fontes,
+       **{f"/ajustes/fontes/{k}": _aj_fonte(k) for k in ("correio", "certidoes", "dou", "legislacao", "licitacoes", "diarios", "agendamentos", "mni", "vazamentos", "patrimonio", "carreira", "vagas", "monitor")}}
 for _area in dados.AREAS:
     GET["/" + _area] = _rota_area(_area)
 for _rota in LISTAS:

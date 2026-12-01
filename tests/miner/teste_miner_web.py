@@ -134,23 +134,33 @@ confere("nome inválido: mensagem clara e dados antigos mantidos", s in (303, 40
 dj.executar = lambda: {"ok": True, "mensagem": "Consulta concluída: 0 comunicações, 0 novas."}
 s, _, r = req("POST", "/ajustes/cidadania/consultar", {"csrf": csrf}, tk)
 confere("Consultar agora mostra o resultado", s == 303 and "Consulta concluída" in req("GET", "/ajustes/cidadania", tk)[1])
+import studio_correio as _cor
+_cor._verificar_login = lambda conta, senha: ""   # sem rede nos testes
 s, h, _ = req("GET", "/ajustes/fontes", tk)
-confere("Ajustes Fontes: formulários com label e uma seção por fonte", s == 200 and all(f'id="{i}"' in h for i in ("h-mni", "h-push")) and h.count("<form") >= 6 and "Consultar fontes agora" in h and "Push dos tribunais" in h, h[:300])
-confere("Ajustes Fontes: sem senha na tela", "type=\"password\"" in h and "value=\"segredo" not in h)
+confere("Ajustes Fontes: lista organizada por área, uma linha por fonte, cada uma com a situação", s == 200 and all(f'href="/ajustes/fontes/{k}"' in h for k in ("correio", "mni", "vazamentos", "patrimonio", "carreira", "vagas", "monitor")) and "<h2>Cidadania</h2>" in h and "Não configurada" in h and "Consultar fontes agora" in h and "Push dos tribunais" in h and "<form" not in h.replace('<form class="acao"', "").split("Consultar fontes agora")[0].split("<h2>Identidade")[1], h[:300])
+s, h, _ = req("GET", "/ajustes/fontes/correio", tk)
+confere("fonte abre em página própria com Voltar para Fontes e proteção contra o ocultamento de e-mail do Cloudflare", s == 200 and "Voltar para Fontes" in h and "<!--email_off-->" in h and "<!--/email_off-->" in h and 'id="h-correio"' not in h, h[:200])
+confere("Correio: provedor e tipo de rotina em lista suspensa, campos rotulados e senha oculta", all(f'for="{i}"' in h for i in ("cprov", "cusu", "csen", "crtipo", "crde", "crpal", "crnome")) and 'name="senha" type="password"' in h and "data-alterna" in h and "data-quando" in h, h[:200])
+confere("subaba Fontes continua marcada dentro de uma fonte", 'aria-selected="true"' in h and "Fontes" in h)
 s, _, r = req("POST", "/ajustes/fontes/certidoes", {"csrf": csrf, "tipo": "fgts", "emissao": "20/11/2026", "nome": "Empresa"}, tk)
-h = req("GET", "/ajustes/fontes", tk)[1]
-confere("registrar certidão aparece na tela", s == 303 and r.getheader("Location") == "/ajustes/fontes" and "Certidão registrada." in h and "Empresa" in h, h[-400:])
+h = req("GET", "/ajustes/fontes/certidoes", tk)[1]
+confere("registrar certidão volta à página da fonte e aparece na tela", s == 303 and r.getheader("Location") == "/ajustes/fontes/certidoes" and "Certidão registrada." in h and "Empresa" in h, h[-400:])
 s, _, _ = req("POST", "/ajustes/fontes/certidoes", {"csrf": "x", "tipo": "fgts"}, tk)
 confere("fontes exigem CSRF", s in (400, 403), s)
 s, _, r = req("POST", "/ajustes/fontes/mni", {"csrf": csrf, "tribunais": "tjsp=https://exemplo.com/x", "mni_cpf": "12345678901", "mni_senha": "abc"}, tk)
 confere("MNI recusa domínio fora de jus.br sem erro 500", s in (303, 400, 422), s)
+s, h, _ = req("GET", "/ajustes/fontes/mni", tk)
+confere("sem senha na tela", s == 200 and "type=\"password\"" in h and "value=\"segredo" not in h)
 s, _, r = req("POST", "/ajustes/fontes/legislacao", {"csrf": csrf, "palavras": "licitação", "camara": "1"}, tk)
-confere("salvar legislação", s == 303)
-s, h, _ = req("GET", "/ajustes/fontes", tk)
-confere("Ajustes Fontes traz o Correio com campos rotulados e senha oculta", 'id="h-correio"' in h and all(f'for="{i}"' in h for i in ("cprov", "cusu", "csen", "crde", "crpal", "crnome")) and 'name="senha" type="password"' in h, h[:200])
+confere("salvar legislação", s == 303 and r.getheader("Location") == "/ajustes/fontes/legislacao")
 s, _, r = req("POST", "/ajustes/fontes/correio", {"csrf": csrf, "provedor": "gmail", "usuario": "ana@gmail.com", "senha": "abcdefghijklmnop"}, tk)
-h = req("GET", "/ajustes/fontes", tk)[1]
-confere("conectar conta mostra a conta e nunca a senha", s == 303 and "ana@gmail.com" in h and "abcdefghijklmnop" not in h and "Remover conta" in h, h[-300:])
+h = req("GET", "/ajustes/fontes/correio", tk)[1]
+confere("conectar conta mostra a conta e nunca a senha", s == 303 and "ana@gmail.com" in h and "abcdefghijklmnop" not in h and "Remover a conta ana@gmail.com" in h, h[-300:])
+s, _, r = req("POST", "/ajustes/fontes/correio", {"csrf": csrf, "rotina_tipo": "palavra", "rotina_palavra": "fatura", "rotina_nome": "Faturas"}, tk)
+h = req("GET", "/ajustes/fontes/correio", tk)[1]
+confere("adicionar rotina por tipo aparece na lista", s == 303 and "Faturas" in h and "Remover a rotina Faturas" in h, h[-300:])
+s, h, _ = req("POST", "/ajustes/fontes/correio", {"csrf": csrf, "rotina_tipo": "remetente", "rotina_de": ""}, tk)
+confere("erro volta com botão para a página anterior", s == 400 and "Voltar à página anterior" in h and 'action="/ajustes/fontes/correio"' in h, (s, h[h.find("Voltar")-300:h.find("Voltar")+100]))
 s, _, _ = req("POST", "/ajustes/fontes/correio/remover", {"csrf": csrf, "id": __import__("studio_correio").contas()[0]["id"]}, tk)
 confere("remover conta", s == 303 and not __import__("studio_correio").contas())
 s, h, _ = req("GET", "/ajustes/ajuda", tk)

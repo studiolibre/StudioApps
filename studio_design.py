@@ -247,7 +247,7 @@ def com_abas(itens: list, atual: str, conteudo: str, foco: bool = True) -> str:
 def script(extra: str = "") -> str:
     """<script> com as abas (setas, Home, End e Option+Shift+número) e `extra`, com um nonce novo. Use `csp()` ao enviar a página."""
     import secrets
-    return f'<script nonce="{secrets.token_urlsafe(16)}">{SCRIPT_ABAS}{SCRIPT_DETALHES}{SCRIPT_PERGUNTAR}{extra}{SCRIPT_AVISO}</script>'
+    return f'<script nonce="{secrets.token_urlsafe(16)}">{SCRIPT_ABAS}{SCRIPT_DETALHES}{SCRIPT_PERGUNTAR}{SCRIPT_ALTERNA}{extra}{SCRIPT_AVISO}</script>'
 
 
 def csp(base: str, corpo: bytes, conectar: bool = True) -> str:
@@ -294,6 +294,23 @@ document.addEventListener('click', function (ev) {
   b.textContent = ver ? 'Ocultar' : 'Mostrar';
 });
 """
+
+SCRIPT_ALTERNA = r"""
+(function () {
+  function aplicar(sel) {
+    var f = sel.form; if (!f) { return; }
+    Array.prototype.forEach.call(f.querySelectorAll('[data-quando]'), function (bloco) {
+      var vale = bloco.getAttribute('data-quando').split(' ').indexOf(sel.value) >= 0;
+      bloco.hidden = !vale;
+      Array.prototype.forEach.call(bloco.querySelectorAll('input,select,textarea'), function (c) { c.disabled = !vale; });
+    });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('select[data-alterna]'), function (sel) {
+    aplicar(sel); sel.addEventListener('change', function () { aplicar(sel); });
+  });
+})();
+"""
+"""Lista suspensa (select com data-alterna) que mostra só os campos do tipo escolhido: cada bloco leva data-quando com os valores em que aparece. Sem script, todos os campos ficam visíveis."""
 
 SCRIPT_AVISO = r"""
 (function () {

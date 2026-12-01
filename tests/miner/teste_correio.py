@@ -121,13 +121,13 @@ confere("formulário não mostra a senha", "abcdefgh" not in cor.formulario("tok
 
 # rotinas
 try:
-    cor.salvar({"rotina_de": "xx"})
+    cor.salvar({"rotina_tipo": "remetente", "rotina_de": "xx"})
     confere("rotina inválida é recusada", False)
 except d.ErroMiner:
     confere("rotina inválida é recusada", True)
-cor.salvar({"rotina_de": "cobranca@empresa.com.br", "rotina_palavra": "fatura", "rotina_nome": "Fatura da empresa"})
-confere("rotina repetida é recusada", _recusa(lambda: cor.salvar({"rotina_de": "cobranca@empresa.com.br", "rotina_palavra": "fatura"})))
-confere("rotina aparece com botão de remover", "Remover rotina" in cor.formulario("tok") and "Fatura da empresa" in cor.formulario("tok"))
+cor.salvar({"rotina_tipo": "ambos", "rotina_de": "cobranca@empresa.com.br", "rotina_palavra": "fatura", "rotina_nome": "Fatura da empresa"})
+confere("rotina repetida é recusada", _recusa(lambda: cor.salvar({"rotina_tipo": "ambos", "rotina_de": "cobranca@empresa.com.br", "rotina_palavra": "fatura"})))
+confere("rotina aparece com botão de remover", "Remover a rotina Fatura da empresa" in cor.formulario("tok") and "Avisa sobre e-mails de cobranca@empresa.com.br" in cor.formulario("tok") and "Fatura da empresa" in cor.formulario("tok"))
 
 # leitura
 num = cnj(1234, 2025, 8, 26, 100)
@@ -257,6 +257,11 @@ try:
         confere("Gmail não tenta o nome sem domínio", True)
 finally:
     _im.IMAP4_SSL, cid.validar_url = _orig_ssl, _orig_val
+
+confere("rotina por palavra exige a palavra", _recusa(lambda: cor.salvar({"rotina_tipo": "palavra", "rotina_palavra": ""})))
+confere("rotina por remetente ignora a palavra enviada", bool(cor.salvar({"rotina_tipo": "remetente", "rotina_de": "nova@x.com", "rotina_palavra": "lixo"})) and all(r["palavra"] == "" for r in cid.cfg("correio")["rotinas"] if r["de"] == "nova@x.com"))
+confere("tipo de rotina inválido é recusado", _recusa(lambda: cor.salvar({"rotina_tipo": "x", "rotina_de": "a@b.com"})))
+confere("formulário usa lista suspensa de provedor e de tipo, com campos por tipo", cor.formulario("t").count("data-alterna") == 2 and 'data-quando="outro"' in cor.formulario("t") and 'data-quando="palavra ambos"' in cor.formulario("t"))
 
 print("\nFALHAS:", falhas)
 raise SystemExit(1 if falhas else 0)

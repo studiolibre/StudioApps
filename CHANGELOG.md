@@ -3,6 +3,7 @@
 Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recurso novo ganha um bloco "## AAAA-MM-DD - título" com itens iniciados por hífen, acima dos anteriores. As páginas do site são geradas deste arquivo.
 
 ## 2026-12-01
+- Miner, Ajustes, Fontes: nova organização. A tela lista as fontes por área, cada uma com a situação (Ativa, Não configurada ou Desligada), e cada fonte abre em página própria, com o botão Voltar para Fontes; depois de salvar, você continua na página da fonte. No Correio, as contas ficam numa lista com Remover, o provedor e o tipo de rotina são listas suspensas e cada tipo mostra só os campos dele (remetente, palavra ou os dois), com rótulo claro. Os endereços de e-mail deixam de ser trocados por "[email protected]" nas telas do Miner.
 - Abas: as setas do teclado abrem a aba ao chegar nela, sem precisar confirmar. Páginas de erro trazem o botão Voltar à página anterior, que leva à tela de onde a ação partiu (por exemplo, Fontes), e o foco vai para a mensagem do erro.
 - Miner, Correio: no iCloud o acesso é tentado com o endereço inteiro e, se o servidor recusar, só com a parte antes do @.
 - Todos os serviços: depois de salvar ou remover algo, o foco vai ao aviso do resultado, e o leitor de tela o lê (antes o foco voltava ao começo da página sem aviso).
