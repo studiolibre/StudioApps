@@ -98,8 +98,13 @@ def formulario(csrf: str) -> str:
     from studiolibre_design import forms
     c = cid.cfg(CHAVE)
     est = cid.estado(sys.modules[__name__])
+    try:   # o endereço já conectado em E-mails vem preenchido (o usuário só confirma); sem conta, o campo fica vazio
+        import studio_correio
+        ja = [x["usuario"] for x in studio_correio.contas() if "@" in x.get("usuario", "") and x["usuario"] not in c.get("emails", [])]
+    except Exception:  # noqa: BLE001
+        ja = []
     nova = (forms.hidden(acao="adicionar", lista="emails")
-            + forms.field("vemail", "Seu e-mail", "email", kind="email", required=True, autocomplete="email",
+            + forms.field("vemail", "Seu e-mail", "email", kind="email", required=True, autocomplete="email", value=ja[0] if ja else "",
                           help=f"Até {MAX_EMAILS} endereços. Cada endereço é enviado ao serviço público XposedOrNot só para a consulta.")
             + '<p><input id="vconf" type="checkbox" name="confirmo" value="1" required> <label for="vconf">Confirmo que o endereço é meu.</label></p>')
     return ('<h2 id="h-vazamentos">Vazamentos de dados</h2>'

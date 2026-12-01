@@ -431,7 +431,7 @@ def pagina(titulo: str, corpo: str, sess: dict = None, logado: bool = True) -> b
     if sess and sess.get("flash"):
         tipo, texto = sess["flash"]
         sess["flash"] = None
-        aviso = f'<p id="aviso-pagina" class="{"ok" if tipo == "ok" else "erro"}" role="{"status" if tipo == "ok" else "alert"}">{e(texto)}</p>'
+        aviso = design.aviso_flash(tipo, e(texto))
     nav = sair = scripts = ""
     conteudo = f"<h1>{e(titulo)}</h1>{aviso}{corpo}"
     if logado and sess:

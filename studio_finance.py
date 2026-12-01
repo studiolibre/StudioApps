@@ -193,7 +193,7 @@ def pagina(titulo: str, corpo: str, sess: dict = None) -> bytes:
         f = sess.get("flash")
         if f:
             sess["flash"] = None
-            flash = f'<div class="aviso {"ok" if f[0] == "ok" else ""}" role="status">{e(f[1])}</div>'
+            flash = design.aviso_flash(f[0], e(f[1]))
         interno = f"<h1>{e(titulo)}</h1>{flash}{corpo}{perguntar_html}"
         if em_ajustes:   # tela sem abas de cima: botão para voltar e as subabas dos ajustes
             conteudo = design.com_subabas(grupo[2], sub, interno, "Seções dos Ajustes")

@@ -180,8 +180,7 @@ def aviso(sess: dict) -> str:
         return ""
     sess["flash"] = None
     tipo, texto = f
-    papel = "alert" if tipo == "erro" else "status"
-    return f'<p class="{"erro" if tipo == "erro" else "ok"}" role="{papel}">{e(texto)}</p>'
+    return design.aviso_flash(tipo, e(texto))
 
 
 def pg_entrar(erro: str = "") -> bytes:

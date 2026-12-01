@@ -135,7 +135,7 @@ class Ctx:
             return ""
         self.sess["flash"] = None
         tipo, texto = f
-        return f'<p id="aviso-pagina" class="{"erro" if tipo == "erro" else "ok"}" role="{"alert" if tipo == "erro" else "status"}"><!--email_off-->{e(texto)}<!--/email_off--></p>'
+        return design.aviso_flash(tipo, e(texto))
 
     def flash(self, tipo: str, texto: str) -> None:
         self.sess["flash"] = (tipo, texto)

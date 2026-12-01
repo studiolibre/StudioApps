@@ -162,17 +162,21 @@ def salvar(campos: dict) -> str:
     c = cid.cfg(CHAVE)
     if any(k in campos for k in ("rotina_tipo", "rotina_de", "rotina_palavra", "rotina_nome")):
         return _salvar_rotina(c, campos)
-    prov = campos.get("provedor", "")
-    if prov not in PROVEDORES:
-        raise dados.ErroMiner("Escolha o provedor de e-mail.")
     usuario = (campos.get("usuario", "") or "").strip()
     if not re.fullmatch(r"[^@\s]{1,64}@[^@\s]{1,120}|[\w.+-]{2,80}", usuario):
         raise dados.ErroMiner("Informe o endereço de e-mail ou o usuário da conta.")
-    servidor = PROVEDORES[prov][1]
     dominio = usuario.rpartition("@")[2].lower() if "@" in usuario else ""
     certo = DOMINIOS.get(dominio)
-    if certo and prov != "outro" and certo != prov:
-        raise dados.ErroMiner(f"O endereço {usuario} é do provedor {PROVEDORES[certo][0]}. Escolha {PROVEDORES[certo][0]} em Escolha um provedor.")
+    prov = campos.get("provedor", "") or "auto"
+    if prov == "auto":   # o provedor sai do domínio do endereço: o usuário não precisa informar o que o sistema já sabe
+        if not certo:
+            raise dados.ErroMiner(f"Não reconheci o provedor{' de ' + dominio if dominio else ''}. Escolha Outro servidor IMAP em Escolha um provedor e informe o servidor.")
+        prov = certo
+    elif certo and prov != "outro":
+        prov = certo   # o domínio do endereço manda
+    if prov not in PROVEDORES:
+        raise dados.ErroMiner("Escolha o provedor de e-mail.")
+    servidor = PROVEDORES[prov][1]
     if prov == "outro":
         servidor = (campos.get("servidor", "") or "").strip().lower()
         cid.validar_url("https://" + servidor)   # só servidor público
@@ -479,7 +483,7 @@ def formulario(csrf: str) -> str:
     routines = [lists.item(r["rotulo"], detail=f"Avisa sobre {_descrever_rotina(r)}",
                            actions=lists.remove_button(action + "/remover", csrf, {"rotina": r["id"]}, f'Remover a rotina {r["rotulo"]}', f'Remover a rotina {r["rotulo"]}?'))
                 for r in c.get("rotinas", [])]
-    connect = (forms.select("cprov", "Escolha um provedor", "provedor", [(k, v[0]) for k, v in PROVEDORES.items()], switch=True)
+    connect = (forms.select("cprov", "Escolha um provedor", "provedor", [("auto", "Detectar pelo endereço de e-mail")] + [(k, v[0]) for k, v in PROVEDORES.items()], switch=True)
                + forms.when("outro", forms.field("cserv", "Servidor IMAP", "servidor"))
                + forms.field("cusu", "Endereço de e-mail", "usuario", autocomplete="username")
                + forms.field("csen", "Senha de aplicativo", "senha", kind="password", autocomplete="new-password"))

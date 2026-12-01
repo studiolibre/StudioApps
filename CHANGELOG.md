@@ -3,6 +3,8 @@
 Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recurso novo ganha um bloco "## AAAA-MM-DD - título" com itens iniciados por hífen, acima dos anteriores. As páginas do site são geradas deste arquivo.
 
 ## 2026-12-01
+- Formulários em todos os serviços: se uma ação dá erro, o que foi digitado volta aos campos (senhas e chaves nunca são guardadas), e o aviso de erro é lido pelo leitor de tela e leva o foco ao formulário.
+- Studio Miner, E-mails: o provedor é detectado pelo endereço (Gmail, Outlook, iCloud, Yahoo, UOL, Zoho); só é preciso escolher manualmente para outros servidores. Em Vazamentos, o endereço de uma conta de e-mail já conectada vem preenchido.
 - Confirmação antes de apagar, remover, cancelar ou desconectar, em todos os serviços (Finance, Health, Trading, Hub, Lab, Controls, Miner e demais): o navegador pergunta e Cancelar mantém tudo como está. O botão Remover ao lado de Salvar, nas variáveis de configuração, também pergunta. Ações que já tinham confirmação própria (Arquivar pasta no Learn, Zerar a conta no Trading) continuam como estavam.
 - Nomes de abas e subabas revisados (rotas antigas continuam funcionando e redirecionam):
   - Studio Miner: a primeira subaba de cada área passa a se chamar Pendências.

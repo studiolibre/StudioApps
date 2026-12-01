@@ -111,6 +111,11 @@ try:
     confere("servidor interno é recusado", False)
 except d.ErroMiner:
     confere("servidor interno é recusado", True)
+try:
+    cor.salvar({"provedor": "auto", "usuario": "ana@servidor-desconhecido.com", "senha": "abc"})
+    confere("detectar pelo endereço recusa domínio desconhecido, pedindo Outro servidor", False)
+except d.ErroMiner as ex:
+    confere("detectar pelo endereço recusa domínio desconhecido, pedindo Outro servidor", "Outro servidor IMAP" in str(ex))
 cor.salvar({"provedor": "gmail", "usuario": "ana@gmail.com", "senha": "abcd efgh ijkl mnop"})
 conta = cor.contas()[0]
 confere("conta guardada com servidor do provedor", conta["servidor"] == "imap.gmail.com")
@@ -232,11 +237,14 @@ confere("remover apaga conta e senha", not cor.contas() and not cid.tem_segredo(
 cor._verificar_login = lambda conta, senha: "recusada"
 confere("senha recusada pelo servidor não salva a conta", _recusa(lambda: cor.salvar({"provedor": "icloud", "usuario": "ana@icloud.com", "senha": "errada"})) and not any(x["usuario"] == "ana@icloud.com" for x in cor.contas()))
 cor._verificar_login = lambda conta, senha: "sem resposta"
+_ok_prov = {}
+cor._verificar_login = lambda conta, senha: (_ok_prov.update(conta) or "")
 try:
-    cor.salvar({"provedor": "gmail", "usuario": "ana@icloud.com", "senha": "abcdabcdabcdabcd"}); _msg = ""
-except d.ErroMiner as _ex:
-    _msg = str(_ex)
-confere("endereço de outro provedor recebe orientação clara e não grava", "Escolha iCloud" in _msg and not any(x["usuario"] == "ana@icloud.com" for x in cor.contas()), _msg)
+    cor.salvar({"provedor": "gmail", "usuario": "ana@icloud.com", "senha": "abcdabcdabcdabcd"})
+except d.ErroMiner:
+    pass
+confere("o domínio do endereço manda: provedor errado é corrigido sem pedir ao usuário", _ok_prov.get("servidor") == "imap.mail.me.com" or any(x["usuario"] == "ana@icloud.com" and x["provedor"] == "icloud" for x in cor.contas()), _ok_prov)
+cor._verificar_login = lambda conta, senha: "sem resposta"
 confere("sem rede, a conta é salva com aviso", "não foi possível testar" in cor.salvar({"provedor": "icloud", "usuario": "ana@icloud.com", "senha": "abcdabcdabcdabcd"}))
 cor._verificar_login = lambda conta, senha: ""
 confere("acesso confirmado diz isso", "acesso confirmado" in cor.salvar({"provedor": "icloud", "usuario": "ana@icloud.com", "senha": "abcdabcdabcdabcd"}))

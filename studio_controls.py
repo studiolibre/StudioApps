@@ -1001,7 +1001,7 @@ def pagina(titulo: str, corpo: str, sess: dict = None, atual: str = "", nonce: s
         tipo, texto = flash if isinstance(flash, tuple) else ("erro", flash)
         linhas = [l for l in str(texto).split("\n") if l.strip()]
         lista = f"<ul>{''.join('<li>' + e(l) + '</li>' for l in linhas)}</ul>" if len(linhas) > 1 else e(linhas[0] if linhas else "")
-        aviso = (f'<div class="ok" role="status">{lista}</div>' if tipo == "ok" else f'<div class="erro" role="alert">{lista}</div>')
+        aviso = design.aviso_flash(tipo, lista, "div")
     corpo = corpo.replace("{aviso}", aviso, 1)
     extra = ""
     if sess:
