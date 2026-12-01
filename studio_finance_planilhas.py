@@ -72,7 +72,7 @@ def pg_planilhas(con, sess: dict, pasta: Path) -> tuple:
                          f'<form method="post" action="/planilhas/duvida">{_oculto(sess, id=d["id"])}{"".join(campos)}'
                          f'<label for="d{d["id"]}-nome">Nome do conjunto (opcional)</label><input id="d{d["id"]}-nome" name="nome" type="text" maxlength="60">'
                          f'<button type="submit">Responder e importar</button></form>'
-                         f'<form method="post" action="/planilhas/duvida/descartar">{_oculto(sess, id=d["id"])}<button type="submit" aria-label="Descartar a planilha {e(d["arquivo"])}">Descartar esta planilha</button></form></div>')
+                         f'<form method="post" action="/planilhas/duvida/descartar" data-confirma="Descartar esta planilha? Nada será importado.">{_oculto(sess, id=d["id"])}<button type="submit" aria-label="Descartar a planilha {e(d["arquivo"])}">Descartar esta planilha</button></form></div>')
     cs = fp.conjuntos(con)
     if cs:
         linhas = [[f'<a href="/conjunto?id={c["id"]}">{e(c["nome"])}</a>', e(fp.TIPOS.get(c["tipo"], c["tipo"])), str(c["n"]), e(c["ultimo"] or "")] for c in cs]
@@ -207,7 +207,7 @@ def pg_visao(con, q: dict, sess: dict) -> tuple:
                  f'<label for="so">Somar a coluna (em cada grupo)</label><select id="so" name="somar">{_opcoes(todas, cfg.get("somar", ""), "Não somar")}</select>'
                  '<button type="submit">Salvar ordenação, filtro e agrupamento</button></form>')
     corpo.append("<h2>Como a visão fica agora</h2>" + _tabela_visao(con, c["id"], cfg, v["nome"]))
-    corpo.append(f'<form method="post" action="/visao/apagar">{_oculto(sess, id=v["id"])}<button type="submit" aria-label="Apagar a visão {e(v["nome"])}">Apagar esta visão</button></form>'
+    corpo.append(f'<form method="post" action="/visao/apagar" data-confirma="Apagar esta visão? As linhas da planilha são mantidas.">{_oculto(sess, id=v["id"])}<button type="submit" aria-label="Apagar a visão {e(v["nome"])}">Apagar esta visão</button></form>'
                  '<p class="sub">Apagar a visão não apaga nenhuma linha da planilha.</p>')
     return f"Visão {v['nome']}", "".join(corpo)
 

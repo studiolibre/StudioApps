@@ -79,8 +79,8 @@ def pg_mesa(ctx):
                   '<label for="tipo">Tipo</label><select id="tipo" name="tipo"><option value="mercado">A mercado (preço atual)</option><option value="limite">Limitada (preço máximo ou mínimo)</option></select>'
                   '<label for="limite">Preço limite (só na ordem limitada)</label><input id="limite" name="limite" type="text" inputmode="decimal" maxlength="12">'
                   '<button type="submit" name="lado" value="C">Comprar</button><button type="submit" name="lado" value="V">Vender</button></form>')
-        corpo += design.botao_post("/fechar", "Fechar posição", ctx.csrf, {"ticker": t}, f"Fechar posição de {t}")
-    corpo += design.botao_post("/cancelar-todas", "Cancelar ordens abertas", ctx.csrf, {"ticker": t} if t else None)
+        corpo += design.botao_post("/fechar", "Fechar posição", ctx.csrf, {"ticker": t}, f"Fechar posição de {t}", confirmar=f"Fechar a posição de {t}?")
+    corpo += design.botao_post("/cancelar-todas", "Cancelar ordens abertas", ctx.csrf, {"ticker": t} if t else None, confirmar="Cancelar todas as ordens abertas" + (f" de {t}" if t else "") + "?")
     return "Mesa", corpo
 
 
@@ -94,7 +94,7 @@ def pg_carteira(ctx):
     if not r["posicoes"]:
         return "Carteira", res + '<h2>Posições</h2><p role="status">Nenhuma posição aberta.</p>'
     linhas = [[e(p["ticker"]), str(p["qtd"]), brl(p["preco_medio"]), brl(p["preco"]), brl(p["valor"]), brl(p["resultado"]), f'{p["pct"]:+.2f}%'.replace(".", ","),
-               design.botao_post("/fechar", "Fechar", ctx.csrf, {"ticker": p["ticker"]}, f'Fechar posição de {p["ticker"]}')] for p in r["posicoes"]]
+               design.botao_post("/fechar", "Fechar", ctx.csrf, {"ticker": p["ticker"]}, f'Fechar posição de {p["ticker"]}', confirmar=f'Fechar a posição de {p["ticker"]}?')] for p in r["posicoes"]]
     return "Carteira", res + "<h2>Posições</h2>" + _tabela("Posições abertas", ["Ativo", "Quantidade", "Preço médio", "Preço atual", "Valor", "Resultado", "Variação", "Ação"], linhas)
 
 
@@ -108,7 +108,7 @@ def _tabela_ordens(ctx, ordens: list, com_acao: bool) -> str:
         l = [str(o["id"]), e(o["ticker"]), "Compra" if o["lado"] == "C" else "Venda", str(o["qtd"]), "Mercado" if o["tipo"] == "mercado" else "Limitada",
              brl(o["preco_limite"]) if o["preco_limite"] else "-", e(sit), brl(o["preco_exec"]) if o["preco_exec"] else "-", e(o["criada"] or "")]
         if com_acao:
-            l.append(design.botao_post("/cancelar", "Cancelar", ctx.csrf, {"id": o["id"]}, f'Cancelar ordem {o["id"]}'))
+            l.append(design.botao_post("/cancelar", "Cancelar", ctx.csrf, {"id": o["id"]}, f'Cancelar ordem {o["id"]}', confirmar=f'Cancelar a ordem {o["id"]}?'))
         linhas.append(l)
     return _tabela("Ordens", cab, linhas)
 
@@ -143,7 +143,7 @@ def pg_lista(ctx):
             '<button type="submit">Acompanhar</button></form>')
     if not lista:
         return "Acompanhamento", form + '<p role="status">Nenhum ativo em acompanhamento.</p>'
-    lis = "".join(f'<li>{e(t)} ' + design.botao_post("/acompanhamento/remover", "Remover", ctx.csrf, {"ticker": t}, f"Remover {t} do acompanhamento") + design.botao("/mesa", "Abrir na mesa", {"t": t}, f"Abrir {t} na mesa") + "</li>" for t in lista)
+    lis = "".join(f'<li>{e(t)} ' + design.botao_post("/acompanhamento/remover", "Remover", ctx.csrf, {"ticker": t}, f"Remover {t} do acompanhamento", confirmar=f"Remover {t} do acompanhamento?") + design.botao("/mesa", "Abrir na mesa", {"t": t}, f"Abrir {t} na mesa") + "</li>" for t in lista)
     return "Acompanhamento", form + f'<ul class="lista">{lis}</ul>'
 
 

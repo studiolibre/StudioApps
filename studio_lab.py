@@ -590,7 +590,7 @@ def pg_s3(sess: dict) -> str:
         n = b["Name"]
         criado = b.get("CreationDate")
         linhas += (f'<tr><td><a href="/s3/b?{urlencode({"bucket": n})}">{e(n)}</a></td><td>{e(str(criado)[:19]) if criado else ""}</td>'
-                   f'<td><form class="linha" method="post" action="/s3/apagar">{csrf(sess)}<input type="hidden" name="bucket" value="{e(n)}">'
+                   f'<td><form class="linha" method="post" action="/s3/apagar" data-confirma="Apagar o bucket {e(n)}? Não é possível desfazer.">{csrf(sess)}<input type="hidden" name="bucket" value="{e(n)}">'
                    f'<label class="linha"><input type="checkbox" name="esvaziar" value="1"> esvaziar antes</label> '
                    f'<button type="submit">Apagar bucket {e(n)}</button></form></td></tr>')
     tabela = (f'<table><caption>Buckets ({len(buckets)})</caption><thead><tr><th scope="col">Nome</th><th scope="col">Criado em</th><th scope="col">Ações</th></tr></thead>'
@@ -612,7 +612,7 @@ def pg_s3_bucket(sess: dict, bucket: str, prefixo: str) -> str:
             continue
         linhas += (f'<tr><td>{e(k)}</td><td>{o.get("Size", 0)}</td><td>{e(str(o.get("LastModified", ""))[:19])}</td><td>'
                    + design.botao("/s3/baixar", "Baixar", {"bucket": bucket, "chave": k}, f"Baixar {k}") +
-                   f'<form class="linha" method="post" action="/s3/apagar-objeto">{csrf(sess)}<input type="hidden" name="bucket" value="{e(bucket)}">'
+                   f'<form class="linha" method="post" action="/s3/apagar-objeto" data-confirma="Apagar o objeto {e(k)}? Não é possível desfazer.">{csrf(sess)}<input type="hidden" name="bucket" value="{e(bucket)}">'
                    f'<input type="hidden" name="chave" value="{e(k)}"><input type="hidden" name="prefixo" value="{e(prefixo)}">'
                    f'<button type="submit">Apagar {e(k)}</button></form></td></tr>')
     corte = '<p class="nota">Mostrando os primeiros 200 itens.</p>' if r.get("IsTruncated") else ""
@@ -647,7 +647,7 @@ def pg_lambda(sess: dict, resultado: str = "") -> str:
     for f in fns:
         n = f["FunctionName"]
         linhas += (f'<tr><td>{e(n)}</td><td>{e(f.get("Runtime", ""))}</td><td>{e(f.get("Handler", ""))}</td><td>{e(str(f.get("LastModified", ""))[:19])}</td><td>'
-                   f'<form class="linha" method="post" action="/lambda/apagar">{csrf(sess)}<input type="hidden" name="nome" value="{e(n)}">'
+                   f'<form class="linha" method="post" action="/lambda/apagar" data-confirma="Apagar a função {e(n)}? Não é possível desfazer.">{csrf(sess)}<input type="hidden" name="nome" value="{e(n)}">'
                    f'<button type="submit">Apagar {e(n)}</button></form></td></tr>')
     tabela = (f'<table><caption>Funções ({len(fns)})</caption><thead><tr><th scope="col">Nome</th><th scope="col">Runtime</th><th scope="col">Handler</th>'
               f'<th scope="col">Modificada em</th><th scope="col">Ações</th></tr></thead><tbody>{linhas or "<tr><td colspan=5>Nenhuma função ainda.</td></tr>"}</tbody></table>')
@@ -727,7 +727,8 @@ def montar_tabela(nome: str, local: str, formato: str, colunas_txt: str, cabecal
 
 def _botao(sess: dict, acao: str, campos: dict, rotulo: str) -> str:
     ocultos = "".join(f'<input type="hidden" name="{e(k)}" value="{e(v)}">' for k, v in campos.items())
-    return f'<form class="linha" method="post" action="{e(acao)}">{csrf(sess)}{ocultos}<button type="submit">{e(rotulo)}</button></form>'
+    conf = f' data-confirma="{e(rotulo)}? Não é possível desfazer."' if rotulo.startswith("Apagar") else ""
+    return f'<form class="linha" method="post" action="{e(acao)}"{conf}>{csrf(sess)}{ocultos}<button type="submit">{e(rotulo)}</button></form>'
 
 
 def pg_glue(sess: dict) -> str:

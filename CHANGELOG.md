@@ -3,6 +3,7 @@
 Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recurso novo ganha um bloco "## AAAA-MM-DD - título" com itens iniciados por hífen, acima dos anteriores. As páginas do site são geradas deste arquivo.
 
 ## 2026-12-01
+- Confirmação antes de apagar, remover, cancelar ou desconectar, em todos os serviços (Finance, Health, Trading, Hub, Lab, Controls, Miner e demais): o navegador pergunta e Cancelar mantém tudo como está. O botão Remover ao lado de Salvar, nas variáveis de configuração, também pergunta. Ações que já tinham confirmação própria (Arquivar pasta no Learn, Zerar a conta no Trading) continuam como estavam.
 - Nomes de abas e subabas revisados (rotas antigas continuam funcionando e redirecionam):
   - Studio Miner: a primeira subaba de cada área passa a se chamar Pendências.
   - Studio Trading: a subaba Lista virou Acompanhamento (Análise) e a subaba Conta dos Ajustes virou Simulação, para não confundir com o menu Conta.

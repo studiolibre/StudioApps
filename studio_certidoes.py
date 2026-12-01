@@ -146,7 +146,7 @@ def formulario(csrf: str) -> str:
             fim = validade(it)
             nome = it.get("nome") or TIPOS[it["tipo"]][0]
             li.append(f'<li>{_e(nome)}: vence em {cid.data_br(fim) if fim else "data não informada"}. '
-                      f'<form class="acao" method="post" action="/ajustes/fontes/{CHAVE}/remover"><input type="hidden" name="csrf" value="{_e(csrf)}"><input type="hidden" name="id" value="{_e(it["id"])}">'
+                      f'<form class="acao" method="post" action="/ajustes/fontes/{CHAVE}/remover" data-confirma="Remover {_e(nome)} da lista?"><input type="hidden" name="csrf" value="{_e(csrf)}"><input type="hidden" name="id" value="{_e(it["id"])}">'
                       f'<button type="submit" aria-label="Remover {_e(nome)}">Remover</button></form></li>')
         saida.append("<h3>Certidões registradas</h3><ol>" + "".join(li) + "</ol>")
     est = cid.estado(sys.modules[__name__])

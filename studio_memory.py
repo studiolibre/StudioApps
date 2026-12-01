@@ -143,7 +143,7 @@ def pg_nuvem(ctx):
                        + '<button type="submit">Salvar pasta</button></form>'
                      + design.botao_post("/nuvem/sincronizar", "Sincronizar agora", ctx.csrf, {"provedor": x["chave"]})
                      + ("" if x["escrita"] else design.botao_post("/nuvem/conectar", "Permitir organização (pede nova autorização)", ctx.csrf, {"provedor": x["chave"], "escrita": "1"}))
-                     + design.botao_post("/nuvem/desconectar", f"Desconectar {x['nome']}", ctx.csrf, {"provedor": x["chave"]}))
+                     + design.botao_post("/nuvem/desconectar", f"Desconectar {x['nome']}", ctx.csrf, {"provedor": x["chave"]}, confirmar=f"Desconectar {x['nome']}? A sincronização para; o que já foi importado é mantido."))
         blocos.append(f"<section><h2>{n}</h2>{corpo}</section>")
     return "Nuvem", "".join(blocos)
 
@@ -174,7 +174,7 @@ def pg_apps(ctx):
                          + (f'Última sincronização {e(x["ultimo"])}: {e(x["resumo"])}.' if x["ultimo"] else "Ainda não sincronizado.") + "</p>"
                          + (f'<p class="erro" role="alert">{e(x["erro"])}</p>' if x["erro"] else "") + form
                          + design.botao_post("/apps/sincronizar", "Sincronizar agora", ctx.csrf, {"provedor": x["chave"]})
-                         + design.botao_post("/apps/desconectar", f"Desconectar {x['nome']}", ctx.csrf, {"provedor": x["chave"]}))
+                         + design.botao_post("/apps/desconectar", f"Desconectar {x['nome']}", ctx.csrf, {"provedor": x["chave"]}, confirmar=f"Desconectar {x['nome']}? A sincronização para; o que já foi importado é mantido."))
             else:
                 corpo = f'<p role="status">{n} não conectado.</p>' + (f'<p class="erro" role="alert">{e(x["erro"])}</p>' if x["erro"] else "") + guia + form
             blocos.append(f"<section><h2>{n}</h2>{corpo}</section>")
@@ -190,7 +190,7 @@ def pg_apps(ctx):
                      + (f'Última sincronização {e(x["ultimo"])}: {e(x["resumo"])}.' if x["ultimo"] else "Ainda não sincronizado.") + "</p>"
                      + (f'<p class="erro" role="alert">{e(x["erro"])}</p>' if x["erro"] else "") + escolha
                      + design.botao_post("/apps/sincronizar", "Sincronizar agora", ctx.csrf, {"provedor": x["chave"]})
-                     + design.botao_post("/apps/desconectar", f"Desconectar {x['nome']}", ctx.csrf, {"provedor": x["chave"]}))
+                     + design.botao_post("/apps/desconectar", f"Desconectar {x['nome']}", ctx.csrf, {"provedor": x["chave"]}, confirmar=f"Desconectar {x['nome']}? A sincronização para; o que já foi importado é mantido."))
         blocos.append(f"<section><h2>{n}</h2>{corpo}</section>")
     return "Apps", "".join(blocos)
 

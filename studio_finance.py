@@ -508,7 +508,7 @@ def pg_orcamentos(q: dict, sess: dict) -> tuple:
                 f'<input type="text" name="limite" inputmode="decimal" value="{e(valor)}" aria-label="Limite mensal de {e(cat)}, em reais" required>'
                 f'<button type="submit" aria-label="Salvar limite de {e(cat)}">Salvar limite</button></form>')
         if x["limite"] is not None:
-            form += (f'<form class="lim" method="post" action="/orcamentos/remover">{oculto}'
+            form += (f'<form class="lim" method="post" action="/orcamentos/remover" data-confirma="Remover o limite de {e(cat)}?">{oculto}'
                      f'<button type="submit" aria-label="Remover limite de {e(cat)}">Remover limite</button></form>')
         if x["limite"] is None:
             linhas.append([elo, "Sem limite", e(fn.brl(x["gasto"])), "", "", form])
@@ -652,7 +652,7 @@ def pg_futuros(sess: dict) -> tuple:
                 acao = (f'<form class="lim" method="post" action="/futuros/ignorar">{csrf}<input type="hidden" name="chave" value="{e(x["chave"])}"><input type="hidden" name="ignorar" value="1">'
                         f'<button type="submit" aria-label="Ignorar: {e(x["descricao"])}">Ignorar</button></form>')
             elif x["origem"] == "manual":
-                acao = (f'<form class="lim" method="post" action="/futuros/remover">{csrf}<input type="hidden" name="id" value="{x["id"]}">'
+                acao = (f'<form class="lim" method="post" action="/futuros/remover" data-confirma="Remover este lançamento futuro?">{csrf}<input type="hidden" name="id" value="{x["id"]}">'
                         f'<button type="submit" aria-label="Remover: {e(x["descricao"])}">Remover</button></form>')
             else:
                 acao = design.botao("/boletos", "Ver boletos")
@@ -686,7 +686,7 @@ def _bloco_pessoas(csrf: str) -> str:
              f'<form method="post" action="/boletos/pessoa">{csrf}<p><label for="npessoa">Nome da pessoa</label><br><input type="text" id="npessoa" name="nome" autocomplete="off" required></p>'
              '<button type="submit">Adicionar pessoa</button></form>')
     if nomes:
-        linhas = [[e(n), f'<form class="lim" method="post" action="/boletos/pessoa/remover">{csrf}<input type="hidden" name="nome" value="{e(n)}">'
+        linhas = [[e(n), f'<form class="lim" method="post" action="/boletos/pessoa/remover" data-confirma="Remover {e(n)} da lista de pessoas?">{csrf}<input type="hidden" name="nome" value="{e(n)}">'
                          f'<button type="submit" aria-label="Remover pessoa: {e(n)}">Remover</button></form>'] for n in nomes]
         html_ += tabela("Pessoas cadastradas", ["Nome", "Ação"], linhas)
     return html_
@@ -740,7 +740,7 @@ def pg_boletos(sess: dict) -> tuple:
         rotulo = "É para pagar mesmo" if b["estado"] == "programado" else ("Reabrir" if b["estado"] == "pago" else "Marcar como pago")
         acoes = (f'<form class="lim" method="post" action="/boletos/situacao">{oculto}<input type="hidden" name="pago" value="{0 if fechado else 1}">'
                  f'<button type="submit" aria-label="{rotulo}: boleto de {e(quem)}">{rotulo}</button></form>'
-                 f'<form class="lim" method="post" action="/boletos/remover">{oculto}<button type="submit" aria-label="Remover boleto de {e(quem)}">Remover</button></form>')
+                 f'<form class="lim" method="post" action="/boletos/remover" data-confirma="Remover este boleto?">{oculto}<button type="submit" aria-label="Remover boleto de {e(quem)}">Remover</button></form>')
         pessoa = (f'<form class="lim" method="post" action="/boletos/dono">{oculto}'
                   f'<select name="dono" aria-label="Pessoa do boleto de {e(quem)}">{_opcoes_pessoas(b["dono"] or "")}</select><button type="submit" aria-label="Mudar a pessoa do boleto de {e(quem)}">Mudar pessoa</button></form>')
         linhas.append([e(quem), pessoa, e(valor), e(venc), e(sit), acoes])
@@ -800,7 +800,7 @@ def pg_avisos_config(sess: dict) -> tuple:
 def pg_regras(sess: dict) -> tuple:
     rs = banco().execute("SELECT * FROM regras ORDER BY (origem='usuario') DESC, categoria, padrao").fetchall()
     meu = [[e(r["padrao"]), e(r["categoria"]),
-            f'<form method="post" action="/regras/apagar"><input type="hidden" name="csrf" value="{e(sess["csrf"])}"><input type="hidden" name="id" value="{r["id"]}">'
+            f'<form method="post" action="/regras/apagar" data-confirma="Apagar a regra {e(r['padrao'])}?"><input type="hidden" name="csrf" value="{e(sess["csrf"])}"><input type="hidden" name="id" value="{r["id"]}">'
             f'<button type="submit" aria-label="Apagar a regra {e(r["padrao"])}">Apagar</button></form>'] for r in rs if r["origem"] == "usuario"]
     padrao = [[e(r["padrao"].strip()), e(r["categoria"])] for r in rs if r["origem"] != "usuario"]
     corpo = [('<p>Uma regra diz: se a descrição do lançamento tem este trecho (no início de uma palavra, sem acento e sem diferenciar maiúsculas), a categoria é esta. '

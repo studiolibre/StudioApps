@@ -249,6 +249,6 @@ def bloco_html(dono: str, csrf: str, volta: str = "/", prefixo: str = "") -> str
                   f'<input type="date" id="d-{e(r["id"])}" name="data" value="{e(it["data"] if _data_ok(it["data"]) else "")}" required></p>'
                   f'<p><label for="h-{e(r["id"])}">Hora, se tiver (HH:MM)</label><br><input type="text" id="h-{e(r["id"])}" name="hora" value="{e(it["hora"])}" maxlength="5" autocomplete="off"></p>'
                   f'<button type="submit">Aceitar e criar {e(it["titulo"][:60])}</button></form>'
-                  f'<form method="post" action="{prefixo}/descartar">{base}<button type="submit">Descartar {e(it["titulo"][:60])}</button></form>')
+                  f'<form method="post" action="{prefixo}/descartar" data-confirma="Descartar esta sugestão? Ela deixa de ser oferecida.">{base}<button type="submit">Descartar {e(it["titulo"][:60])}</button></form>')
         h += "</li>"
     return h + "</ol></section>"

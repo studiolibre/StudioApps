@@ -434,7 +434,7 @@ def _linha_config(i: int, nome: str, valor: str, padrao: str = "", definida: boo
         dica = ' <span class="nota">Valor padrão do código, ainda não gravado no .env.</span>'
     else:
         dica = ' <span class="nota">Sem valor padrão fixo no código.</span>'
-    botoes = ('<button type="submit" name="acao" value="salvar">Salvar</button><button type="submit" name="acao" value="remover">Remover</button>' if definida
+    botoes = ('<button type="submit" name="acao" value="salvar">Salvar</button><button type="submit" name="acao" value="remover" data-confirma="Remover esta variável? O serviço volta ao valor padrão.">Remover</button>' if definida
               else '<button type="submit" name="acao" value="salvar">Definir</button>')
     desc = ajuda.descricao(nome)
     p_desc = f'<span class="nota" id="desc-{i}">{e(desc)}</span> ' if desc else ""
@@ -512,7 +512,7 @@ def pg_usuarios(q: dict, sess: dict) -> tuple:
     linhas = []
     for em, sv in st["convidados"].items():
         linhas.append(f'<tr><th scope="row">{e(em)}</th><td>{e(", ".join(nomes.get(x, x) for x in sv))}</td><td>'
-                      f'<form class="linha" method="post" action="/usuarios/remover"><input type="hidden" name="csrf" value="{csrf}"><input type="hidden" name="email" value="{e(em)}">'
+                      f'<form class="linha" method="post" action="/usuarios/remover" data-confirma="Remover {e(em)}? A pessoa perde o acesso."><input type="hidden" name="csrf" value="{csrf}"><input type="hidden" name="email" value="{e(em)}">'
                       f'<button type="submit" aria-label="Remover {e(em)}">Remover</button></form></td></tr>')
     tabela = ('<table><caption>Convidados e os serviços a que têm acesso</caption><thead><tr><th scope="col">E-mail</th><th scope="col">Serviços</th><th scope="col">Ação</th></tr></thead><tbody>'
               + "".join(linhas) + "</tbody></table>") if linhas else "<p>Nenhum convidado ainda.</p>"
