@@ -27,6 +27,17 @@ def confere(nome, ok, extra=""):
         falhas += 1
 
 
+def _recusa(f):
+    try:
+        f()
+    except d.ErroMiner:
+        return True
+    return False
+
+
+cor._verificar_login = lambda conta, senha: ""   # sem rede nos testes
+
+
 def cnj(seq, ano, j, tr, origem):
     base = f"{seq:07d}{ano}{j}{tr:02d}{origem:04d}"
     return f"{seq:07d}{98 - (int(base[:7] + base[7:] + '00') % 97):02d}{base[7:]}"
@@ -110,11 +121,13 @@ confere("formulário não mostra a senha", "abcdefgh" not in cor.formulario("tok
 
 # rotinas
 try:
-    cor.salvar({"rotinas": "xx"})
+    cor.salvar({"rotina_de": "xx"})
     confere("rotina inválida é recusada", False)
 except d.ErroMiner:
     confere("rotina inválida é recusada", True)
-cor.salvar({"rotinas": "cobranca@empresa.com.br | fatura | Fatura da empresa"})
+cor.salvar({"rotina_de": "cobranca@empresa.com.br", "rotina_palavra": "fatura", "rotina_nome": "Fatura da empresa"})
+confere("rotina repetida é recusada", _recusa(lambda: cor.salvar({"rotina_de": "cobranca@empresa.com.br", "rotina_palavra": "fatura"})))
+confere("rotina aparece com botão de remover", "Remover rotina" in cor.formulario("tok") and "Fatura da empresa" in cor.formulario("tok"))
 
 # leitura
 num = cnj(1234, 2025, 8, 26, 100)
@@ -215,6 +228,13 @@ confere("busca do Finance é só leitura com critério OR TEXT", any(c[0] == "SE
 # remoção
 cor.remover({"id": conta["id"]})
 confere("remover apaga conta e senha", not cor.contas() and not cid.tem_segredo("correio_senha_" + conta["id"]))
+
+cor._verificar_login = lambda conta, senha: "recusada"
+confere("senha recusada pelo servidor não salva a conta", _recusa(lambda: cor.salvar({"provedor": "icloud", "usuario": "ana@icloud.com", "senha": "errada"})) and not any(x["usuario"] == "ana@icloud.com" for x in cor.contas()))
+cor._verificar_login = lambda conta, senha: "sem resposta"
+confere("sem rede, a conta é salva com aviso", "não foi possível testar" in cor.salvar({"provedor": "icloud", "usuario": "ana@icloud.com", "senha": "abcdabcdabcdabcd"}))
+cor._verificar_login = lambda conta, senha: ""
+confere("acesso confirmado diz isso", "acesso confirmado" in cor.salvar({"provedor": "icloud", "usuario": "ana@icloud.com", "senha": "abcdabcdabcdabcd"}))
 
 print("\nFALHAS:", falhas)
 raise SystemExit(1 if falhas else 0)

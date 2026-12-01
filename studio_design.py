@@ -247,7 +247,7 @@ def com_abas(itens: list, atual: str, conteudo: str, foco: bool = True) -> str:
 def script(extra: str = "") -> str:
     """<script> com as abas (setas, Home, End e Option+Shift+número) e `extra`, com um nonce novo. Use `csp()` ao enviar a página."""
     import secrets
-    return f'<script nonce="{secrets.token_urlsafe(16)}">{SCRIPT_ABAS}{SCRIPT_DETALHES}{SCRIPT_PERGUNTAR}{extra}</script>'
+    return f'<script nonce="{secrets.token_urlsafe(16)}">{SCRIPT_ABAS}{SCRIPT_DETALHES}{SCRIPT_PERGUNTAR}{extra}{SCRIPT_AVISO}</script>'
 
 
 def csp(base: str, corpo: bytes, conectar: bool = True) -> str:
@@ -294,6 +294,14 @@ document.addEventListener('click', function (ev) {
   b.textContent = ver ? 'Ocultar' : 'Mostrar';
 });
 """
+
+SCRIPT_AVISO = r"""
+(function () {
+  var a = document.getElementById('aviso-pagina');
+  if (a) { setTimeout(function () { a.focus(); }, 0); }
+})();
+"""
+"""Depois de uma ação (salvar, remover), leva o foco ao aviso do resultado, para o leitor de tela lê-lo e o teclado seguir dali."""
 
 SCRIPT_DETALHES = r"""
 document.addEventListener('keydown', function (ev) {

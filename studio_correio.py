@@ -104,13 +104,39 @@ def _id(provedor: str, usuario: str) -> str:
     return cid.hash_curto(provedor, usuario.lower())[:8]
 
 
+def _verificar_login(conta: dict, senha: str) -> str:
+    """Tenta entrar na caixa uma vez, só para dizer se os dados servem. Devolve "" (entrou), "recusada" (servidor recusou) ou "sem resposta" (rede). Substituível nos testes."""
+    try:
+        imap = conectar(conta, senha)
+    except imaplib.IMAP4.error:
+        return "recusada"
+    except (OSError, ssl.SSLError, dados.ErroMiner):
+        return "sem resposta"
+    try:
+        imap.logout()
+    except (imaplib.IMAP4.error, OSError):
+        pass
+    return ""
+
+
+def _salvar_rotina(c: dict, campos: dict) -> str:
+    linha = " | ".join((campos.get(k, "") or "").replace("|", " ").strip() for k in ("rotina_de", "rotina_palavra", "rotina_nome"))
+    nova = _ler_rotinas(linha)[0]
+    atuais = c.get("rotinas", [])
+    if any(r["id"] == nova["id"] for r in atuais):
+        raise dados.ErroMiner("Essa rotina já existe.")
+    if len(atuais) >= MAX_ROTINAS:
+        raise dados.ErroMiner(f"Use no máximo {MAX_ROTINAS} rotinas de e-mail.")
+    c["rotinas"] = atuais + [nova]
+    cid.salvar_cfg(CHAVE, c)
+    return f"Rotina adicionada: {nova['rotulo']}. Ela passa a valer na próxima consulta."
+
+
 def salvar(campos: dict) -> str:
-    """Adiciona ou atualiza uma conta (campos provedor, usuario, senha, servidor) ou salva as rotinas (campo rotinas)."""
+    """Conecta ou atualiza uma conta (campos provedor, usuario, senha, servidor) ou adiciona uma rotina (campos rotina_de, rotina_palavra, rotina_nome)."""
     c = cid.cfg(CHAVE)
-    if "rotinas" in campos:
-        c["rotinas"] = _ler_rotinas(campos.get("rotinas", ""))
-        cid.salvar_cfg(CHAVE, c)
-        return "Rotinas de e-mail salvas."
+    if any(k in campos for k in ("rotina_de", "rotina_palavra", "rotina_nome")):
+        return _salvar_rotina(c, campos)
     prov = campos.get("provedor", "")
     if prov not in PROVEDORES:
         raise dados.ErroMiner("Escolha o provedor de e-mail.")
@@ -128,16 +154,29 @@ def salvar(campos: dict) -> str:
         raise dados.ErroMiner(f"Conecte no máximo {MAX_CONTAS} contas de e-mail.")
     if not senha and not cid.tem_segredo("correio_senha_" + ident):
         raise dados.ErroMiner("Informe a senha de aplicativo da conta.")
-    contas_.append({"id": ident, "provedor": prov, "usuario": usuario, "servidor": servidor})
+    conta = {"id": ident, "provedor": prov, "usuario": usuario, "servidor": servidor}
+    resultado = _verificar_login(conta, senha or cid.segredo("correio_senha_" + ident))
+    if resultado == "recusada":
+        raise dados.ErroMiner(f"O servidor recusou a conta {usuario}. Confira o endereço e use uma senha de aplicativo, não a senha da conta.")
+    contas_.append(conta)
     if senha:
         cid.guardar_segredos({"correio_senha_" + ident: senha})
     c["contas"] = contas_
     cid.salvar_cfg(CHAVE, c)
-    return "Conta de e-mail conectada. A primeira leitura acontece na próxima rodada."
+    if resultado == "sem resposta":
+        return f"Conta {usuario} salva, mas não foi possível testar o acesso agora. A leitura acontece na próxima consulta."
+    return f"Conta {usuario} conectada e acesso confirmado. A primeira leitura acontece na próxima consulta."
 
 
 def remover(campos: dict) -> str:
     c = cid.cfg(CHAVE)
+    if "rotina" in campos:
+        antes = len(c.get("rotinas", []))
+        c["rotinas"] = [r for r in c.get("rotinas", []) if r["id"] != campos["rotina"]]
+        if len(c["rotinas"]) == antes:
+            raise dados.ErroMiner("Rotina não encontrada.")
+        cid.salvar_cfg(CHAVE, c)
+        return "Rotina removida."
     ident = campos.get("id", "")
     antes = len(c.get("contas", []))
     c["contas"] = [x for x in c.get("contas", []) if x["id"] != ident]
@@ -393,19 +432,23 @@ def formulario(csrf: str) -> str:
                     f'<input type="hidden" name="id" value="{e(x["id"])}"><button type="submit" aria-label="Remover a conta {e(x["usuario"])} e apagar a senha">Remover conta</button></form></li>' for x in c.get("contas", []))
     opcoes = "".join(f'<option value="{k}">{e(v[0])}</option>' for k, v in PROVEDORES.items())
     est = cid.estado(sys.modules[__name__])
+    rot = "".join(f'<li>{e(r["rotulo"])}: remetente {e(r["de"] or "qualquer")}, palavra {e(r["palavra"] or "nenhuma")}. <form class="acao" method="post" action="/ajustes/fontes/{CHAVE}/remover"><input type="hidden" name="csrf" value="{e(csrf)}">'
+                  f'<input type="hidden" name="rotina" value="{e(r["id"])}"><button type="submit" aria-label="Remover a rotina {e(r["rotulo"])}">Remover rotina</button></form></li>' for r in c.get("rotinas", []))
     return ('<h2 id="h-correio">Correio</h2><p>Conecte o seu e-mail para o Miner vigiar mensagens e criar rotinas. A leitura é só de consulta: nada é marcado como lido, movido, apagado nem enviado, e só viram aviso as mensagens que casam com uma rotina. '
             'Use uma senha de aplicativo, que você pode revogar no provedor a qualquer momento.</p>'
-            + (f"<ol>{itens}</ol>" if itens else "")
-            + f'<form method="post" action="/ajustes/fontes/{CHAVE}"><input type="hidden" name="csrf" value="{e(csrf)}">'
+            + (f'<h3>Contas conectadas</h3><ol>{itens}</ol>' if itens else "")
+            + f'<h3>Conectar conta</h3><form method="post" action="/ajustes/fontes/{CHAVE}"><input type="hidden" name="csrf" value="{e(csrf)}">'
             f'<p><label for="cprov">Provedor</label><br><select id="cprov" name="provedor">{opcoes}</select></p>'
             '<p><label for="cserv">Servidor IMAP (só para Outro servidor IMAP)</label><br><input id="cserv" name="servidor" type="text" autocomplete="off"></p>'
             '<p><label for="cusu">Endereço de e-mail ou usuário</label><br><input id="cusu" name="usuario" type="text" autocomplete="off"></p>'
             '<p><label for="csen">Senha de aplicativo</label><br><input id="csen" name="senha" type="password" autocomplete="new-password"></p>'
             '<button type="submit">Conectar conta</button></form>'
-            f'<form method="post" action="/ajustes/fontes/{CHAVE}"><input type="hidden" name="csrf" value="{e(csrf)}">'
-            '<p><label for="crot">Rotinas de e-mail (uma por linha: remetente ou domínio | palavra no assunto ou no texto | nome da rotina; a palavra e o nome são opcionais)</label><br>'
-            f'<textarea id="crot" name="rotinas" rows="4" cols="40">{e(chr(10).join(r["de"] + " | " + r["palavra"] + " | " + r["rotulo"] for r in c.get("rotinas", [])))}</textarea></p>'
-            '<button type="submit">Salvar rotinas</button></form>' + (f'<p class="meta" role="status">{e(est)}</p>' if est else ""))
+            + (f'<h3>Rotinas de e-mail</h3><ol>{rot}</ol>' if rot else '<h3>Rotinas de e-mail</h3><p>Nenhuma rotina. Uma rotina avisa quando chega um e-mail de certo remetente ou com certa palavra.</p>')
+            + f'<h3>Adicionar rotina</h3><form method="post" action="/ajustes/fontes/{CHAVE}"><input type="hidden" name="csrf" value="{e(csrf)}">'
+            '<p><label for="crde">Remetente: endereço ou domínio, por exemplo cobranca@empresa.com.br ou empresa.com.br (opcional se houver palavra)</label><br><input id="crde" name="rotina_de" type="text" autocomplete="off"></p>'
+            '<p><label for="crpal">Palavra no assunto ou no texto (opcional se houver remetente)</label><br><input id="crpal" name="rotina_palavra" type="text" autocomplete="off"></p>'
+            '<p><label for="crnome">Nome da rotina (opcional)</label><br><input id="crnome" name="rotina_nome" type="text" autocomplete="off"></p>'
+            '<button type="submit">Adicionar rotina</button></form>' + (f'<p class="meta" role="status">{e(est)}</p>' if est else ""))
 
 
 def buscar_completas(termos: list, dias: int = 7, limite: int = 150, conectar_=None) -> list:

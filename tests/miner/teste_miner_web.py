@@ -147,7 +147,7 @@ confere("MNI recusa domínio fora de jus.br sem erro 500", s in (303, 400, 422),
 s, _, r = req("POST", "/ajustes/fontes/legislacao", {"csrf": csrf, "palavras": "licitação", "camara": "1"}, tk)
 confere("salvar legislação", s == 303)
 s, h, _ = req("GET", "/ajustes/fontes", tk)
-confere("Ajustes Fontes traz o Correio com campos rotulados e senha oculta", 'id="h-correio"' in h and all(f'for="{i}"' in h for i in ("cprov", "cusu", "csen", "crot")) and 'name="senha" type="password"' in h, h[:200])
+confere("Ajustes Fontes traz o Correio com campos rotulados e senha oculta", 'id="h-correio"' in h and all(f'for="{i}"' in h for i in ("cprov", "cusu", "csen", "crde", "crpal", "crnome")) and 'name="senha" type="password"' in h, h[:200])
 s, _, r = req("POST", "/ajustes/fontes/correio", {"csrf": csrf, "provedor": "gmail", "usuario": "ana@gmail.com", "senha": "abcdefghijklmnop"}, tk)
 h = req("GET", "/ajustes/fontes", tk)[1]
 confere("conectar conta mostra a conta e nunca a senha", s == 303 and "ana@gmail.com" in h and "abcdefghijklmnop" not in h and "Remover conta" in h, h[-300:])
