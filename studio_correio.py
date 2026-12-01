@@ -462,40 +462,31 @@ def executar(c) -> dict:
 
 
 def formulario(csrf: str) -> str:
+    import studio_design as dz
     c = cid.cfg(CHAVE)
-    e = lambda t: html.escape(str(t), quote=True)   # noqa: E731
-    tok = f'<input type="hidden" name="csrf" value="{e(csrf)}">'
+    acao = f"/ajustes/fontes/{CHAVE}"
     est = cid.estado(sys.modules[__name__])
-
-    def lista(vazio, itens):
-        return f'<ul class="lista-itens">{"".join(itens)}</ul>' if itens else f'<p>{vazio}</p>'
-
-    def remover(campo, valor, rotulo):
-        return (f'<form class="acao" method="post" action="/ajustes/fontes/{CHAVE}/remover">{tok}<input type="hidden" name="{campo}" value="{e(valor)}">'
-                f'<button type="submit" aria-label="{e(rotulo)}">Remover</button></form>')
-    contas_ = [f'<li><strong>{e(x["usuario"])}</strong> <span class="meta">{e(PROVEDORES[x["provedor"]][0])}</span> '
-               + remover("id", x["id"], f'Remover a conta {x["usuario"]} e apagar a senha') + '</li>' for x in c.get("contas", [])]
-    rotinas_ = [f'<li><strong>{e(r["rotulo"])}</strong> <span class="meta">Avisa sobre {e(_descrever_rotina(r))}</span> '
-                + remover("rotina", r["id"], f'Remover a rotina {r["rotulo"]}') + '</li>' for r in c.get("rotinas", [])]
-    provedores = "".join(f'<option value="{k}">{e(v[0])}</option>' for k, v in PROVEDORES.items())
-    tipos = "".join(f'<option value="{k}">{e(v)}</option>' for k, v in TIPOS_ROTINA.items())
+    contas_ = [dz.item_lista(x["usuario"], detalhe=PROVEDORES[x["provedor"]][0],
+                             acoes=dz.botao_remover(acao + "/remover", csrf, {"id": x["id"]}, f'Remover a conta {x["usuario"]} e apagar a senha', f'Remover a conta {x["usuario"]}? A senha guardada também será apagada.'))
+               for x in c.get("contas", [])]
+    rotinas_ = [dz.item_lista(r["rotulo"], detalhe=f"Avisa sobre {_descrever_rotina(r)}",
+                              acoes=dz.botao_remover(acao + "/remover", csrf, {"rotina": r["id"]}, f'Remover a rotina {r["rotulo"]}', f'Remover a rotina {r["rotulo"]}?'))
+                for r in c.get("rotinas", [])]
+    conectar_ = (dz.selecao("cprov", "Provedor", "provedor", [(k, v[0]) for k, v in PROVEDORES.items()], alterna=True)
+                 + dz.bloco_quando("outro", dz.campo("cserv", "Servidor IMAP", "servidor"))
+                 + dz.campo("cusu", "Endereço de e-mail", "usuario", autocomplete="username")
+                 + dz.campo("csen", "Senha de aplicativo", "senha", tipo="password", autocomplete="new-password"))
+    rotina_ = (dz.selecao("crtipo", "Tipo de rotina", "rotina_tipo", list(TIPOS_ROTINA.items()), alterna=True)
+               + dz.bloco_quando(["remetente", "ambos"], dz.campo("crde", "Remetente", "rotina_de", ajuda="Endereço ou domínio, como cobranca@empresa.com.br ou empresa.com.br"))
+               + dz.bloco_quando(["palavra", "ambos"], dz.campo("crpal", "Palavra no assunto ou no texto", "rotina_palavra"))
+               + dz.campo("crnome", "Nome da rotina (opcional)", "rotina_nome"))
     return (
         '<p>O Miner lê só para consultar: não marca como lido, move, apaga nem envia nada. Use uma senha de aplicativo, que você revoga no provedor quando quiser.</p>'
-        '<h2>Contas conectadas</h2>' + lista("Nenhuma conta conectada.", contas_)
-        + f'<h2>Conectar uma conta</h2><form method="post" action="/ajustes/fontes/{CHAVE}">{tok}'
-        f'<p><label for="cprov">Provedor</label><br><select id="cprov" name="provedor" data-alterna>{provedores}</select></p>'
-        '<div data-quando="outro"><p><label for="cserv">Servidor IMAP</label><br><input id="cserv" name="servidor" type="text" autocomplete="off"></p></div>'
-        '<p><label for="cusu">Endereço de e-mail</label><br><input id="cusu" name="usuario" type="text" autocomplete="off"></p>'
-        '<p><label for="csen">Senha de aplicativo</label><br><input id="csen" name="senha" type="password" autocomplete="new-password"></p>'
-        '<button type="submit">Conectar conta</button></form>'
-        '<h2>Rotinas de e-mail</h2>' + lista("Nenhuma rotina. Uma rotina avisa quando chega um e-mail de certo remetente ou com certa palavra.", rotinas_)
-        + f'<h2>Adicionar uma rotina</h2><form method="post" action="/ajustes/fontes/{CHAVE}">{tok}'
-        f'<p><label for="crtipo">Tipo de rotina</label><br><select id="crtipo" name="rotina_tipo" data-alterna>{tipos}</select></p>'
-        '<div data-quando="remetente ambos"><p><label for="crde">Remetente (endereço ou domínio, como cobranca@empresa.com.br ou empresa.com.br)</label><br><input id="crde" name="rotina_de" type="text" autocomplete="off"></p></div>'
-        '<div data-quando="palavra ambos"><p><label for="crpal">Palavra no assunto ou no texto</label><br><input id="crpal" name="rotina_palavra" type="text" autocomplete="off"></p></div>'
-        '<p><label for="crnome">Nome da rotina (opcional)</label><br><input id="crnome" name="rotina_nome" type="text" autocomplete="off"></p>'
-        '<button type="submit">Adicionar rotina</button></form>'
-        + (f'<p class="meta" role="status">{e(est)}</p>' if est else ""))
+        '<h2>Contas conectadas</h2>' + dz.lista_itens(contas_, "Nenhuma conta conectada. Use o formulário abaixo para conectar a primeira.")
+        + '<h2>Conectar uma conta</h2>' + dz.formulario(acao, csrf, conectar_, "Conectar conta")
+        + '<h2>Rotinas de e-mail</h2>' + dz.lista_itens(rotinas_, "Nenhuma rotina. Uma rotina avisa quando chega um e-mail de certo remetente ou com certa palavra.")
+        + '<h2>Adicionar uma rotina</h2>' + dz.formulario(acao, csrf, rotina_, "Adicionar rotina")
+        + (f'<p class="meta" role="status">{html.escape(str(est), quote=True)}</p>' if est else ""))
 
 
 def buscar_completas(termos: list, dias: int = 7, limite: int = 150, conectar_=None) -> list:

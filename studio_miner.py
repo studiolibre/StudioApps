@@ -231,9 +231,9 @@ def aj_fontes(ctx) -> tuple:
     grupos = GRUPOS_FONTES + ([("Outras", [k for k in por_chave if k not in usadas])] if any(k not in usadas for k in por_chave) else [])
     partes = [_orientacao_push(ctx)]
     for nome, chaves in grupos:
-        itens = "".join(f'<li><a href="/ajustes/fontes/{k}">{e(por_chave[k].ROTULO)}</a> <span class="meta">{e(_situacao(por_chave[k]))}</span></li>' for k in chaves if k in por_chave)
+        itens = [design.item_lista(por_chave[k].ROTULO, situacao=_situacao(por_chave[k]), href=f"/ajustes/fontes/{k}") for k in chaves if k in por_chave]
         if itens:
-            partes.append(f'<h2>{e(nome)}</h2><ul class="lista-fontes">{itens}</ul>')
+            partes.append(f"<h2>{e(nome)}</h2>" + design.lista_itens(itens))
     consultar = design.botao_post("/ajustes/fontes/consultar", "Consultar fontes agora", ctx.csrf, None, "Consultar agora todas as fontes do Miner")
     return "Fontes", "".join(partes) + consultar
 

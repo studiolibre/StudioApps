@@ -97,6 +97,7 @@ button[role=switch]{margin:0;min-width:11rem;text-align:left;border:3px solid va
 button[role=switch][aria-disabled=true]{opacity:.6;cursor:progress}
 fieldset.opcao{border:1px solid var(--linha);margin:.6rem 0;padding:.5rem .9rem}fieldset.opcao legend{font-weight:700;padding:0 .3rem}
 fieldset.opcao label{display:inline-block;font-weight:400;margin:.2rem 1.2rem .2rem 0}.topo-conta{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:flex-start;gap:.5rem;margin:.5rem 0 0}.topo-conta details.conta{margin:0}.topo-conta form.acao{margin:0}.acoes-topo{display:flex;flex-wrap:wrap;gap:.5rem;margin:.5rem 0}.tipo-op{margin:.6rem 0}.tipo-op p{margin:.1rem 0 0 1.8rem}
+.lista-itens{list-style:none;padding:0;margin:.5rem 0 1rem}.lista-itens>li{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .75rem;padding:.6rem 0;border-bottom:1px solid var(--linha)}.lista-itens .nome{font-weight:600}.lista-itens .acoes-item{margin-left:auto}.vazio{color:var(--suave);margin:.5rem 0 1rem}.campo-ajuda{display:block;color:var(--suave)}
 """)
 
 
@@ -121,6 +122,83 @@ def botao_js(id_: str, rotulo: str) -> str:
     """Botão que age na própria página, sem navegar (o comportamento vem de um script com nonce que escuta o id). Nunca é link."""
     e = lambda t: html.escape(str(t), quote=True)  # noqa: E731
     return f'<button type="button" id="{e(id_)}">{e(rotulo)}</button>'
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# COMPONENTES PADRONIZADOS (formulários e listas). Todo serviço monta as telas por eles, só trocando os parâmetros; nada de HTML de
+# campo, lista ou formulário escrito à mão numa página. Precisa de uma variação nova? Acrescente um parâmetro aqui e documente na página de Design.
+# ---------------------------------------------------------------------------------------------------------------------
+import contextvars  # noqa: E402
+
+RASCUNHO = contextvars.ContextVar("studio_rascunho", default={})
+_SEGREDOS = ("senha", "password", "token", "chave", "secret", "segredo", "csrf")
+
+
+def guardar_rascunho(campos: dict) -> dict:
+    """O que o usuário digitou, sem nenhum campo secreto, para devolver à tela quando a ação dá erro."""
+    return {k: v for k, v in campos.items() if isinstance(v, str) and len(v) <= 2000 and not any(x in k.lower() for x in _SEGREDOS)}
+
+
+def _esc(t) -> str:
+    return html.escape(str(t), quote=True)
+
+
+def _usar_rascunho(nome: str, valor: str) -> str:
+    return valor if valor not in (None, "") else RASCUNHO.get().get(nome, "")
+
+
+def campo(id_: str, rotulo: str, nome: str, tipo: str = "text", valor: str = "", ajuda: str = "", obrigatorio: bool = False,
+          autocomplete: str = "off", extra: str = "") -> str:
+    """Campo de uma linha com rótulo ligado (label for), ajuda opcional ligada por aria-describedby e, no erro de uma ação, o valor digitado de volta (nunca de campo secreto)."""
+    if tipo != "password":
+        valor = _usar_rascunho(nome, valor)
+    desc = f' aria-describedby="{_esc(id_)}-ajuda"' if ajuda else ""
+    req = " required" if obrigatorio else ""
+    val = f' value="{_esc(valor)}"' if valor and tipo != "password" else ""
+    aj = f'<span id="{_esc(id_)}-ajuda" class="campo-ajuda">{_esc(ajuda)}</span>' if ajuda else ""
+    return (f'<p><label for="{_esc(id_)}">{_esc(rotulo)}</label>{aj}<input id="{_esc(id_)}" name="{_esc(nome)}" type="{_esc(tipo)}"'
+            f' autocomplete="{_esc(autocomplete)}"{val}{desc}{req}{extra}></p>')
+
+
+def selecao(id_: str, rotulo: str, nome: str, opcoes: list, valor: str = "", alterna: bool = False) -> str:
+    """Lista suspensa (select). `opcoes` = [(valor, rótulo)]. Com alterna=True, os blocos `bloco_quando` do mesmo formulário aparecem só para o valor escolhido."""
+    valor = _usar_rascunho(nome, valor)
+    ops = "".join(f'<option value="{_esc(v)}"{" selected" if v == valor else ""}>{_esc(r)}</option>' for v, r in opcoes)
+    return (f'<p><label for="{_esc(id_)}">{_esc(rotulo)}</label><select id="{_esc(id_)}" name="{_esc(nome)}"{" data-alterna" if alterna else ""}>{ops}</select></p>')
+
+
+def bloco_quando(valores, corpo: str) -> str:
+    """Campos que só valem para certos valores da lista suspensa com alterna (valores: um texto ou uma lista)."""
+    v = valores if isinstance(valores, str) else " ".join(valores)
+    return f'<div data-quando="{_esc(v)}">{corpo}</div>'
+
+
+def formulario(acao: str, csrf: str, corpo: str, botao_rotulo: str = "Salvar", nome_acessivel: str = "") -> str:
+    """Formulário POST com o token csrf e o botão de envio. Em tela com subabas, o resultado volta à mesma tela."""
+    rot = f' aria-label="{_esc(nome_acessivel)}"' if nome_acessivel else ""
+    return (f'<form method="post" action="{_esc(acao)}"><input type="hidden" name="csrf" value="{_esc(csrf)}">{corpo}'
+            f'<button type="submit"{rot}>{_esc(botao_rotulo)}</button></form>')
+
+
+def item_lista(nome: str, detalhe: str = "", situacao: str = "", href: str = "", acoes: str = "") -> str:
+    """Um item de lista: o nome (link se houver href), o detalhe e a situação em texto, e as ações (botões) à direita."""
+    n = f'<a href="{_esc(href)}">{_esc(nome)}</a>' if href else _esc(nome)
+    return (f'<li><span class="nome">{n}</span>' + (f' <span class="meta">{_esc(detalhe)}</span>' if detalhe else "")
+            + (f' <span class="meta">{_esc(situacao)}</span>' if situacao else "") + (f'<span class="acoes-item">{acoes}</span>' if acoes else "") + '</li>')
+
+
+def lista_itens(itens: list, vazio: str = "") -> str:
+    """Lista de itens (de item_lista). Sem itens, mostra a mensagem de vazio (o que fazer a seguir), nunca uma lista vazia."""
+    if not itens:
+        return f'<p class="vazio">{_esc(vazio)}</p>' if vazio else ""
+    return f'<ul class="lista-itens">{"".join(itens)}</ul>'
+
+
+def botao_remover(acao: str, csrf: str, params: dict, nome_acessivel: str, confirmar: str = "") -> str:
+    """Botão Remover de uma lista (POST). Com `confirmar`, o navegador pergunta antes (Cancelar mantém o item)."""
+    ocultos = f'<input type="hidden" name="csrf" value="{_esc(csrf)}">' + "".join(f'<input type="hidden" name="{_esc(k)}" value="{_esc(v)}">' for k, v in params.items())
+    conf = f' data-confirma="{_esc(confirmar)}"' if confirmar else ""
+    return f'<form class="acao" method="post" action="{_esc(acao)}"{conf}>{ocultos}<button type="submit" aria-label="{_esc(nome_acessivel)}">Remover</button></form>'
 
 
 MAX_ABAS = 5   # no máximo 5 posições de abas por serviço (decisão de 25/11/2026: leitura mais clara e telas pequenas dos apps móveis). Passou de 5 itens: 4 abas e o menu Mais na quinta posição (um só atalho o abre: Option+Shift+5 no macOS, Alt+Shift+5 no Windows e no Linux); nunca passa de 5
@@ -247,7 +325,7 @@ def com_abas(itens: list, atual: str, conteudo: str, foco: bool = True) -> str:
 def script(extra: str = "") -> str:
     """<script> com as abas (setas, Home, End e Option+Shift+número) e `extra`, com um nonce novo. Use `csp()` ao enviar a página."""
     import secrets
-    return f'<script nonce="{secrets.token_urlsafe(16)}">{SCRIPT_ABAS}{SCRIPT_DETALHES}{SCRIPT_PERGUNTAR}{SCRIPT_ALTERNA}{SCRIPT_LINKS}{extra}{SCRIPT_AVISO}</script>'
+    return f'<script nonce="{secrets.token_urlsafe(16)}">{SCRIPT_ABAS}{SCRIPT_DETALHES}{SCRIPT_PERGUNTAR}{SCRIPT_ALTERNA}{SCRIPT_LINKS}{SCRIPT_CONFIRMA}{extra}{SCRIPT_AVISO}</script>'
 
 
 def csp(base: str, corpo: bytes, conectar: bool = True) -> str:
@@ -325,6 +403,14 @@ SCRIPT_AVISO = r"""
 })();
 """
 """Depois de uma ação (salvar, remover) o aviso do resultado é lido pela região ativa (aria-live) e o foco vai ao painel da aba da ação, nunca ao aviso."""
+
+SCRIPT_CONFIRMA = r"""
+document.addEventListener('submit', function (ev) {
+  var f = ev.target, m = f && f.getAttribute ? f.getAttribute('data-confirma') : '';
+  if (m && !window.confirm(m)) { ev.preventDefault(); }
+});
+"""
+"""Formulário com data-confirma pergunta antes de enviar (Cancelar mantém tudo como está). Sem script, a ação vai direto."""
 
 SCRIPT_LINKS = r"""
 (function () {
