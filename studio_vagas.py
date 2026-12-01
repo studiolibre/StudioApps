@@ -5,7 +5,8 @@ A pessoa informa até 5 cargos ou termos (por exemplo "engenheiro de dados") e l
 (que reúne as páginas de carreira de muitas empresas). Todo dia o Miner lê essas páginas, respeitando o robots.txt, sem login e sem captcha, e avisa cada vaga nova.
 A primeira leitura só registra as vagas que já existem.
 Vagas para pessoas com deficiência (PcD): opcional, com ou sem termos próprios; vêm das páginas de vagas PcD do Vagas.com.br (filtradas pelos termos, quando houver)
-e da Gupy, onde cada vaga traz a marca de vaga afirmativa.
+, da Gupy, onde cada vaga traz a marca de vaga afirmativa, e do Inclui PCD (plataforma só de vagas PcD, páginas públicas lidas até a 3ª página da busca, filtradas
+pelos termos). A Inklua monta a lista no navegador e não dá para lê-la sem rodar o site: para ela vale o alerta por e-mail.
 Alertas por e-mail: LinkedIn, Catho e outros sites não permitem leitura automática (o LinkedIn exige login e proíbe automação; a Catho bloqueia leitores automáticos).
 Para eles vale o alerta de vagas que o próprio site envia por e-mail: com o Correio conectado, o Miner lê só as mensagens de remetentes de vagas conhecidos (mais os
 que a pessoa acrescentar) com a autenticação confirmada pelo provedor e avisa o que chegou, sem seguir links.
@@ -27,7 +28,7 @@ MAX_AVISOS = 15
 MAX_VISTAS = 600
 FONTES = {"vagas_com": "Vagas.com.br", "gupy": "Gupy"}
 PAGINAS_PCD = ("https://www.vagas.com.br/vagas-de-pcd", "https://www.vagas.com.br/vagas-de-pessoa-com-deficiencia")
-REMETENTES_ALERTA = ("linkedin.com", "catho.com.br", "vagas.com.br", "gupy.io", "infojobs.com.br", "glassdoor.com", "indeed.com", "trabalhabrasil.com.br")
+REMETENTES_ALERTA = ("inklua.com", "incluipcd.com.br", "linkedin.com", "catho.com.br", "vagas.com.br", "gupy.io", "infojobs.com.br", "glassdoor.com", "indeed.com", "trabalhabrasil.com.br")
 MAX_REMETENTES = 10
 
 
@@ -49,7 +50,7 @@ def salvar(campos: dict) -> str:
     termos = cid.lista(campos.get("termos", ""), minimo=3, maximo_item=60, maximo=MAX_TERMOS, o_que="cargos")
     pcd_termos = cid.lista(campos.get("pcd_termos", ""), minimo=3, maximo_item=60, maximo=MAX_TERMOS, o_que="termos de vagas PcD")
     fontes = [k for k in FONTES if campos.get(k) == "1"]
-    if (termos or pcd_termos or campos.get("pcd") == "1") and not fontes:
+    if termos and not fontes:
         raise dados.ErroMiner("Escolha pelo menos uma fonte de vagas.")
     remetentes = [r.lower() for r in cid.lista(campos.get("remetentes", ""), minimo=4, maximo_item=100, maximo=MAX_REMETENTES, o_que="remetentes")]
     if any(not re.fullmatch(r"([\w.+-]+@)?[a-z0-9.-]+\.[a-z]{2,}", r) for r in remetentes):
@@ -100,6 +101,23 @@ def gupy(termo: str, c) -> list:
     return vagas
 
 
+def inclui_pcd(c, paginas: int = 3) -> list:
+    """Vagas da plataforma Inclui PCD (só vagas PcD): páginas 1 a 3 da busca pública, da mais nova para a mais antiga."""
+    vagas, vistos = [], set()
+    for n in range(1, paginas + 1):
+        pg = _pagina("https://incluipcd.com.br/busca-de-vagas" + (f"?page={n}" if n > 1 else ""), c, "O Inclui PCD")
+        for m in re.finditer(r'<a[^>]+href="(/vaga-pcd/[^"]+/(\d+))"[^>]*>(.*?)</a>', pg, re.S):
+            ident = "ip" + m.group(2)
+            texto = cid.limpo(re.sub(r"<[^>]+>", " ", html.unescape(m.group(3))), 200)
+            texto = re.sub(r"^#\s*\d+\s*", "", texto)
+            texto = re.split(r"\s+Vaga PCD\b", texto)[0].strip()
+            if ident in vistos or not texto:
+                continue
+            vistos.add(ident)
+            vagas.append({"id": ident, "titulo": texto, "empresa": "", "onde": "", "url": "https://incluipcd.com.br" + m.group(1), "fonte": "Inclui PCD", "pcd": True})
+    return vagas
+
+
 def alerta_vaga(v: dict, termo: str) -> dict:
     quem = f" na empresa {v['empresa']}" if v.get("empresa") else ""
     onde = (f" Local: {v['onde']}." if v.get("onde") else "") + (" Vaga para pessoa com deficiência." if v.get("pcd") else "")
@@ -128,6 +146,11 @@ def _coletar(conf: dict, c, erros: list) -> list:
                     erros.append(str(ex))
                     continue
                 saida += [(v, "vagas PcD") for v in achadas if not termos or any(cid.contem(v["titulo"], t) for t in termos)]
+        try:
+            achadas = inclui_pcd(c)
+            saida += [(v, "vagas PcD") for v in achadas if not termos or any(cid.contem(v["titulo"], t) for t in termos)]
+        except cid.ErroFonte as ex:
+            erros.append(str(ex))
         if "gupy" in fontes:
             for t in termos or [""]:
                 try:
@@ -141,7 +164,7 @@ def _coletar(conf: dict, c, erros: list) -> list:
 
 def executar(c) -> dict:
     conf = cid.cfg(CHAVE)
-    if not (conf.get("termos") or conf.get("pcd")) or not conf.get("fontes"):
+    if not ((conf.get("termos") and conf.get("fontes")) or conf.get("pcd")):
         return {"novos": 0, "erros": [], "resumo": "alertas por e-mail"}
     vistas = list(conf.get("vistas", []))
     primeira = not conf.get("iniciado")
@@ -194,7 +217,7 @@ def formulario(csrf: str) -> str:
             f'<form method="post" action="/ajustes/fontes/{CHAVE}"><input type="hidden" name="csrf" value="{_e(csrf)}">'
             f'<p><label for="vgt">Cargos ou termos (um por linha, até {MAX_TERMOS})</label><br><textarea id="vgt" name="termos" rows="3" cols="40">{_e(chr(10).join(c.get("termos", [])))}</textarea></p>'
             f'{marcas}<p><input id="vg-r" type="checkbox" name="remoto" value="1"{" checked" if c.get("remoto") else ""}> <label for="vg-r">Só vagas remotas (vale para a Gupy)</label></p>'
-            f'<p><input id="vg-p" type="checkbox" name="pcd" value="1"{" checked" if c.get("pcd") else ""}> <label for="vg-p">Incluir vagas para pessoas com deficiência (PcD)</label></p>'
+            f'<p><input id="vg-p" type="checkbox" name="pcd" value="1"{" checked" if c.get("pcd") else ""}> <label for="vg-p">Incluir vagas para pessoas com deficiência (PcD), também do Inclui PCD</label></p>'
             f'<p><label for="vgp">Termos das vagas PcD (opcional, um por linha; vazio avisa todas as vagas PcD)</label><br><textarea id="vgp" name="pcd_termos" rows="2" cols="40">{_e(chr(10).join(c.get("pcd_termos", [])))}</textarea></p>'
             f'<p><input id="vg-e" type="checkbox" name="email" value="1"{" checked" if c.get("email") else ""}> <label for="vg-e">Ler os alertas de vagas que chegam por e-mail (LinkedIn, Catho e outros; exige o Correio conectado)</label></p>'
             f'<p><label for="vgr">Outros remetentes de alertas de vagas (domínio ou endereço, um por linha)</label><br><textarea id="vgr" name="remetentes" rows="2" cols="40">{_e(chr(10).join(c.get("remetentes", [])))}</textarea></p>'

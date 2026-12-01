@@ -222,7 +222,13 @@ gupy_pcd = [{"id": 7, "name": "Analista de Dados", "careerPageName": "Empresa C"
             {"id": 8, "name": "Analista Comum", "careerPageName": "Empresa D", "workplaceType": "remote", "jobUrl": "https://d.gupy.io/job/8", "disabilities": False}]
 
 
+inclui = ('<a class="x" href="/vaga-pcd/analista-fiscal-SC-otacilio-costa/84945"><div># 84945 Analista Fiscal Otacílio Costa/SC Administrativo Vaga PCD Ver detalhes</div></a>'
+          '<a class="x" href="/vaga-pcd/ajudante-de-expedicao-PR-ortigueira/90627"><div># 90627 Ajudante de Expedição Ortigueira/PR Logística Vaga PCD Ver detalhes</div></a>')
+
+
 def paginas_pcd(url):
+    if "incluipcd" in url:
+        return "<html>" + inclui + "</html>"
     if "gupy.io" in url:
         return '<html><script id="__NEXT_DATA__" type="application/json">' + json.dumps({"props": {"pageProps": {"initialJobList": {"data": gupy_pcd if "pcd" in url else lista["v"]}}}}) + "</script></html>"
     return "<html>" + "".join(pcd_vc if "pcd" in url or "deficiencia" in url else vc) + "</html>"
@@ -232,6 +238,7 @@ avisos.clear()
 r = vag.executar(ctx(urlopen=servidor(paginas_pcd)))
 ids = {a["id"] for a in avisos}
 confere("PcD: vaga de PcD do Vagas.com.br filtrada pelo termo", "vaga:vc50" in ids and "vaga:vc51" not in ids, ids)
+confere("PcD: Inclui PCD filtrado pelo termo", "vaga:ip84945" in ids and "vaga:ip90627" not in ids, ids)
 confere("PcD: Gupy só traz vaga marcada para PcD", "vaga:gp7" in ids and "vaga:gp8" not in ids, ids)
 confere("PcD: aviso informa que é vaga para pessoa com deficiência", any("pessoa com deficiência" in a["resumo"] for a in avisos if a["id"] in ("vaga:gp7", "vaga:vc50")))
 for ruim in ({"termos": "x y z", "vagas_com": "1", "remetentes": "isso nao vale"},):
