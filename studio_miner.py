@@ -208,7 +208,7 @@ def aj_fontes(ctx) -> tuple:
     partes = [_orientacao_push(ctx)]
     for mod in studio_cidadania.fontes():
         partes.append(mod.formulario(ctx.csrf))
-    consultar = design.botao_post("/ajustes/fontes/consultar", "Consultar fontes agora", ctx.csrf, None, "Consultar agora as fontes da Cidadania")
+    consultar = design.botao_post("/ajustes/fontes/consultar", "Consultar fontes agora", ctx.csrf, None, "Consultar agora todas as fontes do Miner")
     return "Fontes", "".join(partes) + consultar
 
 
@@ -275,7 +275,7 @@ CFG = web.Config(
     post={"/pendentes/aceitar": post_aceitar, "/pendentes/adiar": post_adiar, "/pendentes/ignorar": post_ignorar, "/abrir/finance": post_abrir_finance,
           "/ajustes/inicio": post_inicio, "/ajustes/cidadania": post_cidadania, "/ajustes/cidadania/consultar": post_consultar,
           "/ajustes/fontes/push": post_push, "/ajustes/fontes/consultar": post_fontes_consultar,
-          **{f"/ajustes/fontes/{k}": _post_fonte(k, "salvar") for k in ("correio", "certidoes", "dou", "legislacao", "licitacoes", "diarios", "agendamentos", "mni")},
+          **{f"/ajustes/fontes/{k}": _post_fonte(k, "salvar") for k in ("correio", "certidoes", "dou", "legislacao", "licitacoes", "diarios", "agendamentos", "mni", "vazamentos", "patrimonio", "carreira", "monitor")},
           **{f"/ajustes/fontes/{k}/remover": _post_fonte(k, "remover") for k in ("correio", "certidoes", "agendamentos")}},
     sistema_perguntar=SISTEMA, contexto_perguntar=contexto_perguntar,
     dica_perguntar="Pergunte em português, por exemplo: o que há de mais urgente nesta área? qual comunicado chegou por último? O modelo descreve só o que está na tela.",

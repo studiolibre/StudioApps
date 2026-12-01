@@ -17,20 +17,21 @@ import studio_pessoas as pessoas
 
 # slug da área (e da rota) -> (nome na aba, fontes de alerta que alimentam a área)
 AREAS = {
-    "identidade": ("Identidade", ["privacidade"]),
+    "identidade": ("Identidade", ["privacidade", "vazamentos"]),
     "cidadania": ("Cidadania", ["justica", "diarios", "legislacao", "licitacoes", "certidoes", "agendamentos"]),
-    "patrimonio": ("Patrimônio", []),
-    "carreira": ("Carreira", []),
-    "rotina": ("Rotina", ["email", "correio"]),
+    "patrimonio": ("Patrimônio", ["patrimonio"]),
+    "carreira": ("Carreira", ["carreira"]),
+    "rotina": ("Rotina", ["email", "correio", "monitor"]),
 }
-FONTE_ROTULO = {"privacidade": "Privacidade", "justica": "Justiça", "diarios": "Diário Oficial", "legislacao": "Legislação", "licitacoes": "Licitações", "certidoes": "Certidões", "agendamentos": "Agendamentos", "email": "E-mail oficial", "correio": "Correio"}
+FONTE_ROTULO = {"privacidade": "Privacidade", "justica": "Justiça", "diarios": "Diário Oficial", "legislacao": "Legislação", "licitacoes": "Licitações", "certidoes": "Certidões", "agendamentos": "Agendamentos", "email": "E-mail oficial", "correio": "Correio", "vazamentos": "Vazamentos", "patrimonio": "Patrimônio", "carreira": "Carreira", "monitor": "Monitor de páginas"}
 FONTE_AREA = {f: a for a, (_, fontes) in AREAS.items() for f in fontes}
 NIVEL_ROTULO = {"critico": "crítico", "alto": "alto", "medio": "médio"}
 AREA_INICIAL_PADRAO = "identidade"
 ENCERRADOS = ("concluida", "descartada")
 # fonte -> título do lembrete ou evento: só a ação, sem dados do conteúdo (regra do studio_agenda.py)
 ACAO_AGENDA = {"email": "Conferir comunicado oficial", "justica": "Conferir publicação oficial", "diarios": "Conferir publicação oficial",
-              "legislacao": "Conferir norma ou proposição", "licitacoes": "Conferir edital ou sanção", "certidoes": "Renovar certidão", "agendamentos": "Conferir agendamento", "correio": "Conferir e-mail recebido"}
+              "legislacao": "Conferir norma ou proposição", "licitacoes": "Conferir edital ou sanção", "certidoes": "Renovar certidão", "agendamentos": "Conferir agendamento", "correio": "Conferir e-mail recebido",
+              "vazamentos": "Proteger contas do vazamento", "patrimonio": "Conferir vencimento ou preço", "carreira": "Conferir oportunidade", "monitor": "Conferir página monitorada"}
 _PRAZO = re.compile(r"Prazo:\s*(\d{2})/(\d{2})/(\d{4})")
 _BOLETO = re.compile(r"\bboletos?\b", re.IGNORECASE)
 

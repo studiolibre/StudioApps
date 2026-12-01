@@ -1,0 +1,190 @@
+#!/usr/bin/env python3
+"""Testa as fontes novas do Miner: monitor de páginas (Rotina), vazamentos (Identidade), domínios e Fipe (Patrimônio), oportunidades (Carreira) e a nova tentativa em 429."""
+import sys as _sys
+from pathlib import Path as _Path
+RAIZ = next(p for p in _Path(__file__).resolve().parents if (p / "studio_config.py").exists())
+_sys.path.insert(0, str(RAIZ))
+import io
+import json
+import os
+import tempfile
+import urllib.error
+from datetime import date
+from pathlib import Path
+
+TMP = Path(tempfile.mkdtemp(prefix="fontes_novas_"))
+os.environ["STUDIO_DB_DIR"] = str(TMP / "db")
+os.environ["STUDIO_NUVEM_CHAVE"] = "chave-de-teste"
+os.environ["STUDIO_FERIADOS"] = "0"
+import studio_banco as banco  # noqa: E402,F401
+import studio_carreira as car  # noqa: E402
+import studio_cidadania as cid  # noqa: E402
+import studio_miner_dados as d  # noqa: E402
+import studio_monitor as mon  # noqa: E402
+import studio_patrimonio as pat  # noqa: E402
+import studio_vazamentos as vaz  # noqa: E402
+
+falhas = 0
+
+
+def confere(nome, ok, extra=""):
+    global falhas
+    print(("ok   " if ok else "FALHOU ") + nome + ("" if ok else f" ({str(extra)[:400]})"))
+    if not ok:
+        falhas += 1
+
+
+class Resp(io.BytesIO):
+    status = 200
+    headers = None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+def servidor(corpo):
+    def abrir(req, timeout=0):
+        r = corpo(req.full_url) if callable(corpo) else corpo
+        if isinstance(r, Exception):
+            raise r
+        return Resp(r if isinstance(r, bytes) else r.encode())
+    return abrir
+
+
+avisos = []
+
+
+def pub(dado):
+    novo = dado["id"] not in {a["id"] for a in avisos}
+    if novo:
+        avisos.append(dado)
+    return {"novo": novo}
+
+
+def ctx(hoje=date(2026, 11, 30), **kw):
+    return cid.Contexto(hoje=hoje, publicar=pub, dormir=lambda s: None, **kw)
+
+
+def http_erro(codigo):
+    return urllib.error.HTTPError("https://x", codigo, "erro", {}, None)
+
+
+# --- registro nas áreas
+for chave, area in (("monitor", "rotina"), ("vazamentos", "identidade"), ("patrimonio", "patrimonio"), ("carreira", "carreira")):
+    confere(f"{chave} está na área {area}", chave in d.AREAS[area][1] and chave in d.FONTE_ROTULO and chave in d.ACAO_AGENDA and chave in [m.CHAVE for m in cid.fontes()])
+
+# --- nova tentativa em 429
+chamadas = []
+
+
+def limita(url):
+    chamadas.append(url)
+    return http_erro(429) if len(chamadas) == 1 else b"{}"
+
+
+esperas = []
+_, corpo, _ = cid.http("https://exemplo.gov.br/x", urlopen=servidor(limita), dormir=esperas.append)
+confere("429 tem uma segunda tentativa", len(chamadas) == 2 and corpo == b"{}" and esperas, (chamadas, esperas))
+try:
+    cid.http("https://exemplo.gov.br/x", urlopen=servidor(lambda u: http_erro(429)), dormir=lambda s: None, nome="A fonte")
+    confere("429 persistente vira aviso de limite", False)
+except cid.ErroFonte as ex:
+    confere("429 persistente vira aviso de limite", "limitou" in str(ex) and ex.codigo == 429, ex)
+
+# --- monitor de páginas
+pagina = {"t": "<html><body>Vagas abertas: nenhuma. Atualizado.</body></html>"}
+try:
+    mon.salvar({"paginas": "http://exemplo.gov.br/x"})
+    confere("monitor recusa http", False)
+except d.ErroMiner:
+    confere("monitor recusa http", True)
+mon.salvar({"paginas": "https://exemplo.gov.br/agenda\nhttps://exemplo.gov.br/vagas | vagas abertas"})
+srv = servidor(lambda u: pagina["t"])
+r = mon.executar(ctx(urlopen=srv))
+confere("primeira leitura só registra a referência", r["novos"] == 0 and not avisos, r)
+r = mon.executar(ctx(urlopen=srv))
+confere("sem mudança não avisa", r["novos"] == 0, r)
+pagina["t"] = "<html><body>Vagas abertas: 3 vagas. Atualizado.</body></html>"
+r = mon.executar(ctx(urlopen=srv))
+confere("mudança avisa as duas páginas", r["novos"] == 2 and all(a["fonte"] == "monitor" for a in avisos), r)
+confere("aviso explica o significado e o que fazer", all("O que significa" in a["resumo"] and "O que fazer" in a["resumo"] for a in avisos))
+r = mon.executar(ctx(urlopen=srv))
+confere("a mesma mudança não avisa de novo", r["novos"] == 0, r)
+pagina["t"] = "<html><body>Sem novidades.</body></html>"
+r = mon.executar(ctx(urlopen=srv))
+confere("termo que sai da página avisa", any("saiu da página" in a["titulo"] for a in avisos), [a["titulo"] for a in avisos])
+
+# --- vazamentos
+try:
+    vaz.salvar({"emails": "nome@exemplo.com"})
+    confere("vazamentos exige a confirmação", False)
+except d.ErroMiner:
+    confere("vazamentos exige a confirmação", True)
+try:
+    vaz.salvar({"emails": "isso-nao-e-email", "confirmo": "1"})
+    confere("vazamentos recusa e-mail inválido", False)
+except d.ErroMiner:
+    confere("vazamentos recusa e-mail inválido", True)
+vaz.salvar({"emails": "nome@exemplo.com", "confirmo": "1"})
+confere("vazamentos configurado", vaz.configurado(cid.cfg("vazamentos")))
+avisos.clear()
+resposta = json.dumps({"breaches": [["Adobe", "Canva"]], "email": "nome@exemplo.com"})
+r = vaz.executar(ctx(urlopen=servidor(resposta)))
+confere("vazamentos avisa cada vazamento", r["novos"] == 2 and len(avisos) == 2, r)
+confere("aviso mascara o e-mail", all("nome@exemplo.com" not in a["titulo"] + a["resumo"] and "n***@exemplo.com" in a["resumo"] for a in avisos), avisos[:1])
+r = vaz.executar(ctx(urlopen=servidor(resposta)))
+confere("vazamento conhecido não avisa de novo", r["novos"] == 0, r)
+r = vaz.executar(ctx(urlopen=servidor(lambda u: http_erro(404))))
+confere("e-mail sem vazamentos (404) não é falha", r["novos"] == 0 and not r["erros"], r)
+
+# --- domínios e Fipe
+try:
+    pat.salvar({"dominios": "nao e dominio"})
+    confere("patrimônio recusa domínio inválido", False)
+except d.ErroMiner:
+    confere("patrimônio recusa domínio inválido", True)
+try:
+    pat.salvar({"veiculos": "carro | 123 | 2020"})
+    confere("patrimônio recusa veículo mal formado", False)
+except d.ErroMiner:
+    confere("patrimônio recusa veículo mal formado", True)
+pat.salvar({"dominios": "exemplo.com.br", "veiculos": "carro | 004001-0 | 2020-1"})
+confere("preço da Fipe é lido", pat.preco("R$ 80.250,00") == 80250.0 and pat.reais(80250.0) == "R$ 80.250,00")
+avisos.clear()
+estado = {"preco": "R$ 80.000,00", "venc": "2026-12-10T00:00:00Z"}
+
+
+def fonte_pat(url):
+    if "rdap.org" in url:
+        return json.dumps({"events": [{"eventAction": "registration", "eventDate": "2015-01-01T00:00:00Z"}, {"eventAction": "expiration", "eventDate": estado["venc"]}]})
+    return json.dumps({"brand": "Marca", "model": "Modelo", "modelYear": 2020, "price": estado["preco"], "referenceMonth": "novembro de 2026"})
+
+
+r = pat.executar(ctx(urlopen=servidor(fonte_pat)))
+confere("domínio a 10 dias avisa com prazo", any(a["id"].startswith("dominio:") and "Prazo: 10/12/2026" in a["resumo"] for a in avisos), avisos)
+confere("primeira leitura da Fipe só registra o preço", not any(a["id"].startswith("fipe:") for a in avisos) and cid.cfg("patrimonio")["veiculos"][0]["ultimo"] == 80000.0)
+estado["preco"] = "R$ 78.000,00"
+r = pat.executar(ctx(urlopen=servidor(fonte_pat)))
+confere("queda de 2,5% na Fipe avisa", any(a["id"].startswith("fipe:") and "caiu" in a["titulo"] for a in avisos), [a["titulo"] for a in avisos])
+estado["venc"] = "2026-11-20T00:00:00Z"
+r = pat.executar(ctx(urlopen=servidor(fonte_pat)))
+confere("domínio vencido avisa como crítico", any(a["id"].startswith("dominio:") and a["nivel"] == "critico" and "vencido" in a["titulo"] for a in avisos))
+
+# --- carreira
+try:
+    car.salvar({"palavras": "analista", "paginas": "http://exemplo.gov.br/x"})
+    confere("carreira recusa http", False)
+except d.ErroMiner:
+    confere("carreira recusa http", True)
+car.salvar({"palavras": "engenheiro de dados", "paginas": "https://exemplo.gov.br/concursos"})
+avisos.clear()
+r = car.executar(ctx(urlopen=servidor("<html><body>Edital aberto para engenheiro de dados no órgão X.</body></html>")))
+confere("carreira avisa o termo encontrado", r["novos"] == 1 and avisos[0]["fonte"] == "carreira", r)
+for m in (mon, vaz, pat, car):
+    confere("formulário de " + m.CHAVE, "csrf" in m.formulario("tok") and "tok" in m.formulario("tok"))
+
+print("\nFALHAS:", falhas)
+raise SystemExit(1 if falhas else 0)

@@ -123,6 +123,8 @@ FAQ = {
          "Em Ajustes, na subaba Fontes, conecte a conta com uma senha de aplicativo (Gmail, Outlook, iCloud, Yahoo, UOL, Zoho ou outro servidor IMAP). A leitura é só de consulta: nada é marcado como lido, movido, apagado nem enviado, e a caixa não é guardada. Você cria rotinas com remetente ou domínio e, se quiser, uma palavra; cada e-mail que casar vira um aviso na área Rotina. Remover a conta apaga a senha. Algumas contas, como as de empresa, podem bloquear esse tipo de acesso."),
         ("Como uso as outras fontes da Cidadania?",
          "Em Ajustes, na subaba Fontes, ative as que interessam e informe os termos de busca: Diário Oficial da União, legislação, editais e sanções, diários municipais, certidões, agendamentos e o webservice dos tribunais. Você pode registrar a validade das suas certidões e receber o aviso antes de vencerem. Logins e senhas ficam num cofre cifrado e não aparecem em avisos. O Miner informa o que a fonte registra e nunca substitui a conferência no site oficial."),
+        ("Como acompanho vazamentos, domínios, veículos, concursos e páginas?",
+         "Em Ajustes, na subaba Fontes, preencha as fontes que interessam. Vazamentos: informe os seus e-mails e confirme que são seus; o Miner avisa cada vazamento conhecido em que eles aparecem. Domínios e veículos: informe os domínios e o código Fipe para receber o aviso de vencimento e de variação de preço. Concursos, editais e bolsas: informe termos e páginas ou feeds de oportunidades. Monitor de páginas: informe páginas públicas e, se quiser, um termo; o aviso vem quando o texto muda. O Miner respeita as regras de leitura de cada site e não usa login nem resolve captcha."),
     ],
     "memory": [
         ("O que mostra a aba Notas?",

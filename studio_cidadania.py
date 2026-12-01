@@ -47,7 +47,8 @@ _TRAVA_HOST = threading.Lock()
 
 
 class ErroFonte(Exception):
-    """Uma fonte falhou (rede, bloqueio, formato inesperado)."""
+    """Uma fonte falhou (rede, bloqueio, formato inesperado). `codigo` traz o status HTTP quando houve resposta."""
+    codigo = 0
 
 
 # ---------- configuração por pessoa ----------
@@ -192,19 +193,36 @@ def http(url: str, cab: dict = None, corpo: bytes = None, metodo: str = None, ur
         _pausa(partes.netloc, pausa, dormir)
     req = urllib.request.Request(url, data=corpo, method=metodo, headers={"User-Agent": UA, "Accept": "*/*", **(cab or {})})
     abrir = urlopen or urllib.request.build_opener(_RedirecionarSeguro if seguir else _SemRedirecionar).open
-    try:
-        with abrir(req, timeout=timeout) as r:
-            return getattr(r, "status", 200), r.read(limite), _cabecalhos(getattr(r, "headers", None))
-    except urllib.error.HTTPError as ex:
-        if 300 <= ex.code < 400 and not seguir:
-            return ex.code, b"", _cabecalhos(ex.headers)
-        if ex.code == 429:
-            raise ErroFonte(f"{nome} limitou as consultas. A próxima tentativa será na rodada seguinte.")
-        if ex.code in (401, 403):
-            raise ErroFonte(f"{nome} recusou o acesso (confira o login ou a chave, ou o bloqueio fora do Brasil).")
-        raise ErroFonte(f"{nome} respondeu com erro {ex.code}.")
-    except (urllib.error.URLError, TimeoutError, OSError, ValueError):
-        raise ErroFonte(f"Não foi possível falar com {nome} agora.")
+    for tentativa in (1, 2):
+        try:
+            with abrir(req, timeout=timeout) as r:
+                return getattr(r, "status", 200), r.read(limite), _cabecalhos(getattr(r, "headers", None))
+        except urllib.error.HTTPError as ex:
+            if ex.code == 429 and tentativa == 1:
+                # Uma segunda tentativa depois de uma espera curta (respeita Retry-After, no máximo 20 segundos).
+                try:
+                    espera = min(20.0, max(2.0, float((ex.headers or {}).get("Retry-After", 5))))
+                except (TypeError, ValueError):
+                    espera = 5.0
+                (dormir or time.sleep)(espera)
+                continue
+            return _tratar_http(ex, seguir, nome)
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+            raise ErroFonte(f"Não foi possível falar com {nome} agora.")
+
+
+def _tratar_http(ex, seguir: bool, nome: str) -> tuple:
+    if 300 <= ex.code < 400 and not seguir:
+        return ex.code, b"", _cabecalhos(ex.headers)
+    if ex.code == 429:
+        msg = f"{nome} limitou as consultas. A próxima tentativa será na rodada seguinte."
+    elif ex.code in (401, 403):
+        msg = f"{nome} recusou o acesso (confira o login ou a chave, ou o bloqueio fora do Brasil)."
+    else:
+        msg = f"{nome} respondeu com erro {ex.code}."
+    erro = ErroFonte(msg)
+    erro.codigo = ex.code
+    raise erro
 
 
 def json_de(url: str, cab: dict = None, **kw):
@@ -340,7 +358,12 @@ def fontes() -> list:
     import studio_licitacoes
     import studio_mni
     import studio_correio
-    return [studio_correio, studio_certidoes, studio_dou, studio_legislacao, studio_licitacoes, studio_diarios, studio_agendamentos, studio_mni]
+    import studio_carreira
+    import studio_monitor
+    import studio_patrimonio
+    import studio_vazamentos
+    return [studio_correio, studio_certidoes, studio_dou, studio_legislacao, studio_licitacoes, studio_diarios, studio_agendamentos, studio_mni,
+            studio_vazamentos, studio_patrimonio, studio_carreira, studio_monitor]
 
 
 def ligada(mod) -> bool:

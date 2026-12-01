@@ -297,7 +297,7 @@ def _requisitar(params: dict, urlopen=None) -> dict:
     url = URL + "?" + urllib.parse.urlencode(params)
     req = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "StudioLibre-Miner/1.0"})
     try:
-        with (urlopen or urllib.request.urlopen)(req, timeout=30) as r:
+        with (urlopen or urllib.request.urlopen)(req, timeout=60) as r:
             return json.loads(r.read().decode("utf-8", "replace") or "{}")
     except urllib.error.HTTPError as ex:
         if ex.code == 403:

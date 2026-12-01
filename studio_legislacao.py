@@ -156,8 +156,10 @@ def alerta_senado(m: dict, palavra: str) -> dict:
 def lexml_busca(palavra: str, ini: date, c) -> list:
     q = urllib.parse.urlencode({"operation": "searchRetrieve", "version": "1.1", "query": f'"{palavra}"', "startRecord": 1, "maximumRecords": 20})
     _, corpo, _ = cid.http(f"{LEXML}?{q}", urlopen=c.urlopen, dormir=c.dormir, nome="O LexML")
-    if b"<!ENTITY" in corpo or b"<!DOCTYPE" in corpo:
+    if b"<!ENTITY" in corpo:
         return []
+    if b"<!DOCTYPE" in corpo or b"erifica" in corpo[:2000]:
+        raise cid.ErroFonte("O LexML pediu uma verificação de segurança e não respondeu à consulta agora.")
     try:
         raiz = ET.fromstring(corpo)
     except ET.ParseError:

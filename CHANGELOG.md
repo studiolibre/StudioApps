@@ -2,6 +2,14 @@
 
 Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recurso novo ganha um bloco "## AAAA-MM-DD - título" com itens iniciados por hífen, acima dos anteriores. As páginas do site são geradas deste arquivo.
 
+## 2026-11-30 - Studio Miner: vazamentos, domínios, veículos, concursos e monitor de páginas
+- Identidade: o Miner consulta, todo dia, se os seus e-mails aparecem em vazamentos de dados conhecidos e avisa cada vazamento novo, com a orientação de proteção. O endereço aparece mascarado no aviso e só é consultado depois da sua confirmação de que é seu.
+- Patrimônio: avisa quando um domínio está perto de vencer (60, 30, 15 e 7 dias, no dia e depois de vencido; ao aceitar, vira evento no Calendário) e quando o preço Fipe de um veículo varia 2% ou mais.
+- Carreira: acompanha páginas e feeds de concursos, editais, bolsas e processos seletivos pelos termos que você escolher e avisa o trecho encontrado.
+- Rotina: o monitor de páginas avisa quando o texto de uma página pública muda ou, com um termo, quando o trecho sobre ele aparece, muda ou sai.
+- As fontes que respondem com limite de consultas passam a ter uma segunda tentativa depois de uma espera curta; o LexML avisa quando pede verificação de segurança e o DJEN espera mais pela resposta.
+- Ajustes, Fontes: o botão passa a consultar todas as fontes do Miner.
+
 ## 2026-11-29 - Nome Studio no banco, nos backups e nos avisos
 - A caixa de correio dos celulares passa a ser consultada automaticamente a cada 5 minutos: o que os aparelhos deixam na nuvem (como a saúde de outras pessoas) chega ao StudioLibre sem nenhum comando. O texto da página Integrações foi ajustado para refletir isso.
 - Os Workers de saúde e de caixa de correio da nuvem passam a ter o nome StudioLibre, e os armazenamentos de dados da nuvem também.
