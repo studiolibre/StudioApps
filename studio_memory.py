@@ -31,6 +31,15 @@ SISTEMA = ("Você responde em português do Brasil, em texto corrido ou lista nu
 CSS = "pre{white-space:pre-wrap;overflow-wrap:anywhere}.lista{list-style:none;padding:0}.lista li{border-bottom:1px solid var(--linha);padding:.6rem 0}.meta{color:var(--suave);font-size:.9em}"
 
 
+
+def _icloud_conhecido() -> str:
+    """Apple ID já conhecido: o endereço iCloud conectado em E-mails (Studio Miner), para o usuário só informar a senha de aplicativo."""
+    try:
+        import studio_correio
+        return next((x["usuario"] for x in studio_correio.contas() if x.get("provedor") == "icloud" and "@" in x.get("usuario", "")), "")
+    except Exception:  # noqa: BLE001
+        return ""
+
 def _tamanho(n: int) -> str:
     return f"{n / (1024 * 1024):.1f} MB".replace(".", ",") if n >= 1024 * 1024 else f"{max(1, n // 1024)} KB"
 
@@ -107,8 +116,8 @@ def pg_email(ctx):
     est = pl.email_estado()
     situacao = ("Conta: " + ", ".join(est["contas"]) + ". " + "; ".join(f'regra {r["nome"]} na pasta {r["pasta"]}' + ("" if r["ativa"] else " (desligada)") for r in est["regras"]) + ".") if est["contas"] else "Nenhuma conta de e-mail configurada."
     form = (f'<form method="post" action="/email/salvar"><input type="hidden" name="csrf" value="{e(ctx.csrf)}">'
-            '<label for="servidor">Servidor IMAP (por exemplo imap.exemplo.com)</label><input id="servidor" name="servidor" type="text" maxlength="100" required>'
             '<label for="usuario">Endereço de e-mail</label><input id="usuario" name="usuario" type="email" maxlength="120" required autocomplete="off">'
+            '<label for="servidor">Servidor IMAP (deixe vazio para Gmail, Outlook, iCloud, Yahoo, UOL ou Zoho; outros, como imap.exemplo.com)</label><input id="servidor" name="servidor" type="text" maxlength="100">'
             '<label for="pasta">Pasta ou marcador a ler</label><input id="pasta" name="pasta" type="text" value="StudioLibre" maxlength="60" required>'
             + ('<label for="senha">Senha de aplicativo (opcional: se ficar em branco, vale a senha configurada pelo administrador)</label>' if pl.senha_do_env() else '<label for="senha">Senha de aplicativo do e-mail (gerada no provedor; não use a senha principal)</label>')
             + '<input id="senha" name="senha" type="password" maxlength="200" autocomplete="off"' + ("" if pl.senha_do_env() else " required") + '>'
@@ -165,7 +174,7 @@ def pg_apps(ctx):
                     "funciona pelo navegador em qualquer sistema) e informa aqui o Apple ID e essa senha. Nunca use a senha do Apple ID. A senha fica cifrada e é usada só para ler; o Hub não altera nada. "
                     "Os Lembretes no formato novo do iCloud não têm acesso externo.</p>")
             form = (f'<form method="post" action="/apps/senha"><input type="hidden" name="csrf" value="{e(ctx.csrf)}"><input type="hidden" name="provedor" value="{k}">'
-                    f'<p><label for="icl-usuario">Apple ID (e-mail)</label><br><input id="icl-usuario" name="usuario" type="email" autocomplete="off" required value="{e(x["usuario"])}"></p>'
+                    f'<p><label for="icl-usuario">Apple ID (e-mail)</label><br><input id="icl-usuario" name="usuario" type="email" autocomplete="off" required value="{e(x["usuario"] or _icloud_conhecido())}"></p>'
                     f'<p><label for="icl-senha">Senha de aplicativo</label><br><input id="icl-senha" name="senha" type="password" autocomplete="off" required></p>'
                     f'<fieldset><legend>Serviços que o Hub pode ler</legend>{marcas_s}</fieldset>'
                     f'<button type="submit">{"Atualizar conexão" if x["conectado"] else f"Conectar {n}"}</button></form>')

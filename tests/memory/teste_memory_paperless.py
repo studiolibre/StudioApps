@@ -275,7 +275,9 @@ confere("dono tem usuário comum, sem exclusão, e o administrador não é dono 
 # --- e-mail: a senha vem só do .env
 os.environ.pop("STUDIO_HUB_EMAIL_SENHA", None)
 confere("sem senha, e-mail é recusado", "senha de aplicativo" in erro(P.email_configurar, "imap.exemplo.com", "pessoa@exemplo.com", "Heimdall"))
+confere("servidor vazio com provedor conhecido é detectado pelo endereço (pede a senha, não o servidor)", "senha de aplicativo" in erro(P.email_configurar, "", "ana@gmail.com", "Heimdall"))
 os.environ["STUDIO_HUB_EMAIL_SENHA"] = "senha-app"
+confere("servidor vazio com provedor desconhecido pede o servidor", "Informe o servidor IMAP" in erro(P.email_configurar, "", "ana@exemplo.com", "Heimdall"))
 confere("servidor inválido é recusado", "Confira" in erro(P.email_configurar, "x y", "pessoa@exemplo.com", "Heimdall"))
 msg = P.email_configurar("IMAP.exemplo.com", "pessoa@exemplo.com", "Heimdall", "")
 conta = next(iter(BD["mail_accounts"].values()))
