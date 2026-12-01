@@ -3,8 +3,12 @@
 
 A pessoa informa até 5 cargos ou termos (por exemplo "engenheiro de dados") e liga as fontes: as páginas públicas de vagas do Vagas.com.br e do portal de vagas da Gupy
 (que reúne as páginas de carreira de muitas empresas). Todo dia o Miner lê essas páginas, respeitando o robots.txt, sem login e sem captcha, e avisa cada vaga nova.
-A primeira leitura só registra as vagas que já existem. O LinkedIn não tem leitura automática permitida e a Catho bloqueia leitores automáticos: para eles, use o
-alerta de vagas por e-mail de cada site, que o Correio do Miner lê como qualquer e-mail oficial.
+A primeira leitura só registra as vagas que já existem.
+Vagas para pessoas com deficiência (PcD): opcional, com ou sem termos próprios; vêm das páginas de vagas PcD do Vagas.com.br (filtradas pelos termos, quando houver)
+e da Gupy, onde cada vaga traz a marca de vaga afirmativa.
+Alertas por e-mail: LinkedIn, Catho e outros sites não permitem leitura automática (o LinkedIn exige login e proíbe automação; a Catho bloqueia leitores automáticos).
+Para eles vale o alerta de vagas que o próprio site envia por e-mail: com o Correio conectado, o Miner lê só as mensagens de remetentes de vagas conhecidos (mais os
+que a pessoa acrescentar) com a autenticação confirmada pelo provedor e avisa o que chegou, sem seguir links.
 """
 import html
 import json
@@ -22,6 +26,9 @@ MAX_TERMOS = 5
 MAX_AVISOS = 15
 MAX_VISTAS = 600
 FONTES = {"vagas_com": "Vagas.com.br", "gupy": "Gupy"}
+PAGINAS_PCD = ("https://www.vagas.com.br/vagas-de-pcd", "https://www.vagas.com.br/vagas-de-pessoa-com-deficiencia")
+REMETENTES_ALERTA = ("linkedin.com", "catho.com.br", "vagas.com.br", "gupy.io", "infojobs.com.br", "glassdoor.com", "indeed.com", "trabalhabrasil.com.br")
+MAX_REMETENTES = 10
 
 
 def _e(t) -> str:
@@ -29,7 +36,7 @@ def _e(t) -> str:
 
 
 def configurado(c: dict) -> bool:
-    return bool(c.get("termos")) and bool(c.get("fontes"))
+    return (bool(c.get("termos")) and bool(c.get("fontes"))) or bool(c.get("email"))
 
 
 def _slug(t: str) -> str:
@@ -40,10 +47,15 @@ def _slug(t: str) -> str:
 def salvar(campos: dict) -> str:
     c = cid.cfg(CHAVE)
     termos = cid.lista(campos.get("termos", ""), minimo=3, maximo_item=60, maximo=MAX_TERMOS, o_que="cargos")
+    pcd_termos = cid.lista(campos.get("pcd_termos", ""), minimo=3, maximo_item=60, maximo=MAX_TERMOS, o_que="termos de vagas PcD")
     fontes = [k for k in FONTES if campos.get(k) == "1"]
-    if termos and not fontes:
+    if (termos or pcd_termos or campos.get("pcd") == "1") and not fontes:
         raise dados.ErroMiner("Escolha pelo menos uma fonte de vagas.")
-    c.update({"termos": termos, "fontes": fontes, "remoto": campos.get("remoto") == "1"})
+    remetentes = [r.lower() for r in cid.lista(campos.get("remetentes", ""), minimo=4, maximo_item=100, maximo=MAX_REMETENTES, o_que="remetentes")]
+    if any(not re.fullmatch(r"([\w.+-]+@)?[a-z0-9.-]+\.[a-z]{2,}", r) for r in remetentes):
+        raise dados.ErroMiner("Informe remetentes como domínio (empresa.com.br) ou endereço (vagas@empresa.com.br).")
+    c.update({"termos": termos, "fontes": fontes, "remoto": campos.get("remoto") == "1", "pcd": campos.get("pcd") == "1", "pcd_termos": pcd_termos,
+              "email": campos.get("email") == "1", "remetentes": remetentes})
     c.setdefault("vistas", [])
     cid.salvar_cfg(CHAVE, c)
     return "Vagas salvas. A primeira leitura registra as vagas existentes; os avisos vêm das vagas novas."
@@ -56,8 +68,8 @@ def _pagina(url: str, c, nome: str) -> str:
     return corpo.decode("utf-8", "replace")
 
 
-def vagas_com(termo: str, c) -> list:
-    pg = _pagina(f"https://www.vagas.com.br/vagas-de-{_slug(termo)}", c, "O Vagas.com.br")
+def vagas_com(termo: str, c, url: str = "", pcd: bool = False) -> list:
+    pg = _pagina(url or f"https://www.vagas.com.br/vagas-de-{_slug(termo)}", c, "O Vagas.com.br")
     vagas, vistos = [], set()
     for m in re.finditer(r'<a[^>]+href="(/vagas/v(\d+)/[^"]+)"[^>]*>(.*?)</a>', pg, re.S):
         ident = "vc" + m.group(2)
@@ -65,7 +77,7 @@ def vagas_com(termo: str, c) -> list:
         if ident in vistos or not titulo:
             continue
         vistos.add(ident)
-        vagas.append({"id": ident, "titulo": titulo, "empresa": "", "onde": "", "url": "https://www.vagas.com.br" + m.group(1), "fonte": "Vagas.com.br"})
+        vagas.append({"id": ident, "titulo": titulo, "empresa": "", "onde": "", "url": "https://www.vagas.com.br" + m.group(1), "fonte": "Vagas.com.br", "pcd": pcd})
     return vagas
 
 
@@ -84,43 +96,94 @@ def gupy(termo: str, c) -> list:
             continue
         onde = "remoto" if j.get("workplaceType") == "remote" else ", ".join(x for x in (j.get("city"), j.get("state")) if x)
         vagas.append({"id": "gp" + str(j["id"]), "titulo": cid.limpo(j.get("name"), 120), "empresa": cid.limpo(j.get("careerPageName"), 60), "onde": onde,
-                      "url": j["jobUrl"], "fonte": "Gupy", "remoto": j.get("workplaceType") == "remote"})
+                      "url": j["jobUrl"], "fonte": "Gupy", "remoto": j.get("workplaceType") == "remote", "pcd": j.get("disabilities") is True})
     return vagas
 
 
 def alerta_vaga(v: dict, termo: str) -> dict:
     quem = f" na empresa {v['empresa']}" if v.get("empresa") else ""
-    onde = f" Local: {v['onde']}." if v.get("onde") else ""
+    onde = (f" Local: {v['onde']}." if v.get("onde") else "") + (" Vaga para pessoa com deficiência." if v.get("pcd") else "")
     return {"id": f"vaga:{v['id']}", "titulo": f"Vaga nova: {v['titulo'][:70]}", "nivel": "medio", "fonte": "carreira",
             "resumo": f"{v['fonte']} publicou a vaga {v['titulo']}{quem}, que combina com o termo {termo}.{onde} O que significa: é uma vaga aberta agora; as primeiras candidaturas "
                       f"costumam ter mais chance. O que fazer: abra a vaga no site de origem, confira requisitos e prazo e candidate-se se fizer sentido. Endereço: {v['url']}"}
 
 
+def _coletar(conf: dict, c, erros: list) -> list:
+    """(vaga, termo): vagas dos termos e, se ligado, as vagas para PcD."""
+    saida = []
+    fontes = conf.get("fontes", [])
+    for termo in conf.get("termos", []):
+        for fonte in fontes:
+            try:
+                saida += [(v, termo) for v in {"vagas_com": vagas_com, "gupy": gupy}[fonte](termo, c)]
+            except cid.ErroFonte as ex:
+                erros.append(str(ex))
+    if conf.get("pcd"):
+        termos = conf.get("pcd_termos", [])
+        if "vagas_com" in fontes:
+            for url in PAGINAS_PCD:
+                try:
+                    achadas = vagas_com("", c, url=url, pcd=True)
+                except cid.ErroFonte as ex:
+                    erros.append(str(ex))
+                    continue
+                saida += [(v, "vagas PcD") for v in achadas if not termos or any(cid.contem(v["titulo"], t) for t in termos)]
+        if "gupy" in fontes:
+            for t in termos or [""]:
+                try:
+                    achadas = gupy((t + " pcd").strip(), c)
+                except cid.ErroFonte as ex:
+                    erros.append(str(ex))
+                    continue
+                saida += [(v, t or "vagas PcD") for v in achadas if v.get("pcd")]
+    return saida
+
+
 def executar(c) -> dict:
     conf = cid.cfg(CHAVE)
+    if not (conf.get("termos") or conf.get("pcd")) or not conf.get("fontes"):
+        return {"novos": 0, "erros": [], "resumo": "alertas por e-mail"}
     vistas = list(conf.get("vistas", []))
     primeira = not conf.get("iniciado")
     novos, erros = 0, []
-    for termo in conf.get("termos", []):
-        for fonte in conf.get("fontes", []):
-            try:
-                vagas = {"vagas_com": vagas_com, "gupy": gupy}[fonte](termo, c)
-            except cid.ErroFonte as ex:
-                erros.append(str(ex))
-                continue
-            for v in vagas:
-                if conf.get("remoto") and v.get("remoto") is False:
-                    continue
-                if v["id"] in vistas:
-                    continue
-                vistas.append(v["id"])
-                if not primeira and novos < MAX_AVISOS:
-                    novos += c.avisar(alerta_vaga(v, termo))
-    if not erros or len(erros) < len(conf.get("termos", [])) * len(conf.get("fontes", [])):
+    achadas = _coletar(conf, c, erros)
+    for v, termo in achadas:
+        if conf.get("remoto") and v.get("remoto") is False:
+            continue
+        if v["id"] in vistas:
+            continue
+        vistas.append(v["id"])
+        if not primeira and novos < MAX_AVISOS:
+            novos += c.avisar(alerta_vaga(v, termo))
+    if achadas or not erros:
         conf["iniciado"] = True
     conf["vistas"] = vistas[-MAX_VISTAS:]
     cid.salvar_cfg(CHAVE, conf)
     return {"novos": novos, "erros": erros, "resumo": f"{len(conf.get('termos', []))} termo(s)"}
+
+
+# ---------- alertas de vagas por e-mail (Correio) ----------
+
+def _remetente_de_vagas(m, extras: list) -> bool:
+    d, e = m.dominio, m.endereco
+    return any(d == r or d.endswith("." + r) for r in REMETENTES_ALERTA) or any(e == r or d == r or d.endswith("." + r) for r in extras)
+
+
+def alerta_email(m):
+    if m.auth.get("dmarc") != "pass":
+        return None   # alerta de vaga imitado é isca comum de golpe: só vale com o remetente confirmado pelo provedor
+    corpo = cid.limpo(re.sub(r"https?://\S+", " ", m.corpo), 300)
+    return {"id": f"vagas-email:{cid.hash_curto(m.mid, m.uid)}", "titulo": f"Alerta de vagas recebido: {cid.limpo(m.assunto, 70)}", "nivel": "medio", "fonte": "carreira",
+            "resumo": f"Chegou um alerta de vagas de {m.dominio}. Assunto: {cid.limpo(m.assunto, 120)}. Trecho: {corpo} O que significa: o site encontrou vagas novas para o alerta "
+                      "que você criou lá. O que fazer: abra o app ou o site de vagas por conta própria, sem usar links do e-mail, e confira as vagas."}
+
+
+def regras(Regra) -> list:
+    conf = cid.cfg(CHAVE)
+    if not conf.get("email"):
+        return []
+    extras = list(conf.get("remetentes", []))
+    return [Regra("carreira", lambda m: _remetente_de_vagas(m, extras), alerta_email, "Alertas de vagas")]
 
 
 def formulario(csrf: str) -> str:
@@ -131,4 +194,8 @@ def formulario(csrf: str) -> str:
             f'<form method="post" action="/ajustes/fontes/{CHAVE}"><input type="hidden" name="csrf" value="{_e(csrf)}">'
             f'<p><label for="vgt">Cargos ou termos (um por linha, até {MAX_TERMOS})</label><br><textarea id="vgt" name="termos" rows="3" cols="40">{_e(chr(10).join(c.get("termos", [])))}</textarea></p>'
             f'{marcas}<p><input id="vg-r" type="checkbox" name="remoto" value="1"{" checked" if c.get("remoto") else ""}> <label for="vg-r">Só vagas remotas (vale para a Gupy)</label></p>'
+            f'<p><input id="vg-p" type="checkbox" name="pcd" value="1"{" checked" if c.get("pcd") else ""}> <label for="vg-p">Incluir vagas para pessoas com deficiência (PcD)</label></p>'
+            f'<p><label for="vgp">Termos das vagas PcD (opcional, um por linha; vazio avisa todas as vagas PcD)</label><br><textarea id="vgp" name="pcd_termos" rows="2" cols="40">{_e(chr(10).join(c.get("pcd_termos", [])))}</textarea></p>'
+            f'<p><input id="vg-e" type="checkbox" name="email" value="1"{" checked" if c.get("email") else ""}> <label for="vg-e">Ler os alertas de vagas que chegam por e-mail (LinkedIn, Catho e outros; exige o Correio conectado)</label></p>'
+            f'<p><label for="vgr">Outros remetentes de alertas de vagas (domínio ou endereço, um por linha)</label><br><textarea id="vgr" name="remetentes" rows="2" cols="40">{_e(chr(10).join(c.get("remetentes", [])))}</textarea></p>'
             '<button type="submit">Salvar vagas</button></form>' + (f'<p class="meta" role="status">{_e(est)}</p>' if est else ""))

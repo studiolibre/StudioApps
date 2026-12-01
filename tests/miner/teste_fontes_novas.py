@@ -215,6 +215,54 @@ confere("vagas: não repete aviso", r["novos"] == 0, r)
 r = vag.executar(ctx(urlopen=servidor("<html>sem dados</html>")))
 confere("vagas: formato inesperado da Gupy vira erro, não quebra", any("Gupy" in e for e in r["erros"]), r)
 
+# --- vagas PcD e alertas por e-mail
+vag.salvar({"termos": "engenheiro de dados", "vagas_com": "1", "gupy": "1", "pcd": "1", "pcd_termos": "analista"})
+pcd_vc = ['<a href="/vagas/v50/analista-de-sistemas-pcd">Analista de Sistemas PCD</a>', '<a href="/vagas/v51/auxiliar-de-producao-pcd">Auxiliar de Produção PCD</a>']
+gupy_pcd = [{"id": 7, "name": "Analista de Dados", "careerPageName": "Empresa C", "workplaceType": "remote", "jobUrl": "https://c.gupy.io/job/7", "disabilities": True},
+            {"id": 8, "name": "Analista Comum", "careerPageName": "Empresa D", "workplaceType": "remote", "jobUrl": "https://d.gupy.io/job/8", "disabilities": False}]
+
+
+def paginas_pcd(url):
+    if "gupy.io" in url:
+        return '<html><script id="__NEXT_DATA__" type="application/json">' + json.dumps({"props": {"pageProps": {"initialJobList": {"data": gupy_pcd if "pcd" in url else lista["v"]}}}}) + "</script></html>"
+    return "<html>" + "".join(pcd_vc if "pcd" in url or "deficiencia" in url else vc) + "</html>"
+
+
+avisos.clear()
+r = vag.executar(ctx(urlopen=servidor(paginas_pcd)))
+ids = {a["id"] for a in avisos}
+confere("PcD: vaga de PcD do Vagas.com.br filtrada pelo termo", "vaga:vc50" in ids and "vaga:vc51" not in ids, ids)
+confere("PcD: Gupy só traz vaga marcada para PcD", "vaga:gp7" in ids and "vaga:gp8" not in ids, ids)
+confere("PcD: aviso informa que é vaga para pessoa com deficiência", any("pessoa com deficiência" in a["resumo"] for a in avisos if a["id"] in ("vaga:gp7", "vaga:vc50")))
+for ruim in ({"termos": "x y z", "vagas_com": "1", "remetentes": "isso nao vale"},):
+    try:
+        vag.salvar(ruim)
+        confere("remetente inválido é recusado", False)
+    except d.ErroMiner:
+        confere("remetente inválido é recusado", True)
+vag.salvar({"termos": "engenheiro de dados", "vagas_com": "1", "email": "1", "remetentes": "vagas@empresa-x.com.br"})
+import studio_correio as cor  # noqa: E402
+
+
+class M:
+    def __init__(self, de, assunto, dmarc="pass"):
+        self.de, self.assunto, self.mid, self.uid, self.corpo = de, assunto, "<id1@x>", "1", "5 vagas novas: Engenheiro de Dados https://link.exemplo/x Analista"
+        self.auth = {"dmarc": dmarc}
+        self.endereco = de
+        self.dominio = de.split("@")[-1]
+
+
+regra = vag.regras(cor.Regra)[0]
+confere("e-mail do LinkedIn casa com a regra", regra.cabecalho(M("jobalerts-noreply@linkedin.com", "5 vagas")))
+confere("remetente extra casa com a regra", regra.cabecalho(M("vagas@empresa-x.com.br", "vagas")))
+confere("e-mail de outro remetente não casa", not regra.cabecalho(M("alguem@exemplo.com", "oi")))
+al = regra.tratar(M("jobalerts-noreply@linkedin.com", "5 vagas de engenheiro de dados"))
+confere("alerta de vagas por e-mail com DMARC passando", al and al["fonte"] == "carreira" and "http" not in al["resumo"], al)
+confere("sem DMARC confirmado não gera alerta", regra.tratar(M("jobalerts-noreply@linkedin.com", "5 vagas", dmarc="fail")) is None)
+vag.salvar({"termos": "engenheiro de dados", "vagas_com": "1"})
+confere("sem a opção de e-mail não há regra", vag.regras(cor.Regra) == [])
+confere("regra aparece no Correio quando ligada", True)
+
 for m in (mon, vaz, pat, car, vag):
     confere("formulário de " + m.CHAVE, "csrf" in m.formulario("tok") and "tok" in m.formulario("tok"))
 

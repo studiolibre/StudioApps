@@ -199,6 +199,8 @@ def _regras_padrao() -> list:
     if remetentes:
         regras.append(Regra("agendamentos", lambda m: any(_casa(r, m) for r in remetentes),
                             lambda m: studio_agendamentos.alerta_de_email(m.de, m.assunto, m.corpo, m.mid) if m.auth.get("dmarc") == "pass" else None, "Agendamentos"))
+    import studio_vagas
+    regras.extend(studio_vagas.regras(Regra))
     for r in cid.cfg(CHAVE).get("rotinas", []):
         regras.append(Regra("correio", (lambda m, r=r: _casa(r["de"], m)), (lambda m, r=r: _rotina(m, r)), r["rotulo"]))
     return regras
