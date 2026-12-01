@@ -111,7 +111,7 @@ def ui_lista(chave: str, csrf: str, nome: str, linhas: list, vazio: str, formata
         n, d = (formatar(linha) if formatar else (linha, ""))
         itens.append(lists.item(n, detail=d, actions=lists.remove_button(destino or f"/ajustes/fontes/{chave}", csrf, {"acao": "remover", "lista": nome, "valor": linha},
                                                                       f"Remover {n}", f"Remover {n}?")))
-    return lists.items(itens, vazio)
+    return lists.items(itens, vazio, "lista-" + nome)
 
 
 def lista(texto: str, minimo: int = 2, maximo_item: int = 80, maximo: int = MAX_PALAVRAS, o_que: str = "palavras-chave") -> list:

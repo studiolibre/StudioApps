@@ -171,7 +171,7 @@ def salvar(campos: dict) -> str:
     dominio = usuario.rpartition("@")[2].lower() if "@" in usuario else ""
     certo = DOMINIOS.get(dominio)
     if certo and prov != "outro" and certo != prov:
-        raise dados.ErroMiner(f"O endereço {usuario} é do provedor {PROVEDORES[certo][0]}. Escolha {PROVEDORES[certo][0]} em Provedor.")
+        raise dados.ErroMiner(f"O endereço {usuario} é do provedor {PROVEDORES[certo][0]}. Escolha {PROVEDORES[certo][0]} em Escolha um provedor.")
     if prov == "outro":
         servidor = (campos.get("servidor", "") or "").strip().lower()
         cid.validar_url("https://" + servidor)   # só servidor público
@@ -478,7 +478,7 @@ def formulario(csrf: str) -> str:
     routines = [lists.item(r["rotulo"], detail=f"Avisa sobre {_descrever_rotina(r)}",
                            actions=lists.remove_button(action + "/remover", csrf, {"rotina": r["id"]}, f'Remover a rotina {r["rotulo"]}', f'Remover a rotina {r["rotulo"]}?'))
                 for r in c.get("rotinas", [])]
-    connect = (forms.select("cprov", "Provedor", "provedor", [(k, v[0]) for k, v in PROVEDORES.items()], switch=True)
+    connect = (forms.select("cprov", "Escolha um provedor", "provedor", [(k, v[0]) for k, v in PROVEDORES.items()], switch=True)
                + forms.when("outro", forms.field("cserv", "Servidor IMAP", "servidor"))
                + forms.field("cusu", "Endereço de e-mail", "usuario", autocomplete="username")
                + forms.field("csen", "Senha de aplicativo", "senha", kind="password", autocomplete="new-password"))
@@ -489,9 +489,9 @@ def formulario(csrf: str) -> str:
     return (
         '<p>O Miner lê só para consultar: não marca como lido, move, apaga nem envia nada. Use uma senha de aplicativo, que você revoga no provedor quando quiser.</p>'
         '<h2>Contas conectadas</h2>' + lists.items(accounts, "Nenhuma conta conectada. Use o formulário abaixo para conectar a primeira.")
-        + '<h2>Conectar uma conta</h2>' + forms.form(action, csrf, connect, "Conectar conta")
+        + forms.form(action, csrf, connect, "Conectar conta", legend="Conectar conta")
         + '<h2>Rotinas de e-mail</h2>' + lists.items(routines, "Nenhuma rotina. Uma rotina avisa quando chega um e-mail de certo remetente ou com certa palavra.")
-        + '<h2>Adicionar uma rotina</h2>' + forms.form(action, csrf, routine, "Adicionar rotina")
+        + forms.form(action, csrf, routine, "Adicionar rotina", legend="Adicionar rotina")
         + (f'<p class="meta" role="status">{html.escape(str(est), quote=True)}</p>' if est else ""))
 
 

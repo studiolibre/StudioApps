@@ -186,7 +186,7 @@ def aj_cidadania(ctx) -> tuple:
            + forms.field("smot", "Motivo", "motivo", help="Como publicado pelo tribunal"))
     estado = f'<p class="meta" role="status">Última consulta ao DJEN: {e(c["estado"])}</p>' if c["estado"] else ""
     consultar = design.botao_post("/ajustes/cidadania/consultar", "Consultar agora", ctx.csrf, None, "Consultar o DJEN agora") if djen.configurado() else ""
-    corpo = ("<h2>Seus dados</h2>" + forms.form(acao, ctx.csrf, perfil, "Salvar dados")
+    corpo = (forms.form(acao, ctx.csrf, perfil, "Salvar dados", legend="Seus dados")
              + "<h2>Processos</h2>" + cid.ui_lista("", ctx.csrf, "processos", procs, "Nenhum processo acompanhado.", destino=acao)
              + forms.form(acao, ctx.csrf, proc, "Adicionar processo")
              + "<h2>Suspensões de prazo</h2>" + cid.ui_lista("", ctx.csrf, "suspensoes", susp, "Nenhuma suspensão cadastrada.", destino=acao)

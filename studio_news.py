@@ -895,8 +895,7 @@ def pagina(titulo: str, corpo: str, sess: dict = None) -> bytes:
         ajustes_html = design.botao(AJUSTES, "Ajustes", atual=em_ajustes)
         sair = (f'<form class="linha" method="post" action="/sair"><input type="hidden" name="csrf" value="{e(sess["csrf"])}"><button type="submit">Sair</button></form>')
         if em_ajustes:   # tela de Ajustes: sem abas, com botão de voltar
-            conteudo = (f'<div class="acoes-topo">{design.botao("/", "Voltar ao News")}</div>'
-                        + design.com_subabas(AJUSTES_ITENS, rota_atual, conteudo, "Seções dos Ajustes"))
+            conteudo = (design.com_subabas(AJUSTES_ITENS, rota_atual, conteudo, "Seções dos Ajustes"))
         elif rota_atual == "/":   # o Perguntar fica só na página de notícias (não nos Ajustes nem na página de erro)
             conteudo += perguntar.bloco_html(sess["csrf"], sess["csrf"], sess.get("atual", "/") or "/", "Perguntar sobre as notícias",
                                              "Pergunte em português, por exemplo: o que saiu sobre economia hoje? O modelo procura nos últimos 30 dias de notícias guardadas, passando por categorias e títulos, e lê só as que servem.")

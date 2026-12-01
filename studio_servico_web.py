@@ -155,7 +155,7 @@ def pagina(cfg: Config, titulo: str, corpo: str, sess: dict = None, rota: str = 
     if sess:
         em_ajustes = rota == "/ajustes" or rota.startswith("/ajustes/")
         if em_ajustes:
-            nav = f'<div class="acoes-topo">{design.botao(cfg.abas[0][1][0][0], "Voltar")}</div>'
+            nav = ""
             ajustes_html = design.botao("/ajustes", "Ajustes", atual=True)
             itens = [(r, rot) for r, rot in cfg.ajustes] + [("/ajustes/ajuda", "Ajuda")]
             conteudo = design.com_subabas(itens, (design.aba_da_rota(rota, itens) or rota) if rota != "/ajustes" else itens[0][0], conteudo, "Seções dos Ajustes")

@@ -195,7 +195,7 @@ def pagina(titulo: str, corpo: str, sess: dict = None) -> bytes:
             flash = f'<div class="aviso {"ok" if f[0] == "ok" else ""}" role="status">{e(f[1])}</div>'
         interno = f"<h1>{e(titulo)}</h1>{flash}{corpo}{perguntar_html}"
         if em_ajustes:   # tela sem abas de cima: botão para voltar e as subabas dos ajustes
-            conteudo = f'<div class="acoes-topo">{design.botao("/", "Voltar ao Finance")}</div>' + design.com_subabas(grupo[2], sub, interno, "Seções dos Ajustes")
+            conteudo = design.com_subabas(grupo[2], sub, interno, "Seções dos Ajustes")
         elif grupo and len(grupo[2]) > 1:   # subabas: a aba de cima não é parada do Tab, a subaba é a primeira parada do painel
             conteudo = design.com_abas(itens_nav, atual, design.com_subabas(grupo[2], sub, interno, f"Seções de {grupo[1]}"), foco=False)
         else:

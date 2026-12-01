@@ -254,5 +254,5 @@ def formulario(csrf: str) -> str:
             + "<h2>Remetentes de alertas</h2>"
             + cid.ui_lista(CHAVE, csrf, "remetentes", c.get("remetentes", []), "Nenhum remetente extra.")
             + novo("remetentes", "vgr", "Remetente", "Domínio (empresa.com.br) ou endereço (vagas@empresa.com.br)", "Adicionar remetente")
-            + "<h2>Preferências</h2>" + forms.form(acao, csrf, prefs, "Salvar preferências")
+            + forms.form(acao, csrf, prefs, "Salvar preferências", legend="Preferências")
             + (f'<p class="meta" role="status">{_e(est)}</p>' if est else ""))

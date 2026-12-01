@@ -132,14 +132,14 @@ def pagina(titulo: str, corpo: str, sess: dict = None, nonce: str = "", script: 
             botoes = design.botao("/nova", "Novo estudo")
             ajustes_html = design.botao("/ajustes", "Ajustes")
         elif aba == "ajustes":
-            botoes = design.botao("/", "Trocar de tema") + (design.botao("/tema", "Voltar ao tema", {"t": tema}) if tema else "")
+            botoes = design.botao("/", "Trocar de tema")
             ajustes_html = design.botao("/ajustes", "Ajustes", {"t": tema}, atual=True)
         elif tema:
             botoes = design.botao("/", "Trocar de tema")
             ajustes_html = design.botao("/ajustes", "Ajustes", {"t": tema})
         else:
-            botoes = design.botao("/", "Voltar aos temas")
-        nav = f'<div class="acoes-topo">{botoes}</div>'
+            botoes = ""
+        nav = f'<div class="acoes-topo">{botoes}</div>' if botoes else ""
         if aba == "ajustes":   # Ajustes: tela sem abas de cima, com as subabas Configurações e Ajuda
             sufixo = f"?t={quote(tema)}" if tema else ""
             itens_aj = [("/ajustes" + sufixo, "Configurações"), ("/ajustes/ajuda" + sufixo, "Ajuda")]
@@ -302,7 +302,7 @@ def pg_pasta(sess: dict, rel: str) -> str:
                    'Até 3 cards e 1 lição por dia; os cards saem de 4 em 4 horas a partir do horário. 0 desliga.</p>' + _form_agenda(p, csrf, "pasta")
                    + design.botao_post("/card/novo", "Gerar um card agora", csrf, {"c": rel}))
     novo = design.botao("/nova", "Criar subpasta aqui", {"pai": rel}) + design.botao("/ajustes/arquivar", "Arquivar esta pasta", {"c": rel})
-    voltar = design.botao("/tema", "Voltar ao tema", {"t": topo(rel)}) + design.botao("/", "Trocar de tema")
+    voltar = design.botao("/", "Trocar de tema")
     return aviso(sess) + cab + agenda_html + tabela + subs + novo + form_imp + form_ed + voltar
 
 

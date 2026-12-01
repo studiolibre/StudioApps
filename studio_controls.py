@@ -984,8 +984,7 @@ def pagina(titulo: str, corpo: str, sess: dict = None, atual: str = "", nonce: s
         ajustes_html = design.botao("/ajustes", "Ajustes", atual=em_ajustes)
         if em_ajustes:
             nav = " "
-            corpo = (f'<div class="acoes-topo">{design.botao("/", "Voltar ao Controls")}</div>'
-                     + design.com_subabas(AJUSTES, atual, f"<h1>{e(titulo)}</h1>{{aviso}}{corpo}", "Seções dos Ajustes", completas=("/ajustes",)))
+            corpo = (design.com_subabas(AJUSTES, atual, f"<h1>{e(titulo)}</h1>{{aviso}}{corpo}", "Seções dos Ajustes", completas=("/ajustes",)))
         else:
             aba = ABA_DE.get(atual, atual)
             nav = '<nav aria-label="Principal">' + design.abas(SECOES, aba, completas=("/terminal",)) + '</nav>'

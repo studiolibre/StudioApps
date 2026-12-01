@@ -111,11 +111,11 @@ confere("estrutura: subaba nunca tem o nome da aba nem se repete", all(sub != g[
 st, _, cab = pedir("/", ck)
 confere("primeiro acesso: a visão geral leva ao Perfil de saúde", st == 303 and cab.get("Location") == "/perfil", (st, cab))
 st, corpo, _ = pedir("/perfil", ck)
-confere("Perfil fica em Ajustes: tela sem as abas de cima, botão Voltar ao Health e subabas Perfil de saúde e Estado dos dados",
-        'aria-label="Seções dos Ajustes"' in corpo and "Voltar ao Health" in corpo and 'aria-label="Seções do Studio Health"' not in corpo and "Estado dos dados" in corpo and ">Ajustes<" in corpo, corpo[:300])
+confere("Perfil fica em Ajustes: tela sem as abas de cima, sem Voltar no topo e subabas Perfil de saúde e Estado dos dados",
+        'aria-label="Seções dos Ajustes"' in corpo and "Voltar ao Health" not in corpo and 'aria-label="Seções do Studio Health"' not in corpo and "Estado dos dados" in corpo and ">Ajustes<" in corpo, corpo[:300])
 st_aj, corpo_aj, _ = pedir("/ajuda", ck)
 confere("subaba Ajuda nos Ajustes: perguntas do Health, caminho para o suporte, sem abas de cima e um só h1",
-        st_aj == 200 and "Perguntas frequentes" in corpo_aj and "/ajuda?servico=saude" in corpo_aj and "Voltar ao Health" in corpo_aj
+        st_aj == 200 and "Perguntas frequentes" in corpo_aj and "/ajuda?servico=saude" in corpo_aj and "Voltar ao Health" not in corpo_aj
         and 'aria-label="Seções do Studio Health"' not in corpo_aj and corpo_aj.count("<h1>") == 1 and ">Ajuda</a>" in corpo_aj
         and 'action="/perguntar"' not in corpo_aj, corpo_aj[:600])
 confere("página Perfil: convite, formulário com rótulos, botões de concluir e de preencher depois",
@@ -213,7 +213,7 @@ st, corpo, cab = pedir("/sono", ck)
 import re as _re
 _n = _re.search(r"script-src 'nonce-([A-Za-z0-9_-]+)'", cab.get("Content-Security-Policy", ""))
 confere("abas no lugar do menu, atalho Option+Shift+número, voltar ao topo e script só com nonce", 'role="tablist"' in corpo and 'aria-selected="true"' in corpo
-        and 'id="topo"' in corpo and 'href="#topo"' in corpo and _n and f'<script nonce="{_n.group(1)}">' in corpo and "<nav aria-label=\"Principal\"><ul>" not in corpo, corpo[:200])
+        and 'id="topo"' in corpo and 'id="voltar-pagina"' in corpo and _n and f'<script nonce="{_n.group(1)}">' in corpo and "<nav aria-label=\"Principal\"><ul>" not in corpo, corpo[:200])
 confere("campo Perguntar nas telas de dados e não na aba Avisos", 'id="perguntar-t"' in corpo and 'id="perguntar-t"' not in pedir("/avisos", ck)[1])
 _hp.chamar_local = lambda sistema, usuario, modelo="", max_tokens=700, timeout=240: "Seu sono ficou estável."
 st, _, _ = pedir("/perguntar", ck, dados=b"pergunta=como+foi+meu+sono&volta=%2Fsono&csrf=errado")

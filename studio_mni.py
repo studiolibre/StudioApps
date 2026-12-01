@@ -203,5 +203,5 @@ def formulario(csrf: str) -> str:
             + cid.ui_lista(CHAVE, csrf, "tribunais", [t["alias"] + "=" + t["endpoint"] for t in c.get("tribunais", [])], f"Nenhum tribunal. Adicione até {MAX_TRIBUNAIS}.",
                            lambda l: (l.partition("=")[0].upper(), l.partition("=")[2]))
             + forms.form(acao, csrf, trib, "Adicionar tribunal")
-            + "<h2>Credencial</h2>" + forms.form(acao, csrf, cred, "Salvar credencial")
+            + forms.form(acao, csrf, cred, "Salvar credencial", legend="Credencial")
             + (f'<p class="meta" role="status">{html.escape(str(est), quote=True)}</p>' if est else ""))

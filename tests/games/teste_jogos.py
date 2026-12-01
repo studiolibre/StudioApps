@@ -95,7 +95,7 @@ st_j, corpo_j, cab_j = pedir("/jogo/vilarejo", ck)
 confere("página de jogo: aba da categoria aberta, trocar de aba carrega a página inteira, volta para a categoria e conexão da página fechada",
         'href="/categoria/acao" aria-selected="true"' in corpo_j and corpo_j.count(" data-completa>") == 5 and 'href="/categoria/acao">Voltar para Ação' in corpo_j
         and "connect-src 'none'" in cab_j.get("Content-Security-Policy", ""), (st_j, cab_j.get("Content-Security-Policy")))
-confere("abas, atalho Option+Shift+1, voltar ao topo e tema de rodapé no Games", 'role="tablist"' in corpo and 'id="topo"' in corpo and 'href="#topo"' in corpo and "<nav aria-label=\"Principal\"><ul>" not in corpo)
+confere("abas, atalho Option+Shift+1, voltar ao topo e tema de rodapé no Games", 'role="tablist"' in corpo and 'id="topo"' in corpo and 'id="voltar-pagina"' in corpo and "<nav aria-label=\"Principal\"><ul>" not in corpo)
 confere("sem script embutido no HTML", "<script>" not in corpo and "onclick" not in corpo.lower())
 confere("cabeçalhos de segurança", cab.get("X-Frame-Options") == "DENY" and cab.get("Cache-Control") == "no-store" and "noindex" in cab.get("X-Robots-Tag", ""), cab)
 confere("a página é pt-BR com link de pular e título", 'lang="pt-BR"' in corpo and "Pular para o conteúdo" in corpo and f"<h1>{hj.e(hj.CATEGORIAS[0][1])}</h1>" in corpo)

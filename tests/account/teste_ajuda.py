@@ -230,7 +230,7 @@ for k in ("STUDIO_SUPORTE_EMAIL", "STUDIO_SUPORTE_DE", "CLOUDFLARE_API_TOKEN", "
 
 # ---- rodapé de todos os serviços ----
 r = design.rodape(servico="finance")
-confere("rodapé: Ajuda e suporte (com o serviço), Termos de Uso e Privacidade, antes do Voltar para o topo", "/ajuda?servico=finance" in r and "/termos-de-uso" in r and "/politica-de-privacidade" in r and r.index("Privacidade") < r.index("Voltar para o topo") and 'aria-label="Ajuda e informações"' in r)
+confere("rodapé: Ajuda e suporte (com o serviço), Termos de Uso e Privacidade, antes do Voltar", "/ajuda?servico=finance" in r and "/termos-de-uso" in r and "/politica-de-privacidade" in r and r.index("Privacidade") < r.index(">Voltar<") and 'aria-label="Ajuda e informações"' in r)
 fontes = {"controls": "studio_controls.py", "finance": "studio_finance.py", "saude": "studio_painel_saude.py", "memory": "studio_servico_web.py", "news": "studio_news.py",
           "learn": "studio_learn.py", "jogos": "studio_jogos.py", "lab": "studio_lab.py", "account": "studio_account.py"}
 confere("todos os serviços com página própria passam a chave do serviço ao rodapé", all(f'design.rodape(' in (RAIZ / f).read_text(encoding="utf-8") and (f'"{k}"' in (RAIZ / f).read_text(encoding="utf-8")) for k, f in fontes.items()))

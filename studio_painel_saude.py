@@ -600,7 +600,7 @@ def pagina(titulo: str, corpo: str, sess: dict = None, atual: str = "", recarreg
         sair = (f'<form class="linha" method="post" action="/sair"><input type="hidden" name="csrf" value="{e(sess["csrf"])}"><button type="submit">Sair</button></form>')
         interno = conteudo + ("" if atual == "/ajuda" else _bloco_perguntar(sess, atual))   # a Ajuda não tem dados pessoais para perguntar
         if em_ajustes:   # tela sem abas de cima: botão para voltar e as subabas dos ajustes
-            conteudo = f'<div class="acoes-topo">{design.botao("/", "Voltar ao Health")}</div>' + design.com_subabas(grupo[2], sub, interno, "Seções dos Ajustes")
+            conteudo = design.com_subabas(grupo[2], sub, interno, "Seções dos Ajustes")
         elif grupo and len(grupo[2]) > 1:   # subabas: a aba de cima não é parada do Tab, a subaba é a primeira parada do painel
             conteudo = design.com_abas(SECOES, a, design.com_subabas(grupo[2], sub, interno, f"Seções de {grupo[1]}"), foco=False)
         else:
