@@ -3,7 +3,7 @@
 
 1. Domínios: a pessoa lista os domínios (exemplo.com.br, exemplo.com); o Miner consulta o RDAP (protocolo público de registro de domínios, pelo rdap.org, que leva ao
    registro certo) e avisa quando faltam 60, 30, 15, 7 dias e no dia do vencimento, e depois de vencido. O aviso traz "Prazo: dd/mm/aaaa" e, ao aceitar, vira evento.
-2. Veículos: a pessoa informa o código Fipe, o tipo (carro, moto ou caminhão) e o código do ano (por exemplo 2020-1, em que o 1 é gasolina); uma vez por dia o Miner
+2. Veículos: a pessoa informa o código Fipe, o tipo (carro, moto ou caminhão) e o código do ano (por exemplo 2002-1, em que o 1 é gasolina); uma vez por dia o Miner
    consulta a tabela Fipe e avisa quando o preço varia 2% ou mais desde o último valor visto. A tabela Fipe muda uma vez por mês.
 """
 import html
@@ -56,7 +56,7 @@ def salvar(campos: dict) -> str:
     for linha in cid.lista(campos.get("veiculos", ""), minimo=8, maximo_item=60, maximo=MAX_VEICULOS, o_que="veículos"):
         partes = [p.strip() for p in linha.split("|")]
         if len(partes) != 3 or partes[0].lower() not in TIPOS or not re.fullmatch(r"\d{6}-\d", partes[1]) or not re.fullmatch(r"\d{4}-\d", partes[2]):
-            raise dados.ErroMiner("Informe cada veículo como tipo | código Fipe | ano-combustível, por exemplo: carro | 004001-0 | 2020-1.")
+            raise dados.ErroMiner("Informe cada veículo como tipo | código Fipe | ano-combustível, por exemplo: carro | 004001-0 | 2002-1.")
         chave = (partes[0].lower(), partes[1], partes[2])
         veics.append(antigos.get(chave) or {"tipo": chave[0], "codigo": chave[1], "ano": chave[2], "ultimo": 0})
     cid.salvar_cfg(CHAVE, {"dominios": doms, "veiculos": veics})
@@ -86,7 +86,12 @@ def alerta_dominio(dom: str, fim: date, dias: int, marco: int = 0) -> dict:
 
 
 def consulta_fipe(v: dict, c) -> dict:
-    return cid.json_de(f"{FIPE}{TIPOS[v['tipo']]}/{v['codigo']}/years/{v['ano']}", urlopen=c.urlopen, dormir=c.dormir, nome="A tabela Fipe")
+    try:
+        return cid.json_de(f"{FIPE}{TIPOS[v['tipo']]}/{v['codigo']}/years/{v['ano']}", urlopen=c.urlopen, dormir=c.dormir, nome="A tabela Fipe")
+    except cid.ErroFonte as ex:
+        if ex.codigo == 404:
+            raise cid.ErroFonte(f"A tabela Fipe não tem o código {v['codigo']} com o ano {v['ano']}. Confira o código e o ano-combustível.") from None
+        raise
 
 
 def alerta_fipe(v: dict, r: dict, antes: float, agora: float) -> dict:
@@ -106,7 +111,9 @@ def executar(c) -> dict:
         try:
             fim = vencimento(dom, c)
         except cid.ErroFonte as ex:
-            erros.append(str(ex))
+            erros.append(f"{dom}: {ex}" if ex.codigo == 404 else str(ex))
+            if ex.codigo == 404:
+                continue
             break
         if not fim:
             continue
@@ -120,6 +127,8 @@ def executar(c) -> dict:
             r = consulta_fipe(v, c)
         except cid.ErroFonte as ex:
             erros.append(str(ex))
+            if ex.codigo == 404:
+                continue
             break
         agora = preco(r.get("price"))
         if agora is None:
@@ -139,6 +148,6 @@ def formulario(csrf: str) -> str:
     return ('<h2 id="h-patrimonio">Domínios e veículos</h2>'
             f'<form method="post" action="/ajustes/fontes/{CHAVE}"><input type="hidden" name="csrf" value="{_e(csrf)}">'
             f'<p><label for="pdom">Domínios (um por linha, até {MAX_DOMINIOS})</label><br><textarea id="pdom" name="dominios" rows="3" cols="40">{_e(chr(10).join(c.get("dominios", [])))}</textarea></p>'
-            f'<p><label for="pvei">Veículos na tabela Fipe (tipo | código Fipe | ano-combustível, um por linha, até {MAX_VEICULOS}; exemplo: carro | 004001-0 | 2020-1)</label><br>'
+            f'<p><label for="pvei">Veículos na tabela Fipe (tipo | código Fipe | ano-combustível, um por linha, até {MAX_VEICULOS}; exemplo: carro | 004001-0 | 2002-1)</label><br>'
             f'<textarea id="pvei" name="veiculos" rows="3" cols="50">{_e(veics)}</textarea></p>'
             '<button type="submit">Salvar domínios e veículos</button></form>' + (f'<p class="meta" role="status">{_e(est)}</p>' if est else ""))

@@ -69,6 +69,10 @@ def _pagina(url: str, c, nome: str) -> str:
     return corpo.decode("utf-8", "replace")
 
 
+def _palavras(termo: str) -> list:
+    return [p for p in re.split(r"\W+", cid.sem_acento(termo)) if len(p) > 2 and p not in ("para", "com", "dos", "das")]
+
+
 def vagas_com(termo: str, c, url: str = "", pcd: bool = False) -> list:
     pg = _pagina(url or f"https://www.vagas.com.br/vagas-de-{_slug(termo)}", c, "O Vagas.com.br")
     vagas, vistos = [], set()
@@ -77,6 +81,8 @@ def vagas_com(termo: str, c, url: str = "", pcd: bool = False) -> list:
         titulo = cid.limpo(re.sub(r"<[^>]+>", " ", html.unescape(m.group(3))), 120)
         if ident in vistos or not titulo:
             continue
+        if termo and not all(p in cid.sem_acento(titulo) for p in _palavras(termo)):
+            continue   # a página por cargo traz também vagas parecidas: só vale a que cita todas as palavras do termo
         vistos.add(ident)
         vagas.append({"id": ident, "titulo": titulo, "empresa": "", "onde": "", "url": "https://www.vagas.com.br" + m.group(1), "fonte": "Vagas.com.br", "pcd": pcd})
     return vagas
