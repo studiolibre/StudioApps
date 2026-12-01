@@ -418,13 +418,18 @@ document.addEventListener('keydown', function(ev){
   var lista = listaDe(ev.target); if (!lista || ev.altKey || ev.ctrlKey || ev.metaKey) { return; }
   var as = abasDe(lista), i = as.indexOf(ev.target); if (i < 0) { return; }
   var k = ev.key;
-  if (k === 'ArrowRight') { foco(lista, (i + 1) % as.length); }
-  else if (k === 'ArrowLeft') { foco(lista, (i - 1 + as.length) % as.length); }
-  else if (k === 'Home') { foco(lista, 0); }
-  else if (k === 'End') { foco(lista, as.length - 1); }
-  else if (k === ' ') { as[i].click(); }
+  var j = -1;
+  if (k === 'ArrowRight') { j = (i + 1) % as.length; }
+  else if (k === 'ArrowLeft') { j = (i - 1 + as.length) % as.length; }
+  else if (k === 'Home') { j = 0; }
+  else if (k === 'End') { j = as.length - 1; }
+  else if (k === ' ') { as[i].click(); ev.preventDefault(); return; }
   else { return; }
-  ev.preventDefault();
+  foco(lista, j); ev.preventDefault();
+  var de = atual(lista), n = as[j];   // as setas já abrem a aba (ativação automática); com abas de página inteira só movem o foco
+  if (n && !n.hasAttribute('data-completa') && !(de && de.hasAttribute('data-completa'))) {
+    clearTimeout(lista._t); lista._t = setTimeout(function(){ abrir(n, true); }, 120);
+  }
 });
 document.addEventListener('keydown', function(ev){
   if (ev.isComposing || !ev.altKey || !ev.shiftKey || ev.ctrlKey || ev.metaKey) { return; }

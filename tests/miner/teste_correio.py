@@ -236,5 +236,27 @@ confere("sem rede, a conta é salva com aviso", "não foi possível testar" in c
 cor._verificar_login = lambda conta, senha: ""
 confere("acesso confirmado diz isso", "acesso confirmado" in cor.salvar({"provedor": "icloud", "usuario": "ana@icloud.com", "senha": "abcdabcdabcdabcd"}))
 
+# iCloud: aceita o endereço inteiro ou só a parte antes do @
+import imaplib as _im
+_orig_ssl, _orig_val = _im.IMAP4_SSL, cid.validar_url
+class _FakeIcloud:
+    def __init__(self, *a, **k): pass
+    def login(self, nome, senha):
+        if "@" in nome:
+            raise _im.IMAP4.error("AUTHENTICATIONFAILED")
+        return "OK", []
+    def shutdown(self): pass
+_im.IMAP4_SSL = _FakeIcloud
+cid.validar_url = lambda u: u
+try:
+    confere("iCloud: tenta também o nome sem o domínio", cor.conectar({"provedor": "icloud", "usuario": "ana@icloud.com", "servidor": "imap.mail.me.com"}, "x") is not None)
+    try:
+        cor.conectar({"provedor": "gmail", "usuario": "ana@gmail.com", "servidor": "imap.gmail.com"}, "x")
+        confere("Gmail não tenta o nome sem domínio", False)
+    except _im.IMAP4.error:
+        confere("Gmail não tenta o nome sem domínio", True)
+finally:
+    _im.IMAP4_SSL, cid.validar_url = _orig_ssl, _orig_val
+
 print("\nFALHAS:", falhas)
 raise SystemExit(1 if falhas else 0)

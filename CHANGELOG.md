@@ -3,6 +3,8 @@
 Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recurso novo ganha um bloco "## AAAA-MM-DD - título" com itens iniciados por hífen, acima dos anteriores. As páginas do site são geradas deste arquivo.
 
 ## 2026-12-01
+- Abas: as setas do teclado abrem a aba ao chegar nela, sem precisar confirmar. Páginas de erro trazem o botão Voltar à página anterior, que leva à tela de onde a ação partiu (por exemplo, Fontes), e o foco vai para a mensagem do erro.
+- Miner, Correio: no iCloud o acesso é tentado com o endereço inteiro e, se o servidor recusar, só com a parte antes do @.
 - Todos os serviços: depois de salvar ou remover algo, o foco vai ao aviso do resultado, e o leitor de tela o lê (antes o foco voltava ao começo da página sem aviso).
 - Miner, Correio: a conta conectada é testada na hora e o aviso diz se o acesso foi confirmado, se o servidor recusou ou se não houve resposta. As rotinas de e-mail passam a ter campos próprios (remetente, palavra e nome), lista e botão Remover rotina, no lugar da caixa de texto com barras.
 - App do Mac: o menu Abrir e a escolha do serviço inicial passam a incluir Miner, Hub e Trading (Notes saiu). Atalhos por ordem alfabética: Chat 1, Controls 2, Finance 3, Games 4, Health 5, Hub 6, Lab 7, Learn 8, Miner 9; Account Command+0.

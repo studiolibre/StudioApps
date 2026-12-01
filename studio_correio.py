@@ -261,9 +261,23 @@ def _rotina(m: Mensagem, r: dict):
 def conectar(conta: dict, senha: str):
     """Abre a conexão IMAP com TLS verificado. Substituível nos testes."""
     cid.validar_url("https://" + conta["servidor"])
-    imap = imaplib.IMAP4_SSL(conta["servidor"], 993, ssl_context=ssl.create_default_context(), timeout=60)
-    imap.login(conta["usuario"], senha)
-    return imap
+    usuario = conta["usuario"]
+    nomes = [usuario]
+    if conta.get("provedor") == "icloud" and "@" in usuario:
+        nomes.append(usuario.split("@")[0])   # o iCloud aceita o endereço inteiro ou só a parte antes do @, conforme a conta
+    erro = None
+    for nome in nomes:
+        imap = imaplib.IMAP4_SSL(conta["servidor"], 993, ssl_context=ssl.create_default_context(), timeout=60)
+        try:
+            imap.login(nome, senha)
+            return imap
+        except imaplib.IMAP4.error as ex:
+            erro = ex
+            try:
+                imap.shutdown()
+            except (OSError, imaplib.IMAP4.error):
+                pass
+    raise erro
 
 
 def _texto_cab(valor) -> str:

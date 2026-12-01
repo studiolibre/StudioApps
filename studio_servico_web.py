@@ -309,7 +309,10 @@ def criar_manipulador(cfg: Config, hosts_ok: set):
                         sess["atual"] = self.path
                         self._get(rota, q, sess)
             except cfg.erro as ex:
-                self._pagina(400, "Não foi possível", f'<p class="erro" role="alert">{e(ex)}</p><p>{design.botao(cfg.abas[0][1][0][0], "Voltar ao início")}</p>', sess)
+                volta = (sess or {}).get("atual", "") if sess else ""
+                if not volta.startswith("/") or volta.startswith("//"):
+                    volta = cfg.abas[0][1][0][0]
+                self._pagina(400, "Não foi possível", f'<p id="aviso-pagina" tabindex="-1" class="erro" role="alert">{e(ex)}</p><p>{design.botao(volta, "Voltar à página anterior")}</p>', sess)
             except Exception as ex:  # noqa: BLE001
                 sys.stderr.write(f"{time.strftime('%H:%M:%S')} erro em {rota}: {type(ex).__name__}: {str(ex)[:200]}\n")
                 self._pagina(500, "Erro", '<p class="erro" role="alert">Não consegui abrir esta página.</p>', sess)

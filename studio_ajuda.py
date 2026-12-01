@@ -42,7 +42,7 @@ FAQ = {
         ("Como entro nos serviços do StudioLibre?",
          "O acesso é pelo Cloudflare Access, com a sua conta Microsoft e a aprovação no Microsoft Authenticator. Depois de entrar, o menu Conta, no alto de qualquer página, leva a todos os serviços a que você tem acesso."),
         ("Como navego com leitor de tela ou só com o teclado?",
-         "Todas as páginas têm o link Pular para o conteúdo no início, um único título principal e abas com setas, Home e End. Option+Shift+1 a 5 abre a aba pelo número no macOS, e Alt+Shift+1 a 5 no Windows e no Linux (cada serviço tem no máximo 5 posições; se a quinta for o menu Mais, o mesmo atalho o abre). Nos serviços com o campo Perguntar, Option+Shift+P (Alt+Shift+P no Windows e no Linux) leva ao campo. A tabela completa está no Guia de comandos."),
+         "Todas as páginas têm o link Pular para o conteúdo no início, um único título principal e abas com setas, Home e End (as setas já abrem a aba). Option+Shift+1 a 5 abre a aba pelo número no macOS, e Alt+Shift+1 a 5 no Windows e no Linux (cada serviço tem no máximo 5 posições; se a quinta for o menu Mais, o mesmo atalho o abre). Nos serviços com o campo Perguntar, Option+Shift+P (Alt+Shift+P no Windows e no Linux) leva ao campo. A tabela completa está no Guia de comandos."),
         ("O que é o campo Perguntar e posso confiar nas respostas?",
          "O Perguntar responde com base apenas nos dados da tela em que você está. As respostas são geradas por inteligência artificial e podem conter erros: confira os números e as datas. As respostas não substituem orientação médica, jurídica, contábil ou financeira."),
         ("Quem pode ver os meus dados?",
