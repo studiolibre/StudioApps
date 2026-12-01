@@ -258,7 +258,7 @@ confere("hoje com dados mostra passos, típico, frequência e o que falta", "Pas
 confere("relatório geral começa por hoje", hs.relatorio_geral(30).startswith("Hoje:"), hs.relatorio_geral(30)[:80])
 rsem = hs.relatorio_semanal()
 confere("relatório semanal: título, seções, áudio e Bark sem números", rsem["titulo"].startswith("Saúde: semana de ") and "## Como você está agora" in rsem["markdown"] and "Sono" in rsem["audio"]
-        and rsem["bark"]["group"] == "saude" and not any(c.isdigit() for c in rsem["bark"]["body"]) and "Avisos" in rsem["bark"]["body"] and "ECG" not in rsem["bark"]["body"] and "sono" not in rsem["bark"]["body"].lower(), str(rsem["bark"]) + rsem["markdown"][:300])
+        and rsem["bark"]["group"] == "saude" and not any(c.isdigit() for c in rsem["bark"]["body"]) and "Alertas" in rsem["bark"]["body"] and "ECG" not in rsem["bark"]["body"] and "sono" not in rsem["bark"]["body"].lower(), str(rsem["bark"]) + rsem["markdown"][:300])
 # documentos de saúde no relatório da semana
 confere("sem documentos, a seção não aparece", hs.relatorio_documentos(7) == "" and "Documentos de saúde" not in rsem["markdown"], hs.relatorio_documentos(7))
 _con = sqlite3.connect(banco.DB_PATH)

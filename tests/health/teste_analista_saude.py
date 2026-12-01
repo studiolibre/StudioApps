@@ -161,11 +161,11 @@ confere("o estudo vem com o começo do resumo para conferir", "Começo do resumo
 e = an.analisar(HOJE, modelo=lambda p: "lixo", abrir=abrir)
 confere("modelo fora do formato: o texto diz o motivo", not e["com_modelo"] and "fora do formato" in e["texto"], e["texto"][:600])
 
-# rodar: grava na aba Avisos, avisa pela gravidade, respeita o intervalo
+# rodar: grava na subaba Alertas, avisa pela gravidade, respeita o intervalo
 import studio_avisos as av  # noqa: E402
 agora = datetime.now()
 r1 = an.rodar(agora, modelo=lambda p: bom, abrir=abrir, avisar_mac=avisos_mac.append)
-confere("rodar grava a análise na aba Avisos do Health", r1 and r1["aviso"] and any("Análise de saúde" in x["titulo"] for x in av.do_servico("saude").listar()), r1 and r1.get("aviso"))
+confere("rodar grava a análise na subaba Alertas do Health", r1 and r1["aviso"] and any("Análise de saúde" in x["titulo"] for x in av.do_servico("saude").listar()), r1 and r1.get("aviso"))
 confere("gravidade urgente avisa, com o resumo e o nível time sensitive", len(avisos_mac) == 1 and avisos_mac[0]["level"] == "timeSensitive" and "urgente" in avisos_mac[0]["title"] and "Hipótese principal" in avisos_mac[0]["body"], avisos_mac)
 confere("segunda chamada no mesmo dia não roda de novo", an.rodar(agora + timedelta(hours=2), modelo=lambda p: bom, abrir=abrir, avisar_mac=avisos_mac.append) == {})
 confere("forçar roda mesmo assim", bool(an.rodar(agora + timedelta(hours=2), forcar=True, modelo=lambda p: bom, abrir=abrir, avisar_mac=avisos_mac.append)))
@@ -180,5 +180,5 @@ grava("sono_total", dia(1), 420)
 calmo = []
 an._estado_arq().unlink()
 r2 = an.rodar(agora + timedelta(days=1), modelo=lambda p: json.dumps({"panorama": "Tudo dentro do seu normal.", "gravidade": "informativo"}), abrir=abrir, avisar_mac=calmo.append)
-confere("dia calmo grava na aba Avisos mas não notifica", r2 and not r2["avisou"] and calmo == [] if (agora + timedelta(days=1)).weekday() != 6 else True, (r2 and r2.get("avisou"), calmo))
+confere("dia calmo grava na subaba Alertas mas não notifica", r2 and not r2["avisou"] and calmo == [] if (agora + timedelta(days=1)).weekday() != 6 else True, (r2 and r2.get("avisou"), calmo))
 sys.exit(1 if falhas else 0)

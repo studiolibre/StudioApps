@@ -228,6 +228,6 @@ def finance_ativo() -> bool:
     """O Studio Finance está no catálogo e não foi desligado? Só então o Miner oferece o botão que leva a ele."""
     import studio_links as links
     import studio_servicos as servicos
-    if not links.url_produto("finance", "/avisos"):
+    if not links.url_produto("finance", "/alertas"):
         return False
     return any(s["id"] == "finance" for s in servicos.catalogo()) and "finance" not in servicos.desligados()

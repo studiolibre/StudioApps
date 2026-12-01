@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Avisos de cada serviço sensível (Studio Health e Studio Finance): relatórios e análises que antes iam para o app Notas.
 
-Agora ficam num banco local de cada serviço, só no Mac, e aparecem na aba Avisos do próprio serviço. O Notes (e o Notion, no futuro) nunca recebem
+Agora ficam num banco local de cada serviço, só no Mac, e aparecem na subaba Alertas do próprio serviço. O Notes (e o Notion, no futuro) nunca recebem
 saúde nem finanças. O Bark continua avisando, mas só com texto genérico ("há um aviso novo"): `texto_bark` monta esse texto.
 """
 import html
@@ -157,10 +157,10 @@ def bark_ligado(servico: str) -> bool:
 def texto_bark(servico: str, quantos: int = 1) -> dict:
     """Texto do Bark para um aviso novo: genérico, sem título, valor, nome ou número do conteúdo."""
     nome = SERVICOS.get(servico, "StudioLibre")
-    p = {"title": f"{nome}: aviso novo" if quantos == 1 else f"{nome}: {quantos} avisos novos", "body": f"Abra a aba Avisos do {nome}.",
+    p = {"title": f"{nome}: aviso novo" if quantos == 1 else f"{nome}: {quantos} avisos novos", "body": f"Abra a subaba Alertas do {nome}.",
          "group": servico, "level": "active"}
     import studio_links as links
-    return links.com_link(p, servico)   # o toque na notificação abre a aba Avisos do produto
+    return links.com_link(p, servico)   # o toque na notificação abre a subaba Alertas do produto
 
 
 def _data_br(iso: str) -> str:
@@ -194,7 +194,7 @@ def _paragrafos(texto: str) -> str:
 
 
 def pagina(avisos: list, csrf: str, acao: str = "/avisos/lido", nome: str = "Avisos") -> str:
-    """Corpo da aba Avisos: não lidos primeiro, cada um com o botão Marcar como lido (botão age) e um aviso para o leitor de tela."""
+    """Corpo da subaba Alertas: não lidos primeiro, cada um com o botão Marcar como lido (botão age) e um aviso para o leitor de tela."""
     e = lambda t: html.escape(str(t), quote=True)  # noqa: E731
     if not avisos:
         return '<p>Ainda não há avisos. Relatórios e análises novos aparecem aqui.</p>'

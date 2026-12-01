@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Testa os avisos de saúde e finanças: ficam na aba Avisos de cada serviço, nunca no app Notas, e o Bark leva só texto genérico."""
+"""Testa os avisos de saúde e finanças: ficam na subaba Alertas de cada serviço, nunca no app Notas, e o Bark leva só texto genérico."""
 import sys as _sys
 from pathlib import Path as _Path
 RAIZ = next(p for p in _Path(__file__).resolve().parents if (p / "studio_config.py").exists())
@@ -47,7 +47,7 @@ for n in range(av.MAX_AVISOS + 5):
     a.gravar(f"t{n}", "")
 confere("guarda no máximo os mais recentes", len(a.listar(10000)) == av.MAX_AVISOS)
 b = av.texto_bark("saude", 1)
-confere("Bark genérico: só o nome do serviço e a aba, sem conteúdo", b["title"] == "Studio Health: aviso novo" and "Avisos" in b["body"] and "ECG" not in json.dumps(b))
+confere("Bark genérico: só o nome do serviço e a aba, sem conteúdo", b["title"] == "Studio Health: aviso novo" and "Alertas" in b["body"] and "ECG" not in json.dumps(b))
 confere("do_servico separa saúde e finanças", av.do_servico("saude").caminho != av.do_servico("financas").caminho and "fin" in str(av.do_servico("financas").caminho))
 
 # agente
@@ -72,7 +72,7 @@ def post(caminho, dado):
 
 
 st, d = post("/avisos/gravar", {"servico": "saude", "titulo": "Resumo das 5h50", "markdown": "sono 6h", "bark": True})
-confere("/avisos/gravar de saúde grava na aba Avisos e manda Bark genérico", st == 200 and d["ok"] and av.do_servico("saude").nao_lidos() == 1 and barks and "sono" not in json.dumps(barks[-1]), (st, d, barks))
+confere("/avisos/gravar de saúde grava na subaba Alertas e manda Bark genérico", st == 200 and d["ok"] and av.do_servico("saude").nao_lidos() == 1 and barks and "sono" not in json.dumps(barks[-1]), (st, d, barks))
 confere("/avisos/gravar recusa serviço desconhecido e título vazio", post("/avisos/gravar", {"servico": "notas", "titulo": "x"})[0] == 400 and post("/avisos/gravar", {"servico": "saude", "titulo": ""})[0] == 400)
 st, d = post("/notas/gravar", {"pasta": "Saúde", "titulo": "Nota antiga de saúde", "markdown": "pressão 12 por 8"})
 confere("/notas/gravar com pasta Saúde vira aviso e não escreve no Notas", st == 200 and d.get("destino") == "avisos" and av.do_servico("saude").nao_lidos() == 2, (st, d))

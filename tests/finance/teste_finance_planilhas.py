@@ -89,17 +89,17 @@ def segue(resp):
 
 
 # sem login nada abre
-req = urllib.request.Request(BASE + "/planilhas")
+req = urllib.request.Request(BASE + "/importar")
 try:
     st = abre(req).status
 except urllib.error.HTTPError as ex:
     st = ex.code
 confere("planilhas exigem login", st == 303)
 
-for rota, trecho in (("/planilhas", "Importar planilha"), ("/investimentos", "Ainda não há investimentos"), ("/emprestimos", "Ainda não há dados aqui"), ("/visoes", "formas gravadas")):
+for rota, trecho in (("/importar", "Planilha"), ("/investimentos", "Ainda não há investimentos"), ("/emprestimos", "Ainda não há dados aqui"), ("/visoes", "formas gravadas")):
     st, corpo, _ = pedir(rota)
     confere(f"{rota} abre vazio", st == 200 and trecho in corpo, (st, corpo[:200]))
-st, corpo, _ = pedir("/planilhas")
+st, corpo, _ = pedir("/importar")
 confere("abas fixas novas na navegação", all(x in corpo for x in ("Planilhas", "Visões")) and "Investimentos</a>" not in corpo)
 confere("formulário com token, rótulos e arquivo", 'name="csrf"' in corpo and '<label for="arquivo">' in corpo and 'enctype="multipart/form-data"' in corpo)
 
@@ -146,7 +146,7 @@ confere("lista de visões", "Só valores" in corpo and "Personalizar" in corpo)
 # investimentos e empréstimos
 inv = xlsx({"Carteira": [["Ativo", "Tipo", "Quantidade", "Valor atual", "Data"], ["PETR4", "Ação", 100, 3500, ("data", 46296)], ["Tesouro Selic", "Renda fixa", 1, 10000, ("data", 46296)]]})
 envio("/planilhas", "carteira.xlsx", inv)
-st, corpo, _ = pedir("/planilhas")
+st, corpo, _ = pedir("/importar")
 confere("a aba Investimentos aparece quando há dados", "Investimentos" in corpo)
 st, corpo, _ = pedir("/investimentos")
 confere("investimentos mostram total e por tipo", "R$ 13.500,00" in corpo and "Renda fixa" in corpo and "<caption>Investimentos por tipo</caption>" in corpo, corpo[:400])
@@ -160,8 +160,8 @@ confere("financiamento de carro cai na aba de veículo", st == 200 and "Carro" i
 # dúvida pelo site
 estranha = xlsx({"Plan": [["Coisa", "Outra", "Mais"], ["a", "b", 1]]})
 st, corpo, cab = envio("/planilhas", "estranha.xlsx", estranha)
-confere("planilha estranha volta para Planilhas com a dúvida", st == 303 and cab["Location"] == "/planilhas", (st, cab))
-st, corpo, _ = pedir("/planilhas")
+confere("planilha estranha volta para Planilhas com a dúvida", st == 303 and cab["Location"] == "/importar", (st, cab))
+st, corpo, _ = pedir("/importar")
 confere("dúvida aparece com pergunta e opções", "Dúvidas para você responder" in corpo and "Que tipo de planilha é esta?" in corpo and "Responder e importar" in corpo, corpo[:400])
 did = fp.duvidas(hf.banco())[0]["id"]
 st, corpo, cab = post("/planilhas/duvida", {"id": did, "tipo": "outros", "nome": "Coisas soltas"})

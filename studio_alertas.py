@@ -4,7 +4,7 @@
 Decisão do usuário em 26/11/2026: a triagem de avisos (lista "Heimdall: Triagem" do app Lembretes) deixou de existir; lembrete e evento só nascem
 nas situações de studio_agenda.py e depois do aceite. Cada alerta agora:
   1. registra-se uma vez por origem estável (a mesma id não repete o aviso);
-  2. alertas de saúde ficam na aba Avisos do Studio Health, com o texto completo; o Bark leva só texto genérico e o link do produto;
+  2. alertas de saúde ficam na subaba Alertas do Studio Health, com o texto completo; o Bark leva só texto genérico e o link do produto;
   3. o Mac recebe o aviso completo (notificação nativa); os demais alertas (ainda sem produto próprio) vão só ao Mac e ao Bark genérico, sem link.
 Entrada: {id (origem estável), titulo, resumo, nivel: critico|alto|medio, fonte}. Interruptor: STUDIO_ALERTAS=0 desliga todos os avisos daqui.
 """

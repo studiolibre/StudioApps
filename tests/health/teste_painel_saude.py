@@ -134,12 +134,12 @@ st, corpo, _ = pedir("/", ck)
 confere("com itens no perfil o panorama abre, com 'Precisa da sua atenção' e as abas Resumo, Medidas, Prontuário e Acompanhamento",
         st == 200 and "Precisa da sua atenção" in corpo and all(f">{n}<" in corpo for n in ("Resumo", "Medidas", "Prontuário", "Acompanhamento")) and 'aria-label="Seções de Resumo"' in corpo, corpo[:300])
 import re as _re2
-for rota in ("/", "/diario", "/semana", "/tendencias", "/sono", "/coracao", "/exames", "/documentos", "/receitas", "/laudos", "/consultas", "/sugestoes", "/anomalias", "/perfil", "/dados"):
+for rota in ("/", "/diario", "/semana", "/tendencias", "/sono", "/coracao", "/exames", "/documentos", "/receitas", "/atestados", "/consultas", "/sugestoes", "/alertas", "/perfil", "/dados"):
     st, corpo, _ = pedir(rota, ck)
     txt = _re2.sub(r"<[^>]+>", " ", corpo)
     confere(f"página {rota}: sem comando de terminal, sem 'não é diagnóstico' repetido e um só aviso no rodapé", "studio health" not in txt and "--labs" not in txt and txt.count("não substituem a avaliação") == 1
             and "não é diagnóstico" not in txt.lower() and 'class="aviso"' not in corpo and not any(f"{n} aberta" in txt for g in ps.GRUPOS for n in [g[1]] + [x for _, x in g[2]]) and "Atalho:" not in txt, rota)
-for rota in ("/receitas", "/laudos", "/consultas", "/documentos", "/exames", "/anomalias", "/dados"):
+for rota in ("/receitas", "/atestados", "/consultas", "/documentos", "/exames", "/alertas", "/dados"):
     st, corpo, _ = pedir(rota, ck)
     confere(f"página {rota} abre com subabas do grupo", st == 200 and 'data-nivel="2"' in corpo and corpo.count("<h1>") == 1, st)
 st, _, cab = postar("/perfil/remover", {"id": str(_cl.perfil_listar()[0]["id"])})
@@ -189,8 +189,8 @@ st, _, _ = pedir("/sugestoes/acao", _ck2, dados=_up.urlencode(_cp).encode())
 confere("convidado: não cria evento nem lembrete no Mac do dono", not _enviados[1:], _enviados)
 st, _, cab = pedir("/hoje", ck)
 confere("rota antiga /hoje redireciona (301) para a atual /", st == 301 and cab.get("Location") == "/", (st, cab.get("Location")))
-for rota, esperado in (("/", "Como você está agora"), ("/semana", "Saúde: semana de"), ("/sono", "noites com dado"), ("/atividade", "Passos"), ("/recuperacao", "Recuperação"), ("/anomalias", "Anomalias"),
-                       ("/coracao", "Frequência"), ("/treinos", "Treinos"), ("/eventos", "Sintomas"), ("/diario", "Valores por dia"), ("/dados", "Último dia com dado")):
+for rota, esperado in (("/", "Como você está agora"), ("/semana", "Saúde: semana de"), ("/sono", "noites com dado"), ("/atividade", "Passos"), ("/recuperacao", "Recuperação"), ("/alertas", "Anomalias"),
+                       ("/coracao", "Frequência"), ("/treinos", "Treinos"), ("/registro-diario", "Registro diário"), ("/diario", "Valores por dia"), ("/dados", "Último dia com dado")):
     st, corpo, cab = pedir(rota, ck)
     confere(f"página {rota}", st == 200 and esperado in corpo and "Pular para o conteúdo" in corpo, (st, corpo[:300]))
 st, corpo, cab = pedir("/", ck)
@@ -214,7 +214,9 @@ import re as _re
 _n = _re.search(r"script-src 'nonce-([A-Za-z0-9_-]+)'", cab.get("Content-Security-Policy", ""))
 confere("abas no lugar do menu, atalho Option+Shift+número, voltar ao topo e script só com nonce", 'role="tablist"' in corpo and 'aria-selected="true"' in corpo
         and 'id="topo"' in corpo and 'href="#topo"' in corpo and _n and f'<script nonce="{_n.group(1)}">' in corpo and "<nav aria-label=\"Principal\"><ul>" not in corpo, corpo[:200])
-confere("campo Perguntar nas telas de dados e não na aba Avisos", 'id="perguntar-t"' in corpo and 'id="perguntar-t"' not in pedir("/avisos", ck)[1])
+_s301 = [(pedir(a, ck)[0]) for a in ("/avisos", "/anomalias", "/laudos", "/eventos")]
+confere("rotas antigas de Saúde redirecionam (301)", _s301 == [301, 301, 301, 301], _s301)
+confere("campo Perguntar nas telas de dados e não na subaba Alertas", 'id="perguntar-t"' in corpo and 'id="perguntar-t"' not in pedir("/alertas", ck)[1])
 _hp.chamar_local = lambda sistema, usuario, modelo="", max_tokens=700, timeout=240: "Seu sono ficou estável."
 st, _, _ = pedir("/perguntar", ck, dados=b"pergunta=como+foi+meu+sono&volta=%2Fsono&csrf=errado")
 confere("Perguntar com CSRF errado é recusado", st == 403, st)
@@ -229,11 +231,11 @@ confere("a resposta do modelo local aparece no fim da aba, com a pergunta", "Seu
 st, _, cab = pedir("/perguntar", ck, dados=("pergunta=x&volta=https%3A%2F%2Foutro.com&csrf=" + sess["csrf"]).encode())
 confere("volta para fora do painel cai no início", cab.get("Location") == "/", cab)
 _av.do_servico("saude").gravar("Relatório da semana de teste", "- sono bom\n<b>x</b>")
-st, corpo, _ = pedir("/avisos", ck)
-confere("aba Avisos lista o relatório, sem HTML do texto, com botão de marcar", st == 200 and "Relatório da semana de teste" in corpo and "&lt;b&gt;" in corpo and "Marcar como lido" in corpo and 'aria-current="page"' in corpo, corpo[:300])
-st, _, _ = pedir("/avisos/lido", ck, dados=b"id=todos&csrf=errado")
+st, corpo, _ = pedir("/alertas", ck)
+confere("subaba Alertas lista o relatório, sem HTML do texto, com botão de marcar", st == 200 and "Relatório da semana de teste" in corpo and "&lt;b&gt;" in corpo and "Marcar como lido" in corpo and 'aria-current="page"' in corpo, corpo[:300])
+st, _, _ = pedir("/alertas/lido", ck, dados=b"id=todos&csrf=errado")
 confere("marcar como lido sem CSRF é recusado", st == 403, st)
-st, _, cab = pedir("/avisos/lido", ck, dados=("id=todos&csrf=" + sess["csrf"]).encode())
+st, _, cab = pedir("/alertas/lido", ck, dados=("id=todos&csrf=" + sess["csrf"]).encode())
 confere("marcar todos como lidos", st == 303 and _av.do_servico("saude").nao_lidos() == 0, (st, cab))
 st, corpo, _ = pedir("/sair", ck, dados=b"csrf=errado")
 confere("sair sem token CSRF é recusado", st == 403, st)

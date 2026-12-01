@@ -61,7 +61,7 @@ import studiolibre_design as design  # noqa: E402  (padrão de interface: link l
 import studio_lab as nuvem  # noqa: E402  (login, senha, código de 6 dígitos e sessões: o mesmo do painel Lab)
 import studio_saude as saude  # noqa: E402  (as análises)
 import studio_perguntar as perguntar  # noqa: E402  (campo Perguntar, só com o modelo local)
-import studio_avisos as avisos_mod  # noqa: E402  (aba Avisos: relatórios que antes iam para o app Notas)
+import studio_avisos as avisos_mod  # noqa: E402  (subaba Alertas: relatórios que antes iam para o app Notas)
 import studio_exames as exames  # noqa: E402  (exames, receitas e encaminhamentos já confirmados)
 import studio_clinico as clinico  # noqa: E402  (perfil de saúde e sugestões de acompanhamento)
 
@@ -93,16 +93,16 @@ main h1{line-height:1.25;margin-top:1rem}h2{line-height:1.3;margin:1.6rem 0 .3re
 #   Ajustes (botão) perfil de saúde, estado dos dados e ajuda, na tela sem abas de cima, como nos demais serviços
 # Cada grupo é (chave, nome da aba, [(rota, nome da subaba)]); a aba aponta para a primeira subaba. Rota nova entra no grupo a que pertence.
 GRUPOS = [("resumo", "Resumo", [("/", "Hoje"), ("/diario", "Dia a dia"), ("/semana", "Semana"), ("/tendencias", "Tendências")]),
-          ("medidas", "Medidas", [("/sono", "Sono"), ("/recuperacao", "Recuperação"), ("/atividade", "Atividade"), ("/treinos", "Treinos"), ("/coracao", "Coração e ECG"),
-                                  ("/eventos", "Sintomas, humor e medicamentos")]),
-          ("prontuario", "Prontuário", [("/exames", "Exames"), ("/documentos", "Documentos recebidos"), ("/receitas", "Receitas e encaminhamentos"),
-                                        ("/laudos", "Atestados e laudos"), ("/consultas", "Consultas e pedidos")]),
-          ("acompanhamento", "Acompanhamento", [("/sugestoes", "Sugestões"), ("/anomalias", "Anomalias"), ("/avisos", "Avisos")]),
+          ("medidas", "Medidas", [("/sono", "Sono"), ("/recuperacao", "Recuperação"), ("/atividade", "Atividade"), ("/treinos", "Treinos"), ("/coracao", "Coração"),
+                                  ("/registro-diario", "Registro diário")]),
+          ("prontuario", "Prontuário", [("/exames", "Exames"), ("/documentos", "Documentos"), ("/receitas", "Receitas"),
+                                        ("/atestados", "Atestados"), ("/consultas", "Consultas")]),
+          ("acompanhamento", "Acompanhamento", [("/sugestoes", "Sugestões"), ("/alertas", "Alertas")]),
           ("ajustes", "Ajustes", [("/perfil", "Perfil de saúde"), ("/dados", "Estado dos dados"), ("/ajuda", "Ajuda")])]
 SECOES = [(g[2][0][0], g[1]) for g in GRUPOS if g[0] != "ajustes"]   # as abas de cima; Ajustes é botão
 
 
-ALIASES = {"/hoje": "/"}   # endereço antigo da página Hoje: redireciona (301) para a rota atual, regra "rotas sempre atualizadas"
+ALIASES = {"/hoje": "/", "/avisos": "/alertas", "/anomalias": "/alertas", "/laudos": "/atestados", "/eventos": "/registro-diario"}   # endereço antigo da página Hoje: redireciona (301) para a rota atual, regra "rotas sempre atualizadas"
 
 
 def localizar(rota: str) -> tuple:
@@ -259,7 +259,7 @@ def _atencao() -> str:
     try:
         n = avisos_mod.do_servico("saude").nao_lidos()
         if n:
-            itens.append((f"{n} aviso(s) não lido(s).", "/avisos", "Ver os avisos"))
+            itens.append((f"{n} aviso(s) não lido(s).", "/alertas", "Ver os alertas"))
     except Exception:  # noqa: BLE001
         pass
     try:
@@ -308,7 +308,7 @@ def pg_coracao(q: dict) -> tuple:
     dias = dias_de(q, 90)
     corpo = seletor("/coracao", dias, 90) + secao("Frequência cardíaca", saude.relatorio_fc(dias))
     corpo += secao("ECG", saude.relatorio_ecg(max(dias, 365)).replace(saude.AVISO, "").strip())
-    return "Coração e ECG", corpo + AVISO_HTML
+    return "Coração", corpo + AVISO_HTML
 
 
 def pg_treinos(q: dict) -> tuple:
@@ -376,19 +376,19 @@ def pg_documentos(q: dict) -> tuple:
         corpo += f'<table><caption>Documentos recebidos ({len(docs)})</caption><thead><tr>{cab}</tr></thead><tbody>{linhas}</tbody></table>'
     else:
         corpo += "<p>Nenhum documento recebido ainda.</p>"
-    return "Documentos recebidos", corpo + AVISO_EXAMES
+    return "Documentos", corpo + AVISO_EXAMES
 
 
 def pg_receitas(q: dict) -> tuple:
-    return "Receitas e encaminhamentos", secao("Receitas", exames.relatorio_receitas()) + secao("Encaminhamentos", exames.relatorio_encaminhamentos()) + AVISO_EXAMES
+    return "Receitas", secao("Receitas", exames.relatorio_receitas()) + secao("Encaminhamentos", exames.relatorio_encaminhamentos()) + AVISO_EXAMES
 
 
 def pg_laudos(q: dict) -> tuple:
-    return "Atestados e laudos", secao("Atestados e afastamentos", exames.relatorio_atestados()) + secao("Laudos de imagem e procedimentos", exames.relatorio_laudos()) + AVISO_EXAMES
+    return "Atestados", secao("Atestados e afastamentos", exames.relatorio_atestados()) + secao("Laudos de imagem e procedimentos", exames.relatorio_laudos()) + AVISO_EXAMES
 
 
 def pg_consultas(q: dict) -> tuple:
-    return "Consultas e pedidos", secao("Consultas", exames.relatorio_consultas()) + secao("Pedidos de exame", exames.relatorio_pedidos()) + AVISO_EXAMES
+    return "Consultas", secao("Consultas", exames.relatorio_consultas()) + secao("Pedidos de exame", exames.relatorio_pedidos()) + AVISO_EXAMES
 
 
 _METRICAS_ESTADO = [("passos", "Passos"), ("sono_total", "Sono"), ("fc_repouso", "Pulso em repouso"), ("hrv", "HRV"), ("resp", "Respiração no sono"),
@@ -555,25 +555,24 @@ def acao_clinica(rota: str, c: dict, dono: bool) -> tuple:
 
 
 ROTAS_CLINICAS = ("/perfil/adicionar", "/perfil/remover", "/perfil/concluir", "/perfil/adiar", "/sugestoes/atualizar", "/sugestoes/acao")
-ROTAS_POST = ("/sair", "/avisos/lido", "/perguntar") + ROTAS_CLINICAS
+ROTAS_POST = ("/sair", "/alertas/lido", "/perguntar") + ROTAS_CLINICAS
 
 ROTAS = {
     "/": pg_inicio,
     "/tendencias": pg_tendencias,
     "/semana": pg_semana,
-    "/anomalias": pg_anomalias,
-    "/sono": lambda q: pg_relatorio("Sono", "/sono", saude.relatorio_sono, 90, q, "Poucos dados de sono neste período."),
+        "/sono": lambda q: pg_relatorio("Sono", "/sono", saude.relatorio_sono, 90, q, "Poucos dados de sono neste período."),
     "/atividade": lambda q: pg_relatorio("Atividade", "/atividade", saude.relatorio_atividade, 90, q, "Poucos dados de atividade neste período."),
     "/recuperacao": lambda q: pg_relatorio("Recuperação", "/recuperacao", lambda d: saude.relatorio_recuperacao(max(d, 30)), 180, q,
                                            "Poucos dados para a recuperação (precisa de pelo menos 20 dias de HRV e sono)."),
     "/coracao": pg_coracao,
     "/treinos": pg_treinos,
-    "/eventos": lambda q: pg_relatorio("Sintomas, humor e medicamentos", "/eventos", saude.relatorio_eventos, 30, q, "Nenhum sintoma, humor ou medicamento registrado."),
+    "/registro-diario": lambda q: pg_relatorio("Registro diário", "/registro-diario", saude.relatorio_eventos, 30, q, "Nenhum sintoma, humor ou medicamento registrado."),
     "/diario": pg_diario,
     "/exames": pg_exames,
     "/documentos": pg_documentos,
     "/receitas": pg_receitas,
-    "/laudos": pg_laudos,
+    "/atestados": pg_laudos,
     "/consultas": pg_consultas,
     "/perfil": pg_perfil,
     "/sugestoes": pg_sugestoes,
@@ -614,7 +613,7 @@ def pagina(titulo: str, corpo: str, sess: dict = None, atual: str = "", recarreg
 
 def _bloco_perguntar(sess: dict, atual: str) -> str:
     return perguntar.bloco_html(sess["csrf"], sess["csrf"], atual or "/", "Perguntar sobre a sua saúde",
-                                "Pergunte, por exemplo: como foi meu sono nesta semana?") if atual != "/avisos" else ""
+                                "Pergunte, por exemplo: como foi meu sono nesta semana?") if atual != "/alertas" else ""
 
 
 SISTEMA_SAUDE = ("Você responde em português do Brasil, em texto corrido ou lista numerada simples, sem tabelas nem emojis, porque o usuário usa leitor de tela. "
@@ -750,19 +749,19 @@ class Painel(nuvem.ManipuladorBase):
                         return
                     if rota == "/perguntar":   # só consulta o modelo local; nenhum dado de saúde é alterado
                         q_ = " ".join(campos.get("pergunta", "").split())[:300]
-                        volta = campos.get("volta", "/") if campos.get("volta", "/").split("?")[0] in ROTAS or campos.get("volta") == "/avisos" else "/"
+                        volta = campos.get("volta", "/") if campos.get("volta", "/").split("?")[0] in ROTAS or campos.get("volta") == "/alertas" else "/"
                         if len(q_) >= 3:
                             ctx = contexto_saude()
                             perguntar.iniciar(sess["csrf"], "pergunta", lambda: perguntar.guardar_resposta(sess["csrf"], q_, perguntar.responder(ctx, q_, SISTEMA_SAUDE)), q_)
                         self._ir(volta)
                         return
-                    if rota == "/avisos/lido":   # só muda o "lido" do aviso; nenhum dado de saúde é alterado
+                    if rota == "/alertas/lido":   # só muda o "lido" do aviso; nenhum dado de saúde é alterado
                         av = avisos_mod.do_servico("saude")
                         if campos.get("id") == "todos":
                             av.marcar_todos()
                         elif campos.get("id", "").isdigit():
                             av.marcar(int(campos["id"]))
-                        self._ir("/avisos")
+                        self._ir("/alertas")
                         return
                     nuvem.encerrar_sessao(token)
                     self._ir("/entrar", [self._cookie("", apagar=True)])
@@ -774,8 +773,11 @@ class Painel(nuvem.ManipuladorBase):
                             return
                     except Exception:  # noqa: BLE001 - o convite nunca impede a visão geral
                         pass
-                if rota == "/avisos":
-                    self._enviar(200, pagina("Avisos", avisos_mod.pagina(avisos_mod.do_servico("saude").listar(), sess["csrf"]), sess, rota))
+                if rota == "/alertas":   # avisos (relatórios e análises) e anomalias detectadas, na mesma subaba
+                    import studio_anomalias as anomalias
+                    corpo_alertas = (design.forms.group("Avisos", avisos_mod.pagina(avisos_mod.do_servico("saude").listar(), sess["csrf"], "/alertas/lido", "Alertas"))
+                                     + design.forms.group("Anomalias", texto_html(anomalias.relatorio())) + AVISO_HTML)
+                    self._enviar(200, pagina("Alertas", corpo_alertas, sess, rota))
                     return
                 if rota in ALIASES:   # rota antiga: redireciona de forma permanente para a atual
                     self._enviar(301, b"", extra=[("Location", ALIASES[rota])])

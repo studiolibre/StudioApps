@@ -13,7 +13,7 @@ import studiolibre_design as design
 
 e = lambda t: html.escape(str(t), quote=True)  # noqa: E731
 MAX_VISIVEIS = 500
-ROTAS_GET = ("/planilhas", "/investimentos", "/emprestimos", "/conjunto", "/visoes", "/visao", "/contas", "/cartoes", "/cartoes/fechadas")
+ROTAS_GET = ("/investimentos", "/emprestimos", "/conjunto", "/visoes", "/visao", "/contas", "/cartoes", "/cartoes/fechadas")
 _CREDITO = re.compile(r"/credito/(" + "|".join(fp.CATEGORIAS_CREDITO) + ")")
 
 
@@ -218,8 +218,8 @@ def pg_visao(con, q: dict, sess: dict) -> tuple:
 def pg_investimentos(con) -> tuple:
     r = fp.resumo_investimentos(con)
     if not r["itens"]:
-        return "Investimentos", ('<p>Ainda não há investimentos. Importe uma planilha da sua carteira (com colunas como ativo, tipo, quantidade e valor) na página Planilhas, e o resumo será montado aqui.</p>'
-                                 '<p><a href="/planilhas">Ir para Planilhas</a></p>')
+        return "Investimentos", ('<p>Ainda não há investimentos. Importe uma planilha da sua carteira (com colunas como ativo, tipo, quantidade e valor) na subaba Importar, e o resumo será montado aqui.</p>'
+                                 '<p><a href="/importar">Ir para Importar</a></p>')
     corpo = [f'<p>Posição mais recente de {len(r["itens"])} ativo(s), somando {e(fn.brl(r["total"]))}. Quando a planilha tem coluna de data, uso a linha mais recente de cada ativo; '
              'quando não tem, uso a última importada. Planilhas antigas continuam guardadas no conjunto.</p>']
     if r["sem_valor"]:
@@ -244,7 +244,7 @@ def pg_emprestimos(con, categoria: str = "") -> tuple:
     r = fp.resumo_emprestimos(con, categoria)
     if not r["itens"]:
         return titulo, ('<p>Ainda não há dados aqui. O StudioLibre cria esta aba sozinho quando encontra o tipo de crédito nos dados do Pluggy (studio finance --sync) ou numa planilha de dívidas '
-                        '(com colunas como contrato, saldo devedor, parcela e taxa) importada em Planilhas.</p><p><a href="/planilhas">Ir para Planilhas</a></p>')
+                        '(com colunas como contrato, saldo devedor, parcela e taxa) importada em Importar.</p><p><a href="/importar">Ir para Importar</a></p>')
     corpo = [f'<p>{len(r["itens"])} contrato(s): saldo devedor total de {e(fn.brl(r["saldo"]))}'
              + (f' e parcelas que somam {e(fn.brl(r["parcelas"]))} por mês' if r["parcelas"] else "") + ".</p>"]
     if r["sem_valor"]:
@@ -381,8 +381,6 @@ def nav(con, base: list) -> list:
 # --------------------------------------------------------------------------------------------
 def get(con, rota: str, q: dict, sess: dict, pasta: Path):
     """(título, corpo) ou None quando a página não existe."""
-    if rota == "/planilhas":
-        return pg_planilhas(con, sess, pasta)
     if rota == "/investimentos":
         return pg_investimentos(con)
     if rota == "/emprestimos":
@@ -414,7 +412,7 @@ def _inteiro(campos: dict, nome: str) -> int:
 
 def post(con, rota: str, campos: dict, arquivos: dict, sess: dict, pasta: Path, max_bytes: int) -> str:
     """Executa a ação e devolve a rota para onde voltar. Erros de uso viram aviso na própria página."""
-    volta = "/planilhas"
+    volta = "/importar"
     try:
         if rota == "/planilhas":
             arq = arquivos.get("arquivo")

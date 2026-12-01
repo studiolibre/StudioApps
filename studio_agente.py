@@ -26,7 +26,7 @@ Rotas:
     POST /saude/documento               corpo = o arquivo (PDF, JPG, PNG ou HEIC) de um exame, receita ou encaminhamento; cabeçalho X-Studio-Nome com o nome.
                                         Aceita o X-Studio-Token ou o código de envio do atalho (X-Studio-Upload = STUDIO_EXAMES_TOKEN). O arquivo vai para a
                                         pasta de entrada, é lido no Mac e fica pendente até você confirmar (studio_exames.py)
-    POST /saude/relatorio-semanal       {}  monta o relatório da semana, grava na aba Avisos do Studio Health e avisa pelo Bark (texto genérico)
+    POST /saude/relatorio-semanal       {}  monta o relatório da semana, grava na subaba Alertas do Studio Health e avisa pelo Bark (texto genérico)
     POST /triagem/criar                 {"id": "origem estável", "titulo": "...", "resumo": "...", "nivel": "critico|alto|medio", "fonte": "justica"}
                                         (nome antigo: registra um alerta e avisa; não cria lembrete; regras em studio_alertas.py)
     POST /triagem/ciclo                 {}  sem efeito (a triagem deixou de existir em 26/11/2026; a rota só evita erro no fluxo antigo)
@@ -1428,7 +1428,7 @@ class Handler(BaseHTTPRequestHandler):
                 except ValueError as ex:
                     return self._json(400, {"erro": str(ex)})
                 return self._json(200, {"ok": True, "id": novo, "bark": bark.enviar_bark(avisos.texto_bark(serv)) if dado.get("bark") and avisos.bark_ligado(serv) else None})
-            if u.path == "/saude/analise":   # roda agora a análise completa e devolve o texto (o aviso também vai para a aba Avisos do Health)
+            if u.path == "/saude/analise":   # roda agora a análise completa e devolve o texto (o aviso também vai para a subaba Alertas do Health)
                 import studio_analista_saude as analista
                 a = analista.rodar(forcar=True)
                 return self._json(200, {"ok": True, "gravidade": a["resultado"]["gravidade"], "com_modelo": a["com_modelo"], "texto": a["texto"], "avisou": a["avisou"]})
@@ -1437,7 +1437,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, {"ok": ok})
             if u.path == "/notas/gravar":
                 serv = avisos.PASTAS_SENSIVEIS.get(str(dado.get("pasta", "")).strip())
-                if serv:   # saúde e finanças não vão mais para o app Notas: viram aviso na aba Avisos do serviço
+                if serv:   # saúde e finanças não vão mais para o app Notas: viram aviso na subaba Alertas do serviço
                     novo = avisos.do_servico(serv).gravar(str(dado.get("titulo", "")) or "Aviso", str(dado.get("markdown", "")))
                     return self._json(200, {"ok": True, "aviso": novo, "destino": "avisos"})
                 r = gravar(str(dado.get("pasta", "")), str(dado.get("titulo", "")), str(dado.get("markdown", "")), str(dado.get("audio", "")))
@@ -1445,7 +1445,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, r)
             if u.path == "/saude/relatorio-semanal":
                 rel = saude.relatorio_semanal()
-                novo = avisos.do_servico("saude").gravar(rel["titulo"], rel["markdown"])   # o relatório fica na aba Avisos do Studio Health, não no Notas
+                novo = avisos.do_servico("saude").gravar(rel["titulo"], rel["markdown"])   # o relatório fica na subaba Alertas do Studio Health, não no Notas
                 r = {"ok": True, "titulo": rel["titulo"], "aviso": novo, "bark": bark.enviar_bark(avisos.texto_bark("saude"))}
                 if not r["bark"]:
                     sys.stderr.write(f"{time.strftime('%H:%M:%S')} relatório semanal gravado, mas o Bark não confirmou (STUDIO_BARK_KEY?)\n")

@@ -230,7 +230,7 @@ confere("exportação exige login", pedir("/exportar.csv")[0] == 303)
 token, sess = hc.nova_sessao()
 ck = f"{hc.COOKIE}={token}"
 csrf = sess["csrf"]
-st, corpo, cab = pedir("/resumo", ck)
+st, corpo, cab = pedir("/visao-geral", ck)
 confere("início sem dados convida a importar", st == 200 and "Importar extrato" in corpo and "Ainda não há lançamentos" in corpo, (st, corpo[:300]))
 csp = cab.get("Content-Security-Policy", "")
 import re as _re
@@ -273,7 +273,7 @@ try:
 except ImportError:
     pass
 
-st, corpo, _ = pedir("/resumo?mes=2026-01", ck)
+st, corpo, _ = pedir("/visao-geral?mes=2026-01", ck)
 confere("resumo do mês mostra totais e tabela com legenda", st == 200 and "R$ 8.000,00" in corpo and "R$ 1.919,20" in corpo and "Faturas pagas sem fatura importada" in corpo and "<caption>Gastos por categoria em janeiro de 2026</caption>" in corpo and 'scope="col"' in corpo, corpo[:500])
 confere("aviso de lançamentos sem categoria não aparece quando não há", "sem categoria neste mês" not in corpo)
 st, corpo, _ = pedir("/transacoes?mes=2026-01&cat=Mercado&q=extra", ck)
@@ -290,7 +290,7 @@ st, corpo, _ = pedir("/transacoes?mes=todos&conta=Ita%C3%BA%20conta&produto=pix"
 confere("filtro de conta e produto combinados só traz Pix da conta", st == 200 and "PIX" in corpo.upper() and "<td>Pix</td>" in corpo and "UBER" not in corpo and "1 lançamento(s)" in corpo, corpo[:300])
 st, corpo, _ = pedir("/transacoes?mes=2026-01", ck)
 confere("ações são botões (Alterar categoria, Baixar CSV) e não links", 'aria-label="Alterar categoria de ' in corpo and ">Alterar categoria</a>" not in corpo and ">Baixar tudo em CSV</a>" not in corpo and ">Baixar tudo em CSV</button>" in corpo)
-st, corpo, _ = pedir("/resumo", ck)
+st, corpo, _ = pedir("/visao-geral", ck)
 confere("trocar a visão é botão", ">Ver por saída de caixa</button>" in corpo and ">Ver por saída de caixa</a>" not in corpo)
 _b2 = hf.banco()
 for _i in range(hf.POR_PAGINA + 3):
@@ -338,7 +338,7 @@ confere("salvar limite pela página volta à página", st == 303 and cab.get("Lo
 confere("limite gravado em centavos", con2.execute("SELECT limite FROM orcamentos WHERE categoria='Outros gastos'").fetchone()[0] == 1000)
 st, corpo, _ = pedir("/orcamentos?mes=2025-03", ck)
 confere("página de orçamentos mostra situação, tabela com legenda e botões com nome", st == 200 and "Estourado" in corpo and "<caption>" in corpo and 'aria-label="Salvar limite de Outros gastos"' in corpo and 'aria-label="Remover limite de Outros gastos"' in corpo and 'scope="col"' in corpo, corpo[:300])
-st, corpo, _ = pedir("/resumo?mes=2025-03", ck)
+st, corpo, _ = pedir("/visao-geral?mes=2025-03", ck)
 confere("o Resumo avisa dos orçamentos estourados", "Orçamentos de" in corpo and "estourado(s)" in corpo and "Ver orçamentos" in corpo)
 confere("limite inválido pela página não grava", post("/orcamentos", {"categoria": "Outros gastos", "limite": "abc"}, ck, csrf)[0] == 303 and con2.execute("SELECT limite FROM orcamentos WHERE categoria='Outros gastos'").fetchone()[0] == 1000)
 confere("orçamento com CSRF errado é recusado", post("/orcamentos", {"categoria": "Outros gastos", "limite": "5"}, ck, "errado")[0] == 403)
@@ -424,28 +424,28 @@ confere("ignorar pela página grava e chave estranha é recusada", con2.execute(
 import studio_perguntar as _hp
 import time as _tm
 _hp.chamar_local = lambda sistema, usuario, modelo="", max_tokens=700, timeout=240: "Resposta de teste sem números."
-st, corpo, _ = pedir("/analise", ck)
+st, corpo, _ = pedir("/insights", ck)
 confere("análise: semana e mês já vêm prontos, calculados pelas regras, com botões para gerar nova", st == 200 and "Análise da semana" in corpo and "Análise do mês" in corpo and "calculada agora, pelas regras" in corpo and "Gerar nova análise da semana" in corpo and "Gerar nova análise do mês" in corpo, corpo[:300])
-st, _, _ = post("/analise/gerar", {"tipo": "ano"}, ck, csrf)
+st, _, _ = post("/insights/gerar", {"tipo": "ano"}, ck, csrf)
 confere("análise com tipo inválido não inicia", st == 303 and con2.execute("SELECT COUNT(*) FROM analises").fetchone()[0] == 0)
-confere("análise com CSRF errado é recusada", post("/analise/gerar", {"tipo": "mes"}, ck, "errado")[0] == 403)
-st, _, _ = post("/analise/gerar", {"tipo": "mes"}, ck, csrf)
+confere("análise com CSRF errado é recusada", post("/insights/gerar", {"tipo": "mes"}, ck, "errado")[0] == 403)
+st, _, _ = post("/insights/gerar", {"tipo": "mes"}, ck, csrf)
 for _ in range(100):
     if con2.execute("SELECT COUNT(*) FROM analises").fetchone()[0]:
         break
     _tm.sleep(0.1)
 confere("gerar análise guarda no banco, com texto fixo quando o modelo é curto", st == 303 and con2.execute("SELECT origem FROM analises").fetchone()[0] == "regras")
-st, corpo, _ = pedir("/analise", ck)
-confere("página de análise mostra a análise salva do mês, a da semana calculada e sem botão do Notas", st == 200 and "<h3>Resumo</h3>" in corpo and "<ol>" in corpo and "Gerada em" in corpo and "Salvar a análise do mês no Notas" not in corpo and "aba Avisos" in corpo, corpo[:300])
-st, corpo, _ = pedir("/avisos", ck)
-confere("a análise gerada vira aviso na aba Avisos, sem passar pelo Notas", st == 200 and "Análise de" in corpo and "não lido" in corpo and "Marcar como lido" in corpo, corpo[:300])
-post("/avisos/lido", {"id": "todos"}, ck, csrf)
-st, corpo, _ = pedir("/avisos", ck)
+st, corpo, _ = pedir("/insights", ck)
+confere("página de análise mostra a análise salva do mês, a da semana calculada e sem botão do Notas", st == 200 and "<h3>Resumo</h3>" in corpo and "<ol>" in corpo and "Gerada em" in corpo and "Salvar a análise do mês no Notas" not in corpo and "subaba Alertas" in corpo, corpo[:300])
+st, corpo, _ = pedir("/alertas", ck)
+confere("a análise gerada vira alerta em Tendências, na subaba Alertas, sem passar pelo Notas", st == 200 and "Análise de" in corpo and "não lido" in corpo and "Marcar como lido" in corpo, corpo[:300])
+post("/alertas/lido", {"id": "todos"}, ck, csrf)
+st, corpo, _ = pedir("/alertas", ck)
 confere("marcar todos como lidos", "0 não lido(s)" in corpo and "Marcar como lido" not in corpo)
-confere("avisos com CSRF errado são recusados", post("/avisos/lido", {"id": "todos"}, ck, "errado")[0] == 403)
+confere("avisos com CSRF errado são recusados", post("/alertas/lido", {"id": "todos"}, ck, "errado")[0] == 403)
 confere("a rota que salvava no Notas não existe mais", "/analise/notas" not in open("studio_finance.py").read())
 # campo Perguntar no fim de toda página
-for _rota in ("/resumo", "/transacoes", "/tendencias", "/orcamentos", "/analise", "/futuros", "/boletos", "/recorrentes", "/regras", "/importar", "/avisos"):
+for _rota in ("/visao-geral", "/transacoes", "/tendencias", "/orcamentos", "/insights", "/futuros", "/boletos", "/recorrentes", "/regras", "/importar", "/alertas"):
     st, corpo, _ = pedir(_rota, ck)
     confere(f"campo Perguntar no fim de {_rota}", st == 200 and '<label for="pergunta">' in corpo and corpo.rfind('id="perguntar-t"') > corpo.rfind("</table>") and ("</section></div></main>" in corpo or "</section></div></div></main>" in corpo) and corpo.rfind("Voltar ao início") > corpo.rfind('id="perguntar-t"'), corpo[-300:])
 st, _, cab = pedir("/perguntar", ck)
@@ -473,7 +473,7 @@ confere("pergunta com CSRF errado é recusada", post("/perguntar", {"pergunta": 
 _hp.chamar_local = lambda *a, **k: "Foram R$ 123.456,78."
 post("/perguntar", {"pergunta": "total do mercado em 2025", "volta": "/"}, ck, csrf)
 for _ in range(100):
-    st2, corpo, _ = pedir("/resumo", ck)
+    st2, corpo, _ = pedir("/visao-geral", ck)
     if "123.456,78" in corpo:
         break
     _tm.sleep(0.1)

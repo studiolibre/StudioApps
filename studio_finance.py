@@ -64,7 +64,7 @@ import financas_pluggy as fpl  # noqa: E402
 import financas_planilhas as fplan  # noqa: E402
 import studio_finance_planilhas as hfp  # noqa: E402  (páginas de planilhas, investimentos, empréstimos e visões)
 import studio_perguntar as perguntar  # noqa: E402
-import studio_avisos as avisos_mod  # noqa: E402  (avisos e análises ficam aqui, na aba Avisos; nunca no app Notas)
+import studio_avisos as avisos_mod  # noqa: E402  (avisos e análises ficam aqui, na subaba Alertas; nunca no app Notas)
 import financas_nucleo as fn  # noqa: E402
 import studiolibre_design as design  # noqa: E402  (padrão de interface: link lê, botão age)
 import studio_paginacao as paginacao  # noqa: E402  (paginação em botões, igual no News e no Notas)
@@ -123,6 +123,7 @@ td form.lim{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}td form.lim
 
 # Abas e subabas. Cada grupo é (chave, nome da aba, [(rota, nome da subaba)]); a aba aponta para a primeira subaba. Um grupo com uma subaba só não mostra subabas.
 # Extratos ganha Contas e Patrimônio nasce quando há dados (ver `estrutura`). Rotas que não aparecem aqui ficam ligadas a uma subaba por `ALIASES`.
+ANTIGAS = {"/resumo": "/visao-geral", "/avisos": "/alertas", "/avisos/config": "/regras-de-aviso", "/analise": "/insights", "/planilhas": "/importar"}
 ALIASES = {"/transacao/": "/transacoes", "/conjunto": "/visoes", "/visao": "/visoes"}
 
 
@@ -141,15 +142,15 @@ def estrutura(con) -> list:
         patrimonio += [(f"/credito/{k}", hfp.fp.CATEGORIAS_CREDITO[k]) for k, _ in cats]
     except Exception:  # noqa: BLE001  (a navegação nunca derruba a página)
         patrimonio = []
-    extratos += [("/futuros", "Pagamentos futuros"), ("/boletos", "Boletos")]
+    extratos += [("/futuros", "Pagamentos futuros"), ("/boletos", "Boletos"), ("/importar", "Importar")]
     grupos = [("extratos", "Extratos", extratos),
               ("cartoes", "Cartões", [("/cartoes", "Fatura aberta"), ("/cartoes/fechadas", "Faturas fechadas")])]
     if patrimonio:
         grupos.append(("patrimonio", "Patrimônio", patrimonio))
-    grupos += [("tendencias", "Tendências", [("/resumo", "Resumo"), ("/tendencias", "Evolução"), ("/orcamentos", "Orçamentos"), ("/recorrentes", "Contas recorrentes"),
-                                            ("/analise", "Análises"), ("/avisos", "Avisos")]),
+    grupos += [("tendencias", "Tendências", [("/visao-geral", "Visão geral"), ("/tendencias", "Evolução"), ("/orcamentos", "Orçamentos"), ("/recorrentes", "Contas recorrentes"),
+                                            ("/insights", "Insights"), ("/alertas", "Alertas")]),
                ("visoes", "Visões", [("/visoes", "Visões")]),
-               ("ajustes", "Ajustes", [("/importar", "Importar extrato"), ("/planilhas", "Importar planilha"), ("/regras", "Regras"), ("/avisos/config", "Avisos"),
+               ("ajustes", "Ajustes", [("/regras", "Regras"), ("/regras-de-aviso", "Regras de aviso"),
                                          ("/ajuda", "Ajuda")])]
     return grupos
 
@@ -167,8 +168,8 @@ def localizar(grupos: list, rota: str) -> tuple:
     return None, ""
 
 
-ROTAS_FIXAS = ["/resumo", "/tendencias", "/orcamentos", "/recorrentes", "/analise", "/avisos", "/transacoes", "/contas", "/futuros", "/boletos", "/cartoes", "/cartoes/fechadas",
-               "/investimentos", "/emprestimos", "/visoes", "/importar", "/planilhas", "/regras", "/avisos/config", "/ajuda"]
+ROTAS_FIXAS = ["/visao-geral", "/tendencias", "/orcamentos", "/recorrentes", "/insights", "/alertas", "/transacoes", "/contas", "/futuros", "/boletos", "/cartoes", "/cartoes/fechadas",
+               "/investimentos", "/emprestimos", "/visoes", "/importar", "/regras", "/regras-de-aviso", "/ajuda"]
 
 
 def pagina(titulo: str, corpo: str, sess: dict = None) -> bytes:
@@ -186,7 +187,7 @@ def pagina(titulo: str, corpo: str, sess: dict = None) -> bytes:
         em_ajustes = bool(grupo) and grupo[0] == "ajustes"   # Ajustes é botão no topo, à direita, e não aba (padrão do Studio Design)
         itens_nav = [(g[2][0][0], g[1]) for g in grupos if g[0] != "ajustes"]
         atual = "" if em_ajustes else (grupo[2][0][0] if grupo else "")
-        ajustes_html = design.botao("/importar", "Ajustes", atual=em_ajustes)
+        ajustes_html = design.botao("/regras", "Ajustes", atual=em_ajustes)
         sair = (f'<form class="linha" method="post" action="/sair"><input type="hidden" name="csrf" value="{e(sess["csrf"])}"><button type="submit">Sair</button></form>')
         nav = "" if em_ajustes else design.nav_abas(itens_nav, atual, "Seções do Studio Finance")
         f = sess.get("flash")
@@ -221,7 +222,7 @@ def tabela(legenda: str, cabecalhos: list, linhas: list, numericas: set = None) 
     return f"<table><caption>{e(legenda)}</caption><thead><tr>{cab}</tr></thead><tbody>{corpo}</tbody></table>"
 
 
-def seletor_mes(atual: str, rota: str = "/resumo", extra: str = "") -> str:
+def seletor_mes(atual: str, rota: str = "/visao-geral", extra: str = "") -> str:
     ms = fn.meses(banco())
     if not ms:
         return ""
@@ -249,7 +250,7 @@ def pg_resumo(mes: str, visao: str = "") -> tuple:
     visao = visao if visao in fn.VISOES else "competencia"
     ms = fn.meses(banco())
     if not ms:
-        return "Resumo", ('<p>Ainda não há lançamentos. Comece importando o extrato do seu banco ou o da fatura do cartão (OFX ou CSV).</p>'
+        return "Visão geral", ('<p>Ainda não há lançamentos. Comece importando o extrato do seu banco ou o da fatura do cartão (OFX ou CSV).</p>'
                           + design.botao("/importar", "Importar extrato"))
     if mes not in ms:
         mes = ms[0]
@@ -258,7 +259,7 @@ def pg_resumo(mes: str, visao: str = "") -> tuple:
     if r["despesas_anterior"]:
         v = round(100 * (r["despesas"] - r["despesas_anterior"]) / r["despesas_anterior"])
         dif = f' Isso é {abs(v)}% {"a mais" if v > 0 else "a menos"} que em {fn.nome_mes(fn.mes_anterior(mes))} ({fn.brl(r["despesas_anterior"])}).' if v else " Igual ao mês anterior."
-    corpo = [seletor_mes(mes, "/resumo", f'<input type="hidden" name="visao" value="{e(visao)}">'), seletor_visao(visao, "/resumo", mes)]
+    corpo = [seletor_mes(mes, "/visao-geral", f'<input type="hidden" name="visao" value="{e(visao)}">'), seletor_visao(visao, "/visao-geral", mes)]
     corpo.append(f'<p>Em {e(fn.nome_mes(mes))}: receitas de {e(fn.brl(r["receitas"]))}, despesas de {e(fn.brl(r["despesas"]))} e saldo de {e(fn.brl(r["saldo"], True))}.{e(dif)}</p>')
     orc = fn.orcamentos(banco(), mes, visao)
     if orc["com_limite"]:
@@ -300,7 +301,7 @@ def pg_resumo(mes: str, visao: str = "") -> tuple:
     corpo.append("<h2>Gastos por categoria</h2>" + (tabela(f"Gastos por categoria em {fn.nome_mes(mes)}", ["Categoria", "Total", "Parte das despesas", "Variação sobre o mês anterior"], linhas, {1, 2}) if linhas else "<p>Sem despesas neste mês.</p>"))
     mx = [[e(fn.data_br(m["data"])), e(m["descricao"]), e(m["categoria"]), e(fn.brl(-m["valor"])), e(m["conta"])] for m in r["maiores"]]
     corpo.append("<h2>Maiores gastos</h2>" + (tabela(f"Dez maiores gastos de {fn.nome_mes(mes)}", ["Data", "Descrição", "Categoria", "Valor", "Conta"], mx, {3}) if mx else "<p>Sem despesas neste mês.</p>"))
-    return "Resumo", "".join(corpo)
+    return "Visão geral", "".join(corpo)
 
 
 def pg_transacoes(q: dict, sess: dict) -> tuple:
@@ -396,9 +397,10 @@ def pg_importar(sess: dict) -> tuple:
              '<label><input type="checkbox" name="inverter" value="1"> Neste CSV os gastos vêm com valor positivo (comum em fatura de cartão)</label>'
              '<label><input type="checkbox" name="forcar" value="1"> Importar o PDF mesmo que o total do documento não confira com os lançamentos (só depois de revisar)</label>'
              '<button type="submit">Importar</button></form>'
-             '<p class="sub">Dica: extrato de conta e fatura de cartão devem ser importados com nomes de conta diferentes. O pagamento da fatura na conta vira "Pagamento de fatura" e não conta como despesa, porque os gastos já aparecem na fatura. '
-             'Você também pode soltar os arquivos na pasta de entrada (studio finance --folder): o StudioLibre importa sozinho o que conferir e separa o que deixar dúvida.</p>' + hist)
-    return "Importar extrato", corpo + _bloco_pluggy(sess)
+             '<p class="sub">Dica: extrato de conta e fatura de cartão devem ser importados com nomes de conta diferentes. O pagamento da fatura na conta vira "Pagamento de fatura" e não conta como despesa, porque os gastos já aparecem na fatura. ' + hist)
+    plan = hfp.pg_planilhas(banco(), sess, DIR_DADOS)[1]
+    return "Importar", (design.forms.group("Extrato ou fatura", corpo) + _bloco_pluggy(sess)
+                        + design.forms.group("Planilha", plan))
 
 
 def _bloco_pluggy(sess: dict) -> str:
@@ -573,7 +575,7 @@ def pg_analise(sess: dict) -> tuple:
         ult = banco().execute("SELECT * FROM analises WHERE tipo=? ORDER BY id DESC LIMIT 1", (tipo,)).fetchone()
         if tipo in pendentes:
             corpo.append('<p role="status">O modelo local está escrevendo uma nova análise. Pode levar alguns minutos; use o botão abaixo para conferir.</p>'
-                         + design.botao("/analise", "Ver a análise"))
+                         + design.botao("/insights", "Ver a análise"))
         if ult:
             corpo.append(f'<p class="sub">Gerada em {e(ult["gerado_em"])}, com os dados até então. Texto feito por {e(ult["origem"])}.</p>')
             if ult["avisos"]:
@@ -585,10 +587,10 @@ def pg_analise(sess: dict) -> tuple:
                 corpo.append('<p class="sub">Ainda não há análise gerada com o modelo. Esta foi calculada agora, pelas regras, com os dados atuais.</p>' + _texto_em_html(fanal.texto_fixo(f)))
             except fn.ErroFinance as ex:
                 corpo.append(f"<p>{e(str(ex))}</p>")
-        corpo.append(f'<form class="lim" method="post" action="/analise/gerar">{csrf}<input type="hidden" name="tipo" value="{tipo}">'
+        corpo.append(f'<form class="lim" method="post" action="/insights/gerar">{csrf}<input type="hidden" name="tipo" value="{tipo}">'
                      f'<button type="submit">Gerar nova {titulo.lower()}</button></form></section>')
-    corpo.append('<p class="sub">Cada análise gerada também fica na aba Avisos. Finanças nunca vão para o app Notas nem para o Notion.</p>')
-    return "Análise", "".join(corpo)
+    corpo.append('<p class="sub">Cada análise gerada também fica em Tendências, na subaba Alertas. Finanças nunca vão para o app Notas nem para o Notion.</p>')
+    return "Insights", "".join(corpo)
 
 
 _ROTAS_VOLTA = set(ROTAS_FIXAS)
@@ -775,24 +777,24 @@ def pg_recorrentes() -> tuple:
 
 def _volta_de_erro(rota: str) -> str:
     """Para onde voltar quando uma ação falha (o aviso do erro aparece lá)."""
-    if rota in ("/importar", "/sincronizar"):
+    if rota in ("/importar", "/planilhas", "/sincronizar"):
         return "/importar"
-    for pref in ("/regras", "/orcamentos", "/boletos", "/futuros", "/analise", "/perguntar", "/avisos/config"):
+    for pref in ("/regras", "/orcamentos", "/boletos", "/futuros", "/insights", "/perguntar", "/regras-de-aviso"):
         if rota.startswith(pref):
             return pref if pref != "/perguntar" else "/perguntar"
     return "/transacoes"
 
 
 def pg_avisos_config(sess: dict) -> tuple:
-    """Ajustes > Avisos: como o Finance avisa quando entra um aviso novo. A lista dos avisos fica em Tendências > Avisos."""
+    """Ajustes > Regras de aviso: como o Finance avisa quando entra um aviso novo. A lista fica em Tendências > Alertas."""
     cfg = avisos_mod.config("financas")
-    corpo = ('<p>Escolha como o Studio Finance avisa quando entra um aviso novo (análises e relatórios). A lista dos avisos fica em Tendências, na subaba Avisos.</p>'
-             f'<form method="post" action="/avisos/config"><input type="hidden" name="csrf" value="{e(sess["csrf"])}">'
+    corpo = ('<p>Escolha como o Studio Finance avisa quando entra um aviso novo (análises e relatórios). A lista fica em Tendências, na subaba Alertas.</p>'
+             f'<form method="post" action="/regras-de-aviso"><input type="hidden" name="csrf" value="{e(sess["csrf"])}">'
              f'<label><input type="checkbox" name="bark" value="1"{" checked" if cfg["bark"] else ""}> Avisar no iPhone (Bark) quando entrar um aviso novo. '
              'O texto da notificação é genérico, sem valores nem nomes.</label>'
              '<button type="submit">Salvar configuração</button></form>'
-             '<p class="sub">O aviso sempre aparece em Tendências, em Avisos; esta opção só liga ou desliga a notificação no iPhone.</p>')
-    return "Configuração dos avisos", corpo
+             '<p class="sub">O aviso sempre aparece em Tendências, em Alertas; esta opção só liga ou desliga a notificação no iPhone.</p>')
+    return "Regras de aviso", corpo
 
 
 def pg_regras(sess: dict) -> tuple:
@@ -924,10 +926,13 @@ class Finance(nuvem.ManipuladorBase):
 
     def _get(self, rota: str, q: dict, sess: dict) -> None:
         sess["atual"] = self.path
+        if rota in ANTIGAS:   # nome antigo da página: 301 para a rota atual (regra "rotas sempre atualizadas")
+            self._enviar(301, b"", extra=[("Location", ANTIGAS[rota] + (("?" + self.path.split("?", 1)[1]) if "?" in self.path else ""))])
+            return
         if rota == "/":   # a página inicial é a primeira aba (Extratos)
             self._ir("/transacoes")
             return
-        if rota == "/resumo":
+        if rota == "/visao-geral":
             titulo, corpo = pg_resumo((q.get("mes") or [""])[0], (q.get("visao") or [""])[0])
         elif rota == "/transacoes":
             titulo, corpo = pg_transacoes(q, sess)
@@ -937,14 +942,14 @@ class Finance(nuvem.ManipuladorBase):
             titulo, corpo = pg_importar(sess)
         elif rota == "/orcamentos":
             titulo, corpo = pg_orcamentos(q, sess)
-        elif rota == "/analise":
+        elif rota == "/insights":
             titulo, corpo = pg_analise(sess)
         elif rota == "/perguntar":
             self._ir("/")
             return
-        elif rota == "/avisos":
-            titulo, corpo = "Avisos", avisos_mod.pagina(avisos_mod.Avisos(DIR_DADOS / "avisos_financas.db").listar(), sess["csrf"])
-        elif rota == "/avisos/config":
+        elif rota == "/alertas":
+            titulo, corpo = "Alertas", avisos_mod.pagina(avisos_mod.Avisos(DIR_DADOS / "avisos_financas.db").listar(), sess["csrf"], "/alertas/lido", "Alertas")
+        elif rota == "/regras-de-aviso":
             titulo, corpo = pg_avisos_config(sess)
         elif rota == "/futuros":
             titulo, corpo = pg_futuros(sess)
@@ -960,7 +965,7 @@ class Finance(nuvem.ManipuladorBase):
         elif hfp.eh_rota_get(rota):
             r = hfp.get(banco(), rota, q, sess, DIR_DADOS)
             if not r:
-                self._enviar(404, pagina("Não encontrei", '<p><a href="/planilhas">Voltar às planilhas</a></p>', sess))
+                self._enviar(404, pagina("Não encontrei", '<p><a href="/importar">Voltar para Importar</a></p>', sess))
                 return
             titulo, corpo = r
         elif rota == "/exportar.csv":
@@ -1021,10 +1026,10 @@ class Finance(nuvem.ManipuladorBase):
                 sess["flash"] = ("ok", f"Limite de {cat} removido." if fn.remover_orcamento(banco(), cat) else f"{cat} não tinha limite.")
             self._ir(volta)
             return
-        if rota == "/avisos/config":
+        if rota == "/regras-de-aviso":
             avisos_mod.salvar_config("financas", bark=campos.get("bark") == "1")
             sess["flash"] = ("ok", "Configuração dos avisos salva.")
-            self._ir("/avisos/config")
+            self._ir("/regras-de-aviso")
             return
         if rota == "/sincronizar":
             if not fpl.credenciais():
@@ -1036,22 +1041,22 @@ class Finance(nuvem.ManipuladorBase):
                 sess["flash"] = ("ok", "Comecei a sincronizar com os bancos. Pode levar um minuto; recarregue esta página para ver o resultado.")
             self._ir("/importar")
             return
-        if rota == "/analise/gerar":
+        if rota == "/insights/gerar":
             tipo = campos.get("tipo", "")
             if tipo not in ("semana", "mes"):
                 raise fn.ErroFinance("Escolha analisar a semana ou o mês.")
             fanal.fatos(banco(), tipo)  # falha logo, com mensagem clara, se não houver lançamentos
             perguntar.iniciar(sess["csrf"], "analise" , lambda: _gerar_analise(tipo), tipo)
             sess["flash"] = ("ok", "Comecei a análise. O modelo local pode levar alguns minutos; use Ver a análise para conferir.")
-            self._ir("/analise")
+            self._ir("/insights")
             return
-        if rota == "/avisos/lido":
+        if rota == "/alertas/lido":
             av = avisos_mod.Avisos(DIR_DADOS / "avisos_financas.db")
             if campos.get("id") == "todos":
                 av.marcar_todos()
             elif campos.get("id", "").isdigit():
                 av.marcar(int(campos["id"]))
-            self._ir("/avisos")
+            self._ir("/alertas")
             return
         if rota == "/perguntar":
             q_ = " ".join(campos.get("pergunta", "").split())[:300]

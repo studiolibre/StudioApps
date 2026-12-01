@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Studio Miner: acompanhamento de fontes públicas por áreas da vida, feito para teclado e leitor de tela.
 
-Cada área (aba) cuida dos próprios assuntos e abre na subaba Pendentes: o que pede uma decisão, com fonte e data, e os botões Aceitar, Adiar e Ignorar.
+Cada área (aba) cuida dos próprios assuntos e abre na subaba Pendências: o que pede uma decisão, com fonte e data, e os botões Aceitar, Adiar e Ignorar.
 Lembrete e evento só nascem depois do aceite. A ordem das abas é fixa; a área inicial (Ajustes, Perfil) só define para onde a raiz leva.
 Abas: Identidade, Cidadania, Patrimônio, Carreira, Rotina. Hoje alimentam as áreas: e-mail oficial (Rotina), Diário Oficial e Justiça (Cidadania) e
 monitor de privacidade (Identidade). Plano e ordem de entrega: guides/miner_plano.txt.
@@ -33,13 +33,13 @@ AVISO = "O Studio Miner informa o que as fontes públicas registram e não subst
 CSS = (".meta{color:var(--suave);font-size:.9em}article.item{border-bottom:1px solid var(--linha);padding:.6rem 0}article.item h2{font-size:1.05em;margin:.2rem 0}"
        ".acoes{display:flex;flex-wrap:wrap;gap:.5rem}table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:.35rem .5rem;border-bottom:1px solid var(--linha)}")
 
-# aba -> subabas: a primeira rota de cada aba é Pendentes; as demais são as listas das fontes que a área já tem
+# aba -> subabas: a primeira rota de cada aba é Pendências; as demais são as listas das fontes que a área já tem
 GRUPOS = [
-    ("Identidade", [("/identidade", "Pendentes"), ("/identidade/privacidade", "Privacidade")]),
-    ("Cidadania", [("/cidadania", "Pendentes"), ("/cidadania/publicacoes", "Publicações")]),
-    ("Patrimônio", [("/patrimonio", "Pendentes")]),
-    ("Carreira", [("/carreira", "Pendentes")]),
-    ("Rotina", [("/rotina", "Pendentes"), ("/rotina/comunicados", "Comunicados")]),
+    ("Identidade", [("/identidade", "Pendências"), ("/identidade/privacidade", "Privacidade")]),
+    ("Cidadania", [("/cidadania", "Pendências"), ("/cidadania/publicacoes", "Publicações")]),
+    ("Patrimônio", [("/patrimonio", "Pendências")]),
+    ("Carreira", [("/carreira", "Pendências")]),
+    ("Rotina", [("/rotina", "Pendências"), ("/rotina/comunicados", "Comunicados")]),
 ]
 LISTAS = {  # rota da lista -> (área, título)
     "/identidade/privacidade": ("identidade", "Privacidade"),
@@ -143,7 +143,7 @@ def post_ignorar(ctx, campos, arquivos):
 
 
 def post_abrir_finance(ctx, campos, arquivos):
-    url = links.url_produto("finance", "/avisos") if dados.finance_ativo() else ""
+    url = links.url_produto("finance", "/alertas") if dados.finance_ativo() else ""
     if not url:
         raise dados.ErroMiner("O Studio Finance não está disponível.")
     return web.Redirecionar(url)

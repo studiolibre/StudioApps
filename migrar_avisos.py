@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Traz para a aba Avisos do Studio Health e do Studio Finance as notas de saúde e finanças que o StudioLibre já tinha gravado, e apaga as originais.
+"""Traz para a subaba Alertas do Studio Health e do Studio Finance as notas de saúde e finanças que o StudioLibre já tinha gravado, e apaga as originais.
 
 Onde elas estão: (1) a cópia em Markdown no cofre (pastas saude e heimdall-financas, com os áudios na subpasta audio); (2) a nota no app Notas:
 pasta Saúde dentro de Heimdall-ai e pasta Heimdall Finanças. Ordem, para nada se perder: importa tudo, CONFERE que cada item está nos avisos,
@@ -153,7 +153,7 @@ def migrar(cofre: Path, osa=None, raiz: str = "Heimdall-ai", simular: bool = Fal
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Traz as notas de saúde e finanças para a aba Avisos e apaga as originais")
+    ap = argparse.ArgumentParser(description="Traz as notas de saúde e finanças para a subaba Alertas e apaga as originais")
     ap.add_argument("--executar", action="store_true", help="importa, confere e apaga (sem isto, só mostra o que seria feito)")
     a = ap.parse_args()
     import studio_agente as ag

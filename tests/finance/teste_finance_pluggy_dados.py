@@ -122,7 +122,7 @@ confere("sem dados as abas dinâmicas não aparecem", [g[0] for g in hf.estrutur
 fn.importar_itens(con, [{"data": "2026-11-20", "valor": -5000, "descricao": "Mercado"}], "ofx", "x", "Itaú conta")
 fn.importar_itens(con, [{"data": "2026-11-20", "valor": -9000, "descricao": "Loja"}], "ofx", "x", "Nubank cartão")
 rotas = [r for g in hf.estrutura(con) for r, _ in g[2]]
-confere("abas criadas pelos dados, depois de Transações", rotas[:2] == ["/transacoes", "/contas"] and rotas[6:12] == ["/investimentos", "/emprestimos", "/credito/veiculo", "/credito/imovel", "/credito/consignado", "/credito/pessoal"] and "/credito/pessoal" in rotas, rotas)
+confere("abas criadas pelos dados, depois de Transações", rotas[:2] == ["/transacoes", "/contas"] and rotas[7:13] == ["/investimentos", "/emprestimos", "/credito/veiculo", "/credito/imovel", "/credito/consignado", "/credito/pessoal"] and "/credito/pessoal" in rotas, rotas)
 rot = [x for g in hf.estrutura(con) for x in g[2]]
 confere("rótulos em português", ("/credito/veiculo", "Financiamento de veículo") in rot and ("/credito/imovel", "Financiamento imobiliário") in rot and ("/credito/consignado", "Consignado") in rot)
 t, c = hfp.get(con, "/contas", {}, {"csrf": "x"}, None)

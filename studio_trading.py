@@ -138,13 +138,13 @@ def pg_analise(ctx):
 
 def pg_lista(ctx):
     lista = m.lista_acompanhada()
-    form = ('<form method="post" action="/lista/acompanhar"><label for="novo">Código do ativo a acompanhar</label>'
+    form = ('<form method="post" action="/acompanhamento/adicionar"><label for="novo">Código do ativo a acompanhar</label>'
             f'<input id="novo" name="ticker" type="text" maxlength="10" autocapitalize="characters" required><input type="hidden" name="csrf" value="{e(ctx.csrf)}">'
             '<button type="submit">Acompanhar</button></form>')
     if not lista:
-        return "Lista", form + '<p role="status">Nenhum ativo na lista.</p>'
-    lis = "".join(f'<li>{e(t)} ' + design.botao_post("/lista/remover", "Remover", ctx.csrf, {"ticker": t}, f"Remover {t} da lista") + design.botao("/mesa", "Abrir na mesa", {"t": t}, f"Abrir {t} na mesa") + "</li>" for t in lista)
-    return "Lista", form + f'<ul class="lista">{lis}</ul>'
+        return "Acompanhamento", form + '<p role="status">Nenhum ativo em acompanhamento.</p>'
+    lis = "".join(f'<li>{e(t)} ' + design.botao_post("/acompanhamento/remover", "Remover", ctx.csrf, {"ticker": t}, f"Remover {t} do acompanhamento") + design.botao("/mesa", "Abrir na mesa", {"t": t}, f"Abrir {t} na mesa") + "</li>" for t in lista)
+    return "Acompanhamento", form + f'<ul class="lista">{lis}</ul>'
 
 
 def aj_limites(ctx):
@@ -177,7 +177,7 @@ def aj_conta(ctx):
             '<label for="cx">Novo caixa inicial (R$)</label><input id="cx" name="caixa" type="text" inputmode="decimal" value="100000">'
             '<p><input id="ok" name="confirmar" type="checkbox" value="1"><label for="ok" style="display:inline">Confirmo que quero apagar ordens, posições e histórico e recomeçar a conta</label></p>'
             '<button type="submit">Zerar a conta</button></form>')
-    return "Conta", form
+    return "Simulação", form
 
 
 # ---------------------------------------------------------------- ações
@@ -205,14 +205,14 @@ def post_cancelar_todas(ctx, campos, arquivos):
 
 def post_acompanhar(ctx, campos, arquivos):
     m.acompanhar(campos.get("ticker", ""))
-    ctx.flash("ok", "Ativo acrescentado à lista.")
-    return "/lista"
+    ctx.flash("ok", "Ativo adicionado ao acompanhamento.")
+    return "/acompanhamento"
 
 
 def post_remover(ctx, campos, arquivos):
     m.acompanhar(campos.get("ticker", ""), remover=True)
-    ctx.flash("ok", "Ativo removido da lista.")
-    return "/lista"
+    ctx.flash("ok", "Ativo removido do acompanhamento.")
+    return "/acompanhamento"
 
 
 def post_limites(ctx, campos, arquivos):
@@ -238,7 +238,7 @@ def post_zerar(ctx, campos, arquivos):
         raise m.ErroTrading("Marque a confirmação para zerar a conta.")
     m.zerar_conta(campos.get("caixa", "100000"))
     ctx.flash("ok", "Conta zerada.")
-    return "/ajustes/conta"
+    return "/ajustes/simulacao"
 
 
 def contexto_perguntar(ctx) -> str:
@@ -274,15 +274,15 @@ GRUPOS = [
     ("Mesa", [("/mesa", "Mesa")]),
     ("Carteira", [("/carteira", "Carteira")]),
     ("Ordens", [("/ordens", "Abertas"), ("/historico", "Histórico")]),
-    ("Análise", [("/analise", "Sinais"), ("/lista", "Lista")]),
+    ("Análise", [("/analise", "Sinais"), ("/acompanhamento", "Acompanhamento")]),
 ]
 CFG = web.Config(
     chave="trading", nome="Trading", porta_env="STUDIO_TRADING_PORT", porta=8020, hosts="trading.studiolibre.io,localhost,127.0.0.1",
-    abas=GRUPOS, ajustes=[("/ajustes/limites", "Limites"), ("/ajustes/cotacoes", "Cotações"), ("/ajustes/conta", "Conta")],
-    get={"/mesa": pg_mesa, "/carteira": pg_carteira, "/ordens": pg_ordens, "/historico": pg_historico, "/analise": pg_analise, "/lista": pg_lista,
-         "/ajustes/limites": aj_limites, "/ajustes/cotacoes": aj_cotacoes, "/ajustes/conta": aj_conta},
-    post={"/ordem": post_ordem, "/fechar": post_fechar, "/cancelar": post_cancelar, "/cancelar-todas": post_cancelar_todas, "/lista/acompanhar": post_acompanhar,
-          "/lista/remover": post_remover, "/ajustes/limites": post_limites, "/ajustes/fonte": post_fonte, "/ajustes/preco": post_preco, "/ajustes/zerar": post_zerar},
+    aliases={"/lista": "/acompanhamento", "/ajustes/conta": "/ajustes/simulacao"}, abas=GRUPOS, ajustes=[("/ajustes/limites", "Limites"), ("/ajustes/cotacoes", "Cotações"), ("/ajustes/simulacao", "Simulação")],
+    get={"/mesa": pg_mesa, "/carteira": pg_carteira, "/ordens": pg_ordens, "/historico": pg_historico, "/analise": pg_analise, "/acompanhamento": pg_lista,
+         "/ajustes/limites": aj_limites, "/ajustes/cotacoes": aj_cotacoes, "/ajustes/simulacao": aj_conta},
+    post={"/ordem": post_ordem, "/fechar": post_fechar, "/cancelar": post_cancelar, "/cancelar-todas": post_cancelar_todas, "/acompanhamento/adicionar": post_acompanhar,
+          "/acompanhamento/remover": post_remover, "/ajustes/limites": post_limites, "/ajustes/fonte": post_fonte, "/ajustes/preco": post_preco, "/ajustes/zerar": post_zerar},
     sistema_perguntar=SISTEMA, contexto_perguntar=contexto_perguntar,
     dica_perguntar="Pergunte em português, por exemplo: como está a minha perda do dia? por que a ordem 3 foi rejeitada? O modelo descreve os números da simulação e não recomenda operações.",
     css=CSS, script_pagina=script_pagina, erro=m.ErroTrading)

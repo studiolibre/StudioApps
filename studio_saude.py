@@ -1638,7 +1638,7 @@ def relatorio_documentos(dias: int = 7, agora: datetime = None) -> str:
     if pend:
         n = len(pend)
         linhas.append(f"{'Um documento aguarda' if n == 1 else f'{n} documentos aguardam'} a sua conferência há mais de {_dias_pendente()} dias "
-                      "(aba Prontuário, Documentos recebidos):")
+                      "(aba Prontuário, subaba Documentos):")
         for d in pend[:10]:
             # Só o tipo e a data: o nome do arquivo pode trazer nome de pessoa ou de exame, e o relatório vai para o app Notas e para o áudio.
             tipo = _TIPOS_DOC.get(d["tipo"], ("documento", ""))[0]
@@ -1676,8 +1676,8 @@ def relatorio_semanal() -> dict:
             md += [f"## {linhas[0].rstrip(':')}", "", *[f"{l}" + "  " for l in linhas[1:]], ""]
         else:
             md += [*[f"{l}" + "  " for l in linhas], ""]
-    # O Bark leva só texto genérico: o veredito e o ECG ficam no relatório, na aba Avisos do Studio Health.
-    corpo = "Abra a aba Avisos do Studio Health."
+    # O Bark leva só texto genérico: o veredito e o ECG ficam no relatório, na subaba Alertas do Studio Health.
+    corpo = "Abra a subaba Alertas do Studio Health."
     if documentos_pendentes_antigos():
         corpo += " Há documentos de saúde aguardando a sua conferência."
     return {"titulo": titulo, "markdown": "\n".join(md).strip() + "\n", "audio": texto, "bark": {"title": "Studio Health: aviso novo", "body": corpo,
@@ -1702,7 +1702,7 @@ def main() -> int:
     ap.add_argument("--semanal", action="store_true", help="mostra o relatório da semana (o agente o grava nas Notas e avisa pelo Bark aos domingos)")
     ap.add_argument("--hoje", action="store_true", help="o que já chegou de hoje (ou o aviso de que nada chegou)")
     ap.add_argument("--agora", action="store_true", help="os últimos 7 dias contra a sua média dos 90 dias anteriores")
-    ap.add_argument("--analise", action="store_true", help="análise completa por modelo: todas as métricas, correlações, hipóteses, perigos, recomendações e estudos (PubMed); grava na aba Avisos")
+    ap.add_argument("--analise", action="store_true", help="análise completa por modelo: todas as métricas, correlações, hipóteses, perigos, recomendações e estudos (PubMed); grava na subaba Alertas")
     ap.add_argument("--anomalias", nargs="?", const="", metavar="AAAA-MM-DD", help="o que saiu do seu normal (cada medida contra os 30 dias anteriores)")
     a = ap.parse_args()
     if a.importar:
@@ -1746,7 +1746,7 @@ def main() -> int:
     elif a.analise:
         import studio_analista_saude
         r = studio_analista_saude.rodar(forcar=True)
-        print(r["texto"] + f"\n\n(Gravado na aba Avisos do Studio Health; avisou no Mac e no iPhone: {'sim' if r['avisou'] else 'não'}.)")
+        print(r["texto"] + f"\n\n(Gravado na subaba Alertas do Studio Health; avisou no Mac e no iPhone: {'sim' if r['avisou'] else 'não'}.)")
     elif a.anomalias is not None:
         import studio_anomalias
         print(studio_anomalias.relatorio(a.anomalias or None))

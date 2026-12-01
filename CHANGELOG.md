@@ -3,6 +3,11 @@
 Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recurso novo ganha um bloco "## AAAA-MM-DD - título" com itens iniciados por hífen, acima dos anteriores. As páginas do site são geradas deste arquivo.
 
 ## 2026-12-01
+- Nomes de abas e subabas revisados (rotas antigas continuam funcionando e redirecionam):
+  - Studio Miner: a primeira subaba de cada área passa a se chamar Pendências.
+  - Studio Trading: a subaba Lista virou Acompanhamento (Análise) e a subaba Conta dos Ajustes virou Simulação, para não confundir com o menu Conta.
+  - Studio Finance: Resumo virou Visão geral; Avisos virou Alertas (em Tendências) e Regras de aviso (em Ajustes); Análises virou Insights; Importar extrato e Importar planilha foram reunidos na subaba Importar, em Extratos.
+  - Studio Health: em Prontuário, as subabas são Exames, Documentos, Receitas, Atestados e Consultas; em Medidas, Coração e Registro diário; em Acompanhamento, Anomalias e Avisos foram reunidos em Alertas.
 - Studio Miner: a fonte Correio passou a se chamar E-mails (o endereço antigo continua funcionando e leva ao novo). As rotinas de aviso têm opções com a ação clara (por exemplo, "Avisar quando chegar e-mail de um remetente") e a lista de rotinas explica para que servem. A lista de Fontes e as listas de contas e rotinas ficam em grupos com nome, o que deixa a navegação por Tab mais clara.
 - Navegação e formulários em todos os serviços: o botão Voltar do topo das telas de Ajustes e Conta foi removido e o rodapé de toda página termina com o link Voltar ao início. Cada formulário é um grupo com nome (por exemplo, Conectar conta), que o leitor de tela anuncia ao entrar. Depois de enviar um formulário ou remover um item, o foco permanece no mesmo formulário ou na mesma lista, e não volta ao topo da página. No Correio, o campo "Provedor" passa a se chamar "Escolha um provedor".
 - Studio Miner, Learn e Controls: todas as telas passam a usar o mesmo conjunto de recursos de teclado e de formulário (Tab em todos os links, campos que mudam conforme a lista suspensa e confirmação ao remover). Endereços e códigos digitados não ganham maiúscula nem correção automática. No Correio, o aviso de erro não esconde mais o endereço e a tela avisa quando o endereço é de outro provedor.

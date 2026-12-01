@@ -12,8 +12,8 @@ import re
 DOMINIO_PADRAO = "studiolibre.io"
 # chave usada pelo código -> (subdomínio, variável de hosts, caminho da tela de avisos ou da página inicial)
 PRODUTOS = {
-    "saude": ("health", "SAUDE_PAINEL", "/avisos"), "health": ("health", "SAUDE_PAINEL", "/avisos"),
-    "financas": ("finance", "FINANCE", "/avisos"), "finance": ("finance", "FINANCE", "/avisos"),
+    "saude": ("health", "SAUDE_PAINEL", "/alertas"), "health": ("health", "SAUDE_PAINEL", "/alertas"),
+    "financas": ("finance", "FINANCE", "/alertas"), "finance": ("finance", "FINANCE", "/alertas"),
     "learn": ("learn", "LEARN", "/"), "news": ("news", "NEWS", "/"),
     "games": ("games", "JOGOS", "/"), "jogos": ("games", "JOGOS", "/"), "lab": ("lab", "LAB", "/"),
     "memory": ("hub", "HUB", "/"), "hub": ("hub", "HUB", "/"), "trading": ("trading", "TRADING", "/"),
