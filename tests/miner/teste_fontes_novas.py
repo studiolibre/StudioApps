@@ -22,6 +22,7 @@ import studio_cidadania as cid  # noqa: E402
 import studio_miner_dados as d  # noqa: E402
 import studio_monitor as mon  # noqa: E402
 import studio_patrimonio as pat  # noqa: E402
+import studio_vagas as vag  # noqa: E402
 import studio_vazamentos as vaz  # noqa: E402
 
 falhas = 0
@@ -183,7 +184,38 @@ car.salvar({"palavras": "engenheiro de dados", "paginas": "https://exemplo.gov.b
 avisos.clear()
 r = car.executar(ctx(urlopen=servidor("<html><body>Edital aberto para engenheiro de dados no órgão X.</body></html>")))
 confere("carreira avisa o termo encontrado", r["novos"] == 1 and avisos[0]["fonte"] == "carreira", r)
-for m in (mon, vaz, pat, car):
+# --- vagas
+try:
+    vag.salvar({"termos": "engenheiro de dados"})
+    confere("vagas exige uma fonte", False)
+except d.ErroMiner:
+    confere("vagas exige uma fonte", True)
+vag.salvar({"termos": "engenheiro de dados", "vagas_com": "1", "gupy": "1"})
+lista = {"v": [{"id": 1, "name": "Engenheiro de Dados", "careerPageName": "Empresa A", "workplaceType": "remote", "city": "", "state": "", "jobUrl": "https://a.gupy.io/job/1"}]}
+vc = ['<a href="/vagas/v10/engenheiro-de-dados-sr"> Engenheiro de Dados Sênior </a>']
+
+
+def paginas(url):
+    if "gupy.io" in url:
+        itens = json.dumps({"props": {"pageProps": {"initialJobList": {"data": lista["v"]}}}})
+        return '<html><script id="__NEXT_DATA__" type="application/json">' + itens + "</script></html>"
+    return "<html>" + "".join(vc) + "</html>"
+
+
+avisos.clear()
+srv = servidor(paginas)
+r = vag.executar(ctx(urlopen=srv))
+confere("vagas: primeira leitura só registra", r["novos"] == 0 and not avisos and len(cid.cfg("vagas")["vistas"]) == 2, r)
+lista["v"].append({"id": 2, "name": "Analista de Dados", "careerPageName": "Empresa B", "workplaceType": "on-site", "city": "Recife", "state": "PE", "jobUrl": "https://b.gupy.io/job/2"})
+vc.append('<a href="/vagas/v11/engenheiro-dados-pleno">Engenheiro de Dados Pleno</a>')
+r = vag.executar(ctx(urlopen=srv))
+confere("vagas: avisa as duas vagas novas com empresa e endereço", r["novos"] == 2 and any("Empresa B" in a["resumo"] and "b.gupy.io" in a["resumo"] for a in avisos), avisos)
+r = vag.executar(ctx(urlopen=srv))
+confere("vagas: não repete aviso", r["novos"] == 0, r)
+r = vag.executar(ctx(urlopen=servidor("<html>sem dados</html>")))
+confere("vagas: formato inesperado da Gupy vira erro, não quebra", any("Gupy" in e for e in r["erros"]), r)
+
+for m in (mon, vaz, pat, car, vag):
     confere("formulário de " + m.CHAVE, "csrf" in m.formulario("tok") and "tok" in m.formulario("tok"))
 
 print("\nFALHAS:", falhas)

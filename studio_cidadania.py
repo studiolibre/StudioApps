@@ -361,9 +361,10 @@ def fontes() -> list:
     import studio_carreira
     import studio_monitor
     import studio_patrimonio
+    import studio_vagas
     import studio_vazamentos
     return [studio_correio, studio_certidoes, studio_dou, studio_legislacao, studio_licitacoes, studio_diarios, studio_agendamentos, studio_mni,
-            studio_vazamentos, studio_patrimonio, studio_carreira, studio_monitor]
+            studio_vazamentos, studio_patrimonio, studio_carreira, studio_vagas, studio_monitor]
 
 
 def ligada(mod) -> bool:
