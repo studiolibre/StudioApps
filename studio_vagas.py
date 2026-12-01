@@ -45,8 +45,20 @@ def _slug(t: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", s).strip("-")
 
 
+SIMPLES = tuple(FONTES) + ("remoto", "pcd", "email")
+
+
+def _base(c: dict) -> dict:
+    b = {"termos": "\n".join(c.get("termos", [])), "pcd_termos": "\n".join(c.get("pcd_termos", [])), "remetentes": "\n".join(c.get("remetentes", []))}
+    for k in FONTES:
+        b[k] = "1" if k in c.get("fontes", []) else ""
+    b.update({"remoto": "1" if c.get("remoto") else "", "pcd": "1" if c.get("pcd") else "", "email": "1" if c.get("email") else ""})
+    return b
+
+
 def salvar(campos: dict) -> str:
     c = cid.cfg(CHAVE)
+    campos, aviso = cid.editar(campos, _base(c), {k: (lambda x: cid.limpo(x.get("termo", ""), 100)) for k in ("termos", "pcd_termos", "remetentes")}, SIMPLES)
     termos = cid.lista(campos.get("termos", ""), minimo=3, maximo_item=60, maximo=MAX_TERMOS, o_que="cargos")
     pcd_termos = cid.lista(campos.get("pcd_termos", ""), minimo=3, maximo_item=60, maximo=MAX_TERMOS, o_que="termos de vagas PcD")
     fontes = [k for k in FONTES if campos.get(k) == "1"]
@@ -59,7 +71,7 @@ def salvar(campos: dict) -> str:
               "email": campos.get("email") == "1", "remetentes": remetentes})
     c.setdefault("vistas", [])
     cid.salvar_cfg(CHAVE, c)
-    return "Vagas salvas. A primeira leitura registra as vagas existentes; os avisos vêm das vagas novas."
+    return aviso or "Vagas salvas. A primeira leitura registra as vagas existentes; os avisos vêm das vagas novas."
 
 
 def _pagina(url: str, c, nome: str) -> str:
@@ -216,15 +228,31 @@ def regras(Regra) -> list:
 
 
 def formulario(csrf: str) -> str:
+    from studiolibre_design import forms
     c = cid.cfg(CHAVE)
     est = cid.estado(sys.modules[__name__])
-    marcas = "".join(f'<p><input id="vg-{k}" type="checkbox" name="{k}" value="1"{" checked" if k in c.get("fontes", []) else ""}> <label for="vg-{k}">{_e(v)}</label></p>' for k, v in FONTES.items())
-    return ('<h2 id="h-vagas">Vagas de emprego</h2>'
-            f'<form method="post" action="/ajustes/fontes/{CHAVE}"><input type="hidden" name="csrf" value="{_e(csrf)}">'
-            f'<p><label for="vgt">Cargos ou termos (um por linha, até {MAX_TERMOS})</label><br><textarea id="vgt" name="termos" rows="3" cols="40">{_e(chr(10).join(c.get("termos", [])))}</textarea></p>'
-            f'{marcas}<p><input id="vg-r" type="checkbox" name="remoto" value="1"{" checked" if c.get("remoto") else ""}> <label for="vg-r">Só vagas remotas (vale para a Gupy)</label></p>'
-            f'<p><input id="vg-p" type="checkbox" name="pcd" value="1"{" checked" if c.get("pcd") else ""}> <label for="vg-p">Incluir vagas para pessoas com deficiência (PcD), também do Inclui PCD</label></p>'
-            f'<p><label for="vgp">Termos das vagas PcD (opcional, um por linha; vazio avisa todas as vagas PcD)</label><br><textarea id="vgp" name="pcd_termos" rows="2" cols="40">{_e(chr(10).join(c.get("pcd_termos", [])))}</textarea></p>'
-            f'<p><input id="vg-e" type="checkbox" name="email" value="1"{" checked" if c.get("email") else ""}> <label for="vg-e">Ler os alertas de vagas que chegam por e-mail (LinkedIn, Catho e outros; exige o Correio conectado)</label></p>'
-            f'<p><label for="vgr">Outros remetentes de alertas de vagas (domínio ou endereço, um por linha)</label><br><textarea id="vgr" name="remetentes" rows="2" cols="40">{_e(chr(10).join(c.get("remetentes", [])))}</textarea></p>'
-            '<button type="submit">Salvar vagas</button></form>' + (f'<p class="meta" role="status">{_e(est)}</p>' if est else ""))
+    acao = f"/ajustes/fontes/{CHAVE}"
+
+    def novo(lista, id_, rotulo, ajuda, botao):
+        return forms.form(acao, csrf, forms.hidden(acao="adicionar", lista=lista) + forms.field(id_, rotulo, "termo", required=True, help=ajuda), botao)
+
+    def caixa(id_, nome, rotulo, marcado):
+        return f'<p><input id="{id_}" type="checkbox" name="{nome}" value="1"{" checked" if marcado else ""}> <label for="{id_}">{_e(rotulo)}</label></p>'
+    marcas = "".join(caixa(f"vg-{k}", k, v, k in c.get("fontes", [])) for k, v in FONTES.items())
+    prefs = (forms.hidden(acao="preferencias") + "<fieldset><legend>Onde procurar</legend>" + marcas + "</fieldset>"
+             + "<fieldset><legend>Filtros</legend>"
+             + caixa("vg-r", "remoto", "Só vagas remotas (vale para a Gupy)", c.get("remoto"))
+             + caixa("vg-p", "pcd", "Incluir vagas para pessoas com deficiência (PcD), também do Inclui PCD", c.get("pcd"))
+             + caixa("vg-e", "email", "Ler os alertas de vagas que chegam por e-mail (LinkedIn, Catho e outros; exige o Correio conectado)", c.get("email"))
+             + "</fieldset>")
+    return ('<h2 id="h-vagas">Cargos e termos</h2>'
+            + cid.ui_lista(CHAVE, csrf, "termos", c.get("termos", []), f"Nenhum cargo. Adicione até {MAX_TERMOS}.")
+            + novo("termos", "vgt", "Cargo ou termo", "Por exemplo, engenheiro de dados", "Adicionar cargo")
+            + "<h2>Vagas para pessoas com deficiência</h2>"
+            + cid.ui_lista(CHAVE, csrf, "pcd_termos", c.get("pcd_termos", []), "Nenhum termo. Sem termos, todas as vagas PcD geram aviso.")
+            + novo("pcd_termos", "vgp", "Termo de vaga PcD", "Opcional", "Adicionar termo PcD")
+            + "<h2>Remetentes de alertas</h2>"
+            + cid.ui_lista(CHAVE, csrf, "remetentes", c.get("remetentes", []), "Nenhum remetente extra.")
+            + novo("remetentes", "vgr", "Remetente", "Domínio (empresa.com.br) ou endereço (vagas@empresa.com.br)", "Adicionar remetente")
+            + "<h2>Preferências</h2>" + forms.form(acao, csrf, prefs, "Salvar preferências")
+            + (f'<p class="meta" role="status">{_e(est)}</p>' if est else ""))

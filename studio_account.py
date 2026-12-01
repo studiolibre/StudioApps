@@ -52,7 +52,7 @@ carregar_env()
 import studio_lab as nuvem  # noqa: E402  (marca, cabeçalho com o menu Conta e a base dos servidores)
 import studio_conta as conta  # noqa: E402
 import studio_conta_info as info  # noqa: E402
-import studio_design as design  # noqa: E402
+import studiolibre_design as design  # noqa: E402
 import studio_integracoes as integ  # noqa: E402
 import studio_ajuda as ajuda  # noqa: E402  (perguntas frequentes, suporte e políticas)
 

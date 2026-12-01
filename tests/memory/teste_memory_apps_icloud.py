@@ -183,7 +183,9 @@ confere("desconectado: mostra o passo a passo da senha de aplicativo e o formul�
 s, _, _ = req("POST", "/apps/senha", {"csrf": "errado", "provedor": "icloud", "usuario": "maria@icloud.com", "senha": SENHA, "srv_agenda": "1"}, tk)
 confere("conectar sem CSRF: 403", s == 403)
 s, h, _ = req("POST", "/apps/senha", {"csrf": csrf, "provedor": "icloud", "usuario": "maria@icloud.com", "senha": "errada-errada-1234", "srv_agenda": "1"}, tk)
-confere("senha recusada pela tela: mensagem e nada conectado", s == 400 and "não foram aceitos" in h and not [x for x in ap.situacao() if x["chave"] == "icloud"][0]["conectado"], (s, h[-200:]))
+if s == 303:   # o erro volta à página de origem como aviso
+    h = req("GET", "/apps", cookie=tk)[1]
+confere("senha recusada pela tela: mensagem e nada conectado", s in (303, 400) and "não foram aceitos" in h and not [x for x in ap.situacao() if x["chave"] == "icloud"][0]["conectado"], (s, h[-200:]))
 s, _, r = req("POST", "/apps/senha", {"csrf": csrf, "provedor": "icloud", "usuario": "maria@icloud.com", "senha": SENHA, "srv_agenda": "1", "srv_contatos": "1"}, tk)
 confere("conectar pela tela", s == 303 and r.getheader("Location") == "/apps" and [x for x in ap.situacao() if x["chave"] == "icloud"][0]["conectado"], s)
 ESTADO["revogado"] = True

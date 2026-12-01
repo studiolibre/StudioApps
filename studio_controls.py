@@ -60,7 +60,7 @@ import studio_lab as nuvem  # noqa: E402  (login, senha, código de 6 dígitos e
 import studio_cfmonitor as cfmonitor  # noqa: E402
 import studio_config as config  # noqa: E402
 import studio_config_ajuda as ajuda  # noqa: E402
-import studio_design as design  # noqa: E402
+import studiolibre_design as design  # noqa: E402
 import studio_kuma as kuma  # noqa: E402
 import studio_nuvempainel as nuvempainel  # noqa: E402
 import studio_servicos as servicos  # noqa: E402

@@ -17,7 +17,7 @@ import studio_servico_web as web
 
 web.carregar_env("STUDIO_TRADING_")
 
-import studio_design as design  # noqa: E402
+import studiolibre_design as design  # noqa: E402
 import studio_trading_motor as m  # noqa: E402
 
 e = web.e

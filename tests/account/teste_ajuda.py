@@ -18,7 +18,7 @@ import studio_account as a
 import studio_ajuda as aj
 import studio_cfaccess as cfa
 import studio_conta as c
-import studio_design as design
+import studiolibre_design as design
 import studio_integracoes as integ
 import studio_usuarios as u
 

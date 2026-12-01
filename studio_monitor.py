@@ -41,7 +41,18 @@ def assinatura(texto: str, termo: str = "") -> tuple:
     return cid.hash_curto(_normal(texto)), ""
 
 
+def _base(c: dict) -> dict:
+    return {"paginas": "\n".join(i["url"] + (f" | {i['termo']}" if i.get("termo") else "") for i in c.get("paginas", []))}
+
+
+def _compor(campos: dict) -> str:
+    url = cid.validar_url(campos.get("url", "").strip())
+    termo = cid.limpo(campos.get("termo", ""), 60)
+    return url + (f" | {termo}" if termo else "")
+
+
 def salvar(campos: dict) -> str:
+    campos, aviso = cid.editar(campos, _base(cid.cfg(CHAVE)), {"paginas": _compor})
     antigos = {i["url"] + "|" + i.get("termo", ""): i for i in cid.cfg(CHAVE).get("paginas", [])}
     paginas = []
     for linha in cid.lista(campos.get("paginas", ""), minimo=12, maximo_item=400, maximo=MAX_PAGINAS, o_que="páginas"):
@@ -49,7 +60,7 @@ def salvar(campos: dict) -> str:
         url, termo = cid.validar_url(url.strip()), cid.limpo(termo, 60)
         paginas.append(antigos.get(url + "|" + termo) or {"url": url, "termo": termo, "hash": "", "visto": False})
     cid.salvar_cfg(CHAVE, {"paginas": paginas})
-    return "Páginas salvas. A primeira leitura registra a referência; os avisos vêm das mudanças seguintes."
+    return aviso or "Páginas salvas. A primeira leitura registra a referência; os avisos vêm das mudanças seguintes."
 
 
 def alerta_mudanca(item: dict, novo: str, amostra: str) -> dict:
@@ -87,11 +98,17 @@ def executar(c) -> dict:
 
 
 def formulario(csrf: str) -> str:
+    from studiolibre_design import forms
     c = cid.cfg(CHAVE)
-    linhas = "\n".join(i["url"] + (f" | {i['termo']}" if i.get("termo") else "") for i in c.get("paginas", []))
     est = cid.estado(sys.modules[__name__])
+
+    def pag(linha):
+        url, _, termo = linha.partition("|")
+        return url.strip(), (f"Avisa quando aparecer: {termo.strip()}" if termo.strip() else "Avisa quando a página mudar")
+    nova = (forms.hidden(acao="adicionar", lista="paginas")
+            + forms.field("murl", "Endereço da página", "url", kind="url", help="Começa com https://", required=True)
+            + forms.field("mtermo", "Termo a procurar (opcional)", "termo", help="Se preencher, o aviso vem quando o termo aparecer; se não, quando a página mudar"))
     return ('<h2 id="h-monitor">Monitor de páginas</h2>'
-            f'<form method="post" action="/ajustes/fontes/{CHAVE}"><input type="hidden" name="csrf" value="{_e(csrf)}">'
-            f'<p><label for="mpag">Páginas a acompanhar (endereço https, um por linha, até {MAX_PAGINAS}; depois de uma barra vertical, um termo opcional)</label><br>'
-            f'<textarea id="mpag" name="paginas" rows="4" cols="50">{_e(linhas)}</textarea></p>'
-            '<button type="submit">Salvar páginas</button></form>' + (f'<p class="meta" role="status">{_e(est)}</p>' if est else ""))
+            + cid.ui_lista(CHAVE, csrf, "paginas", [x for x in _base(c)["paginas"].splitlines() if x], f"Nenhuma página. Adicione até {MAX_PAGINAS}.", pag)
+            + forms.form(f"/ajustes/fontes/{CHAVE}", csrf, nova, "Adicionar página")
+            + (f'<p class="meta" role="status">{_e(est)}</p>' if est else ""))

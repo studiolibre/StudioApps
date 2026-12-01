@@ -57,7 +57,7 @@ def carregar_env() -> None:
 carregar_env()
 
 import studio_banco as banco  # noqa: E402
-import studio_design as design  # noqa: E402  (padrão de interface: link lê, botão age)
+import studiolibre_design as design  # noqa: E402  (padrão de interface: link lê, botão age)
 import studio_lab as nuvem  # noqa: E402  (login, senha, código de 6 dígitos e sessões: o mesmo do painel Lab)
 import studio_saude as saude  # noqa: E402  (as análises)
 import studio_perguntar as perguntar  # noqa: E402  (campo Perguntar, só com o modelo local)

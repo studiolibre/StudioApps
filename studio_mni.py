@@ -32,8 +32,14 @@ def configurado(c: dict) -> bool:
     return bool(c.get("tribunais")) and cid.tem_segredo("mni_cpf") and cid.tem_segredo("mni_senha") and bool(djen.configuracao()["processos"])
 
 
+def _compor_tribunal(campos: dict) -> str:
+    return campos.get("alias", "").strip().lower().replace("_", "-") + "=" + campos.get("endereco", "").strip()
+
+
 def salvar(campos: dict) -> str:
     c = cid.cfg(CHAVE)
+    base = {"tribunais": "\n".join(t["alias"] + "=" + t["endpoint"] for t in c.get("tribunais", []))}
+    campos, aviso = cid.editar(campos, base, {"tribunais": _compor_tribunal}, ("mni_cpf", "mni_senha"))
     tribs = []
     for linha in cid.lista(campos.get("tribunais", ""), minimo=12, maximo_item=300, maximo=MAX_TRIBUNAIS, o_que="tribunais"):
         alias, _, url = linha.partition("=")
@@ -56,7 +62,7 @@ def salvar(campos: dict) -> str:
         for t in c.get("tribunais", []):   # credencial nova: libera os tribunais que estavam em pausa
             djen._gravar(**{"mni_pausa_" + t["alias"]: ""})
     cid.salvar_cfg(CHAVE, c)
-    return "MNI salvo."
+    return aviso or "MNI salvo."
 
 
 def envelope(cpf: str, senha: str, numero: str) -> bytes:
@@ -181,12 +187,21 @@ def executar(c) -> dict:
 
 
 def formulario(csrf: str) -> str:
+    from studiolibre_design import forms
     c = cid.cfg(CHAVE)
-    e = lambda t: html.escape(str(t), quote=True)   # noqa: E731
-    cofre = "A credencial está no cofre deste computador; deixe a senha em branco para mantê-la." if cid.tem_segredo("mni_senha") else "Informe o CPF ou CNPJ e a senha do seu cadastro no sistema do tribunal."
+    cofre = ("A credencial está guardada no cofre deste computador. Deixe a senha em branco para mantê-la." if cid.tem_segredo("mni_senha")
+             else "Informe o CPF ou CNPJ e a senha do seu cadastro no sistema do tribunal.")
     est = cid.estado(sys.modules[__name__])
-    return (f'<h2 id="h-mni">Webservice dos tribunais (MNI)</h2><form method="post" action="/ajustes/fontes/{CHAVE}"><input type="hidden" name="csrf" value="{e(csrf)}">'
-            f'<p><label for="mtrib">Tribunais com MNI liberado (sigla=endereço https do webservice, domínio jus.br, um por linha)</label><br><textarea id="mtrib" name="tribunais" rows="3" cols="40">{e(chr(10).join(t["alias"] + "=" + t["endpoint"] for t in c.get("tribunais", [])))}</textarea></p>'
-            '<p><label for="mcpf">CPF ou CNPJ do cadastro no tribunal</label><br><input id="mcpf" name="mni_cpf" type="text" inputmode="numeric" autocomplete="off"></p>'
-            f'<p><label for="msen">Senha do cadastro no tribunal</label><br><input id="msen" name="mni_senha" type="password" autocomplete="new-password"></p><p>{e(cofre)}</p>'
-            '<button type="submit">Salvar MNI</button></form>' + (f'<p class="meta" role="status">{e(est)}</p>' if est else ""))
+    acao = f"/ajustes/fontes/{CHAVE}"
+    trib = (forms.hidden(acao="adicionar", lista="tribunais")
+            + forms.field("malias", "Sigla do tribunal", "alias", required=True, help="Por exemplo, tjsp")
+            + forms.field("mend", "Endereço do webservice", "endereco", kind="url", required=True, help="Endereço https com domínio jus.br"))
+    cred = (forms.hidden(acao="preferencias")
+            + forms.field("mcpf", "CPF ou CNPJ do cadastro no tribunal", "mni_cpf", extra='inputmode="numeric"')
+            + forms.field("msen", "Senha do cadastro no tribunal", "mni_senha", kind="password", autocomplete="new-password", help=cofre))
+    return ('<h2 id="h-mni">Tribunais com MNI</h2>'
+            + cid.ui_lista(CHAVE, csrf, "tribunais", [t["alias"] + "=" + t["endpoint"] for t in c.get("tribunais", [])], f"Nenhum tribunal. Adicione até {MAX_TRIBUNAIS}.",
+                           lambda l: (l.partition("=")[0].upper(), l.partition("=")[2]))
+            + forms.form(acao, csrf, trib, "Adicionar tribunal")
+            + "<h2>Credencial</h2>" + forms.form(acao, csrf, cred, "Salvar credencial")
+            + (f'<p class="meta" role="status">{html.escape(str(est), quote=True)}</p>' if est else ""))

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Ajuda e suporte do StudioLibre, em um lugar só (hospedado no Account): perguntas frequentes de todos os serviços, formulário de suporte
-e as páginas de Termos de Uso e de Privacidade, que o rodapé de todos os serviços liga (studio_design.rodape).
+e as páginas de Termos de Uso e de Privacidade, que o rodapé de todos os serviços liga (studiolibre_design.rodape).
 
 Suporte: a mensagem recebe um protocolo, é gravada em db/suporte/mensagens.jsonl (permissão 600) e, se o envio de e-mail estiver configurado, segue para
 o endereço de suporte pelo Cloudflare Email Sending (POST /email/sending/send). Sem a configuração, a mensagem fica só gravada e a página diz isso.

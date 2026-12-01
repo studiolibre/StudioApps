@@ -17,10 +17,12 @@ import studio_servico_web as web
 
 web.carregar_env("STUDIO_MINER_")
 
-import studio_design as design  # noqa: E402
+import studiolibre_design as design  # noqa: E402
 import studio_links as links  # noqa: E402
 import studio_djen as djen  # noqa: E402
 import studio_miner_dados as dados  # noqa: E402
+import studio_cidadania as cid  # noqa: E402
+import re  # noqa: E402
 
 e = web.e
 SISTEMA = ("Você responde em português do Brasil, em texto corrido ou lista numerada simples, sem tabelas nem emojis, porque o usuário usa leitor de tela. "
@@ -165,23 +167,61 @@ def post_inicio(ctx, campos, arquivos):
 
 
 def aj_cidadania(ctx) -> tuple:
+    from studiolibre_design import forms
     c = djen.configuracao()
-    processos = "\n".join(djen.mascara_cnj(p) + (" @ " + c["proc_municipios"][p] if p in c["proc_municipios"] else "") for p in c["processos"])
-    form = (f'<form method="post" action="/ajustes/cidadania"><input type="hidden" name="csrf" value="{e(ctx.csrf)}">'
-            f'<p><label for="nome">Nome completo (para encontrar publicações em que você é parte)</label><br><input id="nome" name="nome" type="text" maxlength="100" autocomplete="name" value="{e(c["nome"])}"></p>'
-            f'<p><label for="oab">Número da OAB (só dígitos, opcional)</label><br><input id="oab" name="oab_numero" type="text" inputmode="numeric" maxlength="7" value="{e(c["oab_numero"])}"></p>'
-            f'<p><label for="uf">UF da OAB</label><br><input id="uf" name="oab_uf" type="text" maxlength="2" value="{e(c["oab_uf"])}"></p>'
-            f'<p><label for="procs">Processos que você acompanha (número único, um por linha; para o município do foro, acrescente @ Cidade/UF)</label><br><textarea id="procs" name="processos" rows="5" cols="40">{e(processos)}</textarea></p>'
-            f'<p><label for="mun">Município do foro, padrão para os prazos (Cidade/UF, opcional)</label><br><input id="mun" name="municipio" type="text" maxlength="70" value="{e(c["municipio"])}"></p>'
-            f'<p><label for="susp">Suspensões de prazo publicadas pelo tribunal (uma por linha: dd/mm/aaaa ou dd/mm/aaaa a dd/mm/aaaa, com o motivo)</label><br><textarea id="susp" name="suspensoes" rows="3" cols="40">{e(c["suspensoes"])}</textarea></p>'
-            '<button type="submit">Salvar</button></form>')
+    acao = "/ajustes/cidadania"
+    procs = [djen.mascara_cnj(p) + (" @ " + c["proc_municipios"][p] if p in c["proc_municipios"] else "") for p in c["processos"]]
+    susp = [x for x in str(c["suspensoes"]).splitlines() if x.strip()]
+    perfil = (forms.hidden(acao="perfil")
+              + forms.field("nome", "Nome completo", "nome", value=c["nome"], autocomplete="name", help="Para encontrar publicações em que você é parte")
+              + forms.field("oab", "Número da OAB", "oab_numero", value=c["oab_numero"], help="Só dígitos, opcional", extra='inputmode="numeric" maxlength="7"')
+              + forms.field("uf", "UF da OAB", "oab_uf", value=c["oab_uf"], extra='maxlength="2"')
+              + forms.field("mun", "Município do foro", "municipio", value=c["municipio"], help="Cidade/UF, padrão para os prazos (opcional)"))
+    proc = (forms.hidden(acao="adicionar", lista="processos")
+            + forms.field("pnum", "Número do processo", "numero", required=True, help="Número único de 20 dígitos, com ou sem pontuação")
+            + forms.field("pmun", "Município do foro deste processo", "cidade", help="Cidade/UF, opcional"))
+    sus = (forms.hidden(acao="adicionar", lista="suspensoes")
+           + forms.field("sini", "Data inicial", "inicio", required=True, help="dd/mm/aaaa")
+           + forms.field("sfim", "Data final", "fim", help="dd/mm/aaaa, opcional para um só dia")
+           + forms.field("smot", "Motivo", "motivo", help="Como publicado pelo tribunal"))
     estado = f'<p class="meta" role="status">Última consulta ao DJEN: {e(c["estado"])}</p>' if c["estado"] else ""
     consultar = design.botao_post("/ajustes/cidadania/consultar", "Consultar agora", ctx.csrf, None, "Consultar o DJEN agora") if djen.configurado() else ""
-    return "Cidadania", "<h2>Publicações e processos</h2>" + form + estado + consultar
+    corpo = ("<h2>Seus dados</h2>" + forms.form(acao, ctx.csrf, perfil, "Salvar dados")
+             + "<h2>Processos</h2>" + cid.ui_lista("", ctx.csrf, "processos", procs, "Nenhum processo acompanhado.", destino=acao)
+             + forms.form(acao, ctx.csrf, proc, "Adicionar processo")
+             + "<h2>Suspensões de prazo</h2>" + cid.ui_lista("", ctx.csrf, "suspensoes", susp, "Nenhuma suspensão cadastrada.", destino=acao)
+             + forms.form(acao, ctx.csrf, sus, "Adicionar suspensão"))
+    return "Cidadania", corpo + estado + consultar
+
+
+def _linha_processo(campos: dict) -> str:
+    numero = djen.numero_cnj_valido(campos.get("numero", ""))
+    if not numero:
+        raise dados.ErroMiner("Número de processo inválido. Use o número único de 20 dígitos, com ou sem pontuação.")
+    cidade = campos.get("cidade", "").strip()
+    return djen.mascara_cnj(numero) + (" @ " + cidade if cidade else "")
+
+
+def _linha_suspensao(campos: dict) -> str:
+    ini, fim, motivo = (campos.get(k, "").strip() for k in ("inicio", "fim", "motivo"))
+    if not re.fullmatch(r"\d{2}/\d{2}/\d{4}", ini) or (fim and not re.fullmatch(r"\d{2}/\d{2}/\d{4}", fim)):
+        raise dados.ErroMiner("Informe as datas no formato dd/mm/aaaa, por exemplo 20/12/2026.")
+    return ini + (f" a {fim}" if fim else "") + (f" {motivo}" if motivo else "")
 
 
 def post_cidadania(ctx, campos, arquivos):
-    ctx.flash("ok", djen.salvar(campos.get("nome", ""), campos.get("oab_numero", ""), campos.get("oab_uf", ""), campos.get("processos", ""), campos.get("municipio", ""), campos.get("suspensoes", "")))
+    c = djen.configuracao()
+    procs = "\n".join(djen.mascara_cnj(p) + (" @ " + c["proc_municipios"][p] if p in c["proc_municipios"] else "") for p in c["processos"])
+    base = {"processos": procs, "suspensoes": str(c["suspensoes"])}
+    acao = campos.get("acao", "")
+    if acao == "perfil":
+        n = dict(base, **{k: campos.get(k, "") for k in ("nome", "oab_numero", "oab_uf", "municipio")})
+        aviso = ""
+    else:
+        n, aviso = cid.editar(campos, dict(base, nome=c["nome"], oab_numero=c["oab_numero"], oab_uf=c["oab_uf"], municipio=c["municipio"]),
+                              {"processos": _linha_processo, "suspensoes": _linha_suspensao})
+    msg = djen.salvar(n.get("nome", ""), n.get("oab_numero", ""), n.get("oab_uf", ""), n.get("processos", ""), n.get("municipio", ""), n.get("suspensoes", ""))
+    ctx.flash("ok", aviso or msg)
     return "/ajustes/cidadania"
 
 
@@ -231,9 +271,9 @@ def aj_fontes(ctx) -> tuple:
     grupos = GRUPOS_FONTES + ([("Outras", [k for k in por_chave if k not in usadas])] if any(k not in usadas for k in por_chave) else [])
     partes = [_orientacao_push(ctx)]
     for nome, chaves in grupos:
-        itens = [design.item_lista(por_chave[k].ROTULO, situacao=_situacao(por_chave[k]), href=f"/ajustes/fontes/{k}") for k in chaves if k in por_chave]
+        itens = [design.lists.item(por_chave[k].ROTULO, status=_situacao(por_chave[k]), href=f"/ajustes/fontes/{k}") for k in chaves if k in por_chave]
         if itens:
-            partes.append(f"<h2>{e(nome)}</h2>" + design.lista_itens(itens))
+            partes.append(f"<h2>{e(nome)}</h2>" + design.lists.items(itens))
     consultar = design.botao_post("/ajustes/fontes/consultar", "Consultar fontes agora", ctx.csrf, None, "Consultar agora todas as fontes do Miner")
     return "Fontes", "".join(partes) + consultar
 

@@ -38,6 +38,11 @@ def mascara(email: str) -> str:
 
 
 def salvar(campos: dict) -> str:
+    c = cid.cfg(CHAVE)
+    original = dict(campos)
+    campos, aviso = cid.editar(campos, {"emails": "\n".join(c.get("emails", []))}, {"emails": lambda x: x.get("email", "").strip().lower()})
+    if original.get("acao"):
+        campos["confirmo"] = "1" if (original.get("confirmo") == "1" or c.get("confirmado")) else ""
     emails = cid.lista(campos.get("emails", ""), minimo=5, maximo_item=254, maximo=MAX_EMAILS, o_que="e-mails")
     emails = [x.lower() for x in emails]
     if any(not _valido(x) for x in emails):
@@ -45,7 +50,7 @@ def salvar(campos: dict) -> str:
     if emails and campos.get("confirmo") != "1":
         raise dados.ErroMiner("Marque a confirmação de que os endereços são seus.")
     cid.salvar_cfg(CHAVE, {"emails": emails, "confirmado": bool(emails)})
-    return "E-mails salvos." if emails else "Consulta de vazamentos desligada."
+    return aviso or ("E-mails salvos." if emails else "Consulta de vazamentos desligada.")
 
 
 def vazamentos_do_email(email: str, c) -> list:
@@ -90,12 +95,14 @@ def executar(c) -> dict:
 
 
 def formulario(csrf: str) -> str:
+    from studiolibre_design import forms
     c = cid.cfg(CHAVE)
     est = cid.estado(sys.modules[__name__])
-    marca = " checked" if c.get("confirmado") else ""
+    nova = (forms.hidden(acao="adicionar", lista="emails")
+            + forms.field("vemail", "Seu e-mail", "email", kind="email", required=True, autocomplete="email",
+                          help=f"Até {MAX_EMAILS} endereços. Cada endereço é enviado ao serviço público XposedOrNot só para a consulta.")
+            + '<p><input id="vconf" type="checkbox" name="confirmo" value="1" required> <label for="vconf">Confirmo que o endereço é meu.</label></p>')
     return ('<h2 id="h-vazamentos">Vazamentos de dados</h2>'
-            f'<form method="post" action="/ajustes/fontes/{CHAVE}"><input type="hidden" name="csrf" value="{_e(csrf)}">'
-            f'<p><label for="vemail">Seus e-mails (um por linha, até {MAX_EMAILS}). Cada endereço é enviado ao serviço público XposedOrNot só para a consulta.</label><br>'
-            f'<textarea id="vemail" name="emails" rows="3" cols="40">{_e(chr(10).join(c.get("emails", [])))}</textarea></p>'
-            f'<p><input id="vconf" type="checkbox" name="confirmo" value="1"{marca}> <label for="vconf">Confirmo que os endereços são meus.</label></p>'
-            '<button type="submit">Salvar e-mails</button></form>' + (f'<p class="meta" role="status">{_e(est)}</p>' if est else ""))
+            + cid.ui_lista(CHAVE, csrf, "emails", c.get("emails", []), "Nenhum e-mail. Adicione o seu para consultar vazamentos conhecidos.")
+            + forms.form(f"/ajustes/fontes/{CHAVE}", csrf, nova, "Adicionar e-mail")
+            + (f'<p class="meta" role="status">{_e(est)}</p>' if est else ""))

@@ -23,7 +23,7 @@ import contextlib
 
 import studio_ajuda as ajuda
 import studio_banco as banco
-import studio_design as design
+import studiolibre_design as design
 import studio_lab as nuvem
 import studio_perguntar as perguntar
 import studio_pessoas as pessoas
@@ -309,16 +309,16 @@ def criar_manipulador(cfg: Config, hosts_ok: set):
                     else:
                         sess["atual"] = self.path
                         rasc = sess.pop("rascunho", None) or {}
-                        tok_r = design.RASCUNHO.set(rasc.get("campos", {}) if rasc.get("rota") == rota else {})   # o que foi digitado antes do erro volta aos campos
+                        tok_r = design.draft.VAR.set(rasc.get("campos", {}) if rasc.get("rota") == rota else {})   # o que foi digitado antes do erro volta aos campos
                         try:
                             self._get(rota, q, sess)
                         finally:
-                            design.RASCUNHO.reset(tok_r)
+                            design.draft.VAR.reset(tok_r)
             except cfg.erro as ex:
                 if metodo == "POST" and sess:   # o erro aparece na própria tela de onde a ação partiu, como aviso, sem página à parte
                     sess["flash"] = ("erro", str(ex))
                     volta = sess.get("atual", "")
-                    sess["rascunho"] = {"rota": volta.split("?")[0], "campos": design.guardar_rascunho(self._ultimos_campos)}
+                    sess["rascunho"] = {"rota": volta.split("?")[0], "campos": design.draft.store(self._ultimos_campos)}
                     self._ir(volta if volta.startswith("/") and not volta.startswith("//") else cfg.abas[0][1][0][0])
                     return
                 volta = (sess or {}).get("atual", "") if sess else ""

@@ -57,7 +57,7 @@ def carregar_env() -> None:
 
 carregar_env()
 
-import studio_design as design  # noqa: E402  (padrão de interface: link lê, botão age)
+import studiolibre_design as design  # noqa: E402  (padrão de interface: link lê, botão age)
 import studio_lab as nuvem  # noqa: E402  (login, senha, código de 6 dígitos e sessões: o mesmo do painel Lab)
 
 HOST = os.environ.get("STUDIO_JOGOS_HOST", "127.0.0.1")

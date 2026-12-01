@@ -116,7 +116,7 @@ s, _, r = req("POST", "/perguntar", {"csrf": csrf, "pergunta": "O que há penden
 confere("Perguntar aceito com CSRF", s in (200, 202, 303), s)
 import studio_djen as dj
 s, h, _ = req("GET", "/ajustes/cidadania", tk)
-confere("Ajustes Cidadania: campos com label e sem botão Consultar sem configuração", s == 200 and all(f'for="{i}"' in h for i in ("nome", "oab", "uf", "procs")) and "Consultar agora" not in h, h[:200])
+confere("Ajustes Cidadania: campos com label e sem botão Consultar sem configuração", s == 200 and all(f'for="{i}"' in h for i in ("nome", "oab", "uf", "pnum", "sini")) and "Consultar agora" not in h, h[:200])
 s, _, _ = req("POST", "/ajustes/cidadania", {"csrf": "x", "nome": "Fulano de Tal"}, tk)
 confere("salvar sem CSRF: 403", s == 403)
 s, _, r = req("POST", "/ajustes/cidadania", {"csrf": csrf, "nome": "Fulano de Tal", "oab_numero": "123456", "oab_uf": "SP", "processos": "0000832-35.2018.4.01.3202"}, tk)
@@ -124,7 +124,17 @@ h = req("GET", "/ajustes/cidadania", tk)[1]
 confere("salvar configura e mostra Consultar agora", s == 303 and r.getheader("Location") == "/ajustes/cidadania" and "Configuração salva." in h and "Consultar agora" in h and "0000832-35.2018.4.01.3202" in h and 'value="Fulano de Tal"' in h, h[-500:])
 s, _, r = req("POST", "/ajustes/cidadania", {"csrf": csrf, "nome": "Fulano de Tal", "oab_numero": "123456", "oab_uf": "SP", "processos": "0000832-35.2018.4.01.3202 @ Campinas/SP", "municipio": "São Paulo/SP", "suspensoes": "20/04/2026 portaria 12"}, tk)
 h = req("GET", "/ajustes/cidadania", tk)[1]
-confere("município, município por processo e suspensões aparecem e persistem", s == 303 and 'value="São Paulo/SP"' in h and "@ Campinas/SP" in h and "20/04/2026 portaria 12" in h and 'for="mun"' in h and 'for="susp"' in h, h[-700:])
+confere("município, município por processo e suspensões aparecem e persistem", s == 303 and 'value="São Paulo/SP"' in h and "@ Campinas/SP" in h and "20/04/2026 portaria 12" in h and 'for="mun"' in h and 'for="sini"' in h, h[-700:])
+s_, _, r_ = req("POST", "/ajustes/cidadania", {"csrf": csrf, "acao": "adicionar", "lista": "processos", "numero": "0001234-13.2020.8.26.0100", "cidade": ""}, tk)
+h = req("GET", "/ajustes/cidadania", tk)[1]
+confere("processo adicionado por campos e sem textarea", s_ == 303 and "0001234-13.2020.8.26.0100" in h and "<textarea" not in h and "Remover" in h, h[-400:])
+s_, _, r_ = req("POST", "/ajustes/cidadania", {"csrf": csrf, "acao": "adicionar", "lista": "processos", "numero": "123", "cidade": ""}, tk)
+_h = req("GET", "/ajustes/cidadania", tk)[1]
+confere("número inválido volta com aviso e não grava", s_ in (303, 400, 422) and "0001234-13.2020.8.26.0100" in _h, (s_, _h[-900:]))
+s_, _, r_ = req("POST", "/ajustes/cidadania", {"csrf": csrf, "acao": "remover", "lista": "processos", "valor": "0001234-13.2020.8.26.0100"}, tk)
+confere("processo removido", "0001234-13.2020.8.26.0100" not in req("GET", "/ajustes/cidadania", tk)[1])
+s_, _, r_ = req("POST", "/ajustes/cidadania", {"csrf": csrf, "acao": "adicionar", "lista": "suspensoes", "inicio": "21/04/2026", "fim": "", "motivo": "feriado"}, tk)
+confere("suspensão adicionada por campos", "21/04/2026 feriado" in req("GET", "/ajustes/cidadania", tk)[1])
 s, h, r = req("POST", "/ajustes/cidadania", {"csrf": csrf, "nome": "Fulano de Tal", "oab_numero": "123456", "oab_uf": "SP", "processos": "0000832-35.2018.4.01.3202", "municipio": "Campinas", "suspensoes": ""}, tk)
 confere("município sem UF: mensagem clara e dados mantidos", s in (303, 400, 422) and "Cidade/UF" in (h + (req("GET", "/ajustes/cidadania", tk)[1] if s == 303 else "")) and dj.configuracao()["municipio"] == "São Paulo/SP", (s, h[-300:]))
 s, _, r = req("POST", "/ajustes/cidadania", {"csrf": csrf, "nome": "Fulano de Tal", "oab_numero": "123456", "oab_uf": "SP", "processos": "0000832-35.2018.4.01.3202", "municipio": "", "suspensoes": ""}, tk)

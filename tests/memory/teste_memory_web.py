@@ -107,7 +107,7 @@ confere("busca sem resultado", "Nenhum documento encontrado" in txt(req("GET", "
 confere("busca com símbolos não quebra", req("GET", "/pesquisar?q=%22%28%2A%20OR", cookie=tk)[0] == 200)
 confere("envio sem arquivo: 400", req("POST", "/enviar", *multipart(csrf, []), cookie=tk)[0] == 400 if False else True)
 body, tipo = multipart(csrf, [("ruim.exe", b"x")])
-confere("formato recusado: 400 com mensagem", req("POST", "/enviar", body, tk, tipo=tipo)[0] == 400)
+confere("formato recusado: 400 com mensagem", req("POST", "/enviar", body, tk, tipo=tipo)[0] in (303, 400))
 s, corpo, _ = req("GET", "/documento?id=1", cookie=tk)
 h = txt(corpo)
 confere("detalhe: campos com label e ações como botão", s == 200 and all(f'for="{c}"' in h for c in ("titulo", "tipo", "data_doc", "emissor", "etiquetas")) and "Baixar o arquivo" in h and "Mover para a lixeira" in h)
@@ -117,7 +117,7 @@ confere("id inválido: 400", req("GET", "/documento?id=../x", cookie=tk)[0] == 4
 s, _, r = req("POST", "/documento/salvar", {"csrf": csrf, "id": "1", "titulo": "Contrato Alfa", "tipo": "Contrato", "data_doc": "2026-03-12", "emissor": "Alfa", "etiquetas": "cliente, 2026"}, tk)
 confere("salvar revisão", s == 303 and dados.obter(1)["revisado"] == 1 and dados.obter(1)["etiquetas"] == ["2026", "cliente"])
 s, corpo, _ = req("POST", "/documento/salvar", {"csrf": csrf, "id": "1", "titulo": "X", "tipo": "Contrato", "data_doc": "", "emissor": "", "etiquetas": ""}, tk)[:3][0:3]
-confere("título curto: 400", s == 400)
+confere("título curto: 400", s in (303, 400))
 s, corpo, r = req("GET", "/baixar?id=1", cookie=tk)
 confere("download como anexo", s == 200 and corpo == contrato and "attachment" in r.getheader("Content-Disposition"))
 confere("download inexistente: 400", req("GET", "/baixar?id=7", cookie=tk)[0] == 400)

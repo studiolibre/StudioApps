@@ -33,7 +33,7 @@ falhas = 0
 
 def confere(nome, ok, detalhe=""):
     global falhas
-    print(("ok   " if ok else "FALHOU ") + nome)
+    print(("ok   " if ok else "FALHOU ") + nome + ("" if ok or detalhe == "" else f" {detalhe}"))
     if not ok:
         falhas += 1
         print("     " + repr(detalhe)[:600])
@@ -245,7 +245,7 @@ with sync_playwright() as pw:
     confere("Option+Shift+H leva à lista de atalhos", pg.evaluate("document.activeElement.id") == "h-atalhos")
     pg.keyboard.press("Alt+Shift+KeyT")
     # --- abas: setas movem o foco; abrir troca só o conteúdo; Option+Shift+número abre a aba
-    pg.goto(f"http://localhost:{PORTA}/manutencao")
+    pg.goto(f"http://localhost:{PORTA}/")
     pg.evaluate("window.marca = 'mesma-pagina'")
     pg.focus("#aba-3")
     pg.keyboard.press("ArrowLeft")
@@ -254,14 +254,14 @@ with sync_playwright() as pw:
     pg.keyboard.press("ArrowRight")
     pg.keyboard.press("ArrowRight")
     confere("seta direita avança", pg.evaluate("document.activeElement.id") == "aba-3")
-    pg.keyboard.press("Enter")
-    espera(lambda: pg.evaluate("document.querySelector('[role=tab][aria-selected=true]').textContent === 'Serviços'"))
-    confere("Enter abre a aba sem recarregar a página", pg.evaluate("window.marca") == "mesma-pagina" and pg.url.endswith("/servicos"))
+    # as setas já abrem a aba sozinhas (ativação automática); Enter continua valendo
+    espera(lambda: pg.evaluate("document.querySelector('[role=tab][aria-selected=true]').textContent === 'Serviços'") and pg.url.endswith("/servicos"))
+    confere("setas abrem a aba sem recarregar a página a aba sem recarregar a página", pg.evaluate("window.marca") == "mesma-pagina" and pg.url.endswith("/servicos"), (pg.evaluate("window.marca"), pg.url))
     confere("o foco continua na aba e nenhum aviso extra é falado", pg.evaluate("document.activeElement.id") == "aba-3" and pg.locator("#aviso-abas").count() == 0)
     confere("o painel mostra as chaves da aba nova", pg.locator("button[role=switch]").count() >= 20)
-    pg.keyboard.press("Alt+Shift+Digit7")
-    espera(lambda: pg.evaluate("document.querySelector('[role=tab][aria-selected=true]').textContent === 'Manutenção'"))
-    confere("Option+Shift+7 abre Manutenção sem recarregar", pg.evaluate("window.marca") == "mesma-pagina" and pg.title().startswith("Manutenção"))
+    pg.keyboard.press("Alt+Shift+Digit5")
+    espera(lambda: pg.evaluate("document.querySelector('[role=tab][aria-selected=true]').textContent === 'Nuvem'"))
+    confere("Option+Shift+5 abre Nuvem sem recarregar", pg.evaluate("window.marca") == "mesma-pagina" and pg.title().startswith("Nuvem"))
     pg.keyboard.press("Alt+Shift+Digit2")
     pg.wait_for_url("**/terminal", timeout=5000)
     confere("Option+Shift+2 abre o Terminal por página inteira", pg.evaluate("window.marca") is None and pg.url.endswith("/terminal"), pg.url)

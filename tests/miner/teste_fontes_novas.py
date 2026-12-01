@@ -272,6 +272,32 @@ vag.salvar({"termos": "engenheiro de dados", "vagas_com": "1"})
 confere("sem a opção de e-mail não há regra", vag.regras(cor.Regra) == [])
 confere("regra aparece no Correio quando ligada", True)
 
+# Patrimônio: edição item a item, sem sintaxe
+cid.salvar_cfg("patrimonio", {"dominios": [], "veiculos": []})
+m = pat.salvar({"acao": "adicionar", "lista": "dominios", "dominio": "Exemplo.com.br"})
+confere("adicionar domínio", cid.cfg("patrimonio")["dominios"] == ["exemplo.com.br"] and "adicionado" in m, m)
+try:
+    pat.salvar({"acao": "adicionar", "lista": "dominios", "dominio": "exemplo.com.br"}); ok = False
+except d.ErroMiner as ex:
+    ok = "já está" in str(ex)
+confere("domínio repetido é recusado com mensagem clara", ok)
+try:
+    pat.salvar({"acao": "adicionar", "lista": "dominios", "dominio": ""}); ok = False
+except d.ErroMiner as ex:
+    ok = "Preencha" in str(ex)
+confere("campo vazio é recusado", ok)
+pat.salvar({"acao": "adicionar", "lista": "veiculos", "tipo": "carro", "codigo": "004001-0", "ano": "2002", "combustivel": "1"})
+confere("adicionar veículo por campos", cid.cfg("patrimonio")["veiculos"][0]["ano"] == "2002-1")
+try:
+    pat.salvar({"acao": "adicionar", "lista": "veiculos", "tipo": "carro", "codigo": "123", "ano": "2002", "combustivel": "1"}); ok = False
+except d.ErroMiner as ex:
+    ok = "Fipe" in str(ex)
+confere("código Fipe inválido tem mensagem amigável", ok)
+pat.salvar({"acao": "remover", "lista": "dominios", "valor": "exemplo.com.br"})
+confere("remover domínio", cid.cfg("patrimonio")["dominios"] == [] and len(cid.cfg("patrimonio")["veiculos"]) == 1)
+h = pat.formulario("tok")
+confere("tela sem textarea", "<textarea" not in h and "Remover" in h)
+
 for m in (mon, vaz, pat, car, vag):
     confere("formulário de " + m.CHAVE, "csrf" in m.formulario("tok") and "tok" in m.formulario("tok"))
 

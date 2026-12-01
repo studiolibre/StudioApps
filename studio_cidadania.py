@@ -69,6 +69,51 @@ def sem_acento(s: str) -> str:
     return unicodedata.normalize("NFD", s or "").encode("ascii", "ignore").decode().lower()
 
 
+def editar(campos: dict, base: dict, compor: dict = None, simples: tuple = ()) -> tuple:
+    """Edição item a item das telas de Ajustes (adicionar ou remover um item de uma lista; salvar só as preferências).
+    Devolve (campos no formato completo que o `salvar` da fonte já entende, aviso). Sem o campo `acao`, devolve os campos como vieram.
+    `base` traz o estado atual no formato completo (listas como texto, um item por linha); `compor[lista](campos)` monta a linha do item a partir dos campos da tela."""
+    acao = campos.get("acao", "")
+    if not acao:
+        return campos, ""
+    nova = dict(base)
+    if acao == "preferencias":
+        for k in simples:
+            nova[k] = campos.get(k, "")
+        return nova, ""
+    nome = campos.get("lista", "")
+    if nome not in base or acao not in ("adicionar", "remover"):
+        raise dados.ErroMiner("Ação inválida.")
+    linhas = [x for x in str(base[nome]).splitlines() if x.strip()]
+    montar = (compor or {}).get(nome) if acao == "adicionar" else None
+    valor = ((montar(campos) if montar else campos.get("valor", "")) or "").strip()
+    if acao == "adicionar":
+        if not valor:
+            raise dados.ErroMiner("Preencha o campo antes de adicionar.")
+        if sem_acento(valor).lower() in [sem_acento(x).lower() for x in linhas]:
+            raise dados.ErroMiner("Esse item já está na lista.")
+        linhas.append(valor)
+        aviso = "Item adicionado."
+    else:
+        if valor not in linhas:
+            raise dados.ErroMiner("Item não encontrado.")
+        linhas.remove(valor)
+        aviso = "Item removido."
+    nova[nome] = "\n".join(linhas)
+    return nova, aviso
+
+
+def ui_lista(chave: str, csrf: str, nome: str, linhas: list, vazio: str, formatar=None, destino: str = "") -> str:
+    """Lista com um botão Remover (com confirmação) por item. `formatar(linha)` devolve (nome, detalhe); sem ela, o nome é a própria linha."""
+    from studiolibre_design import lists
+    itens = []
+    for linha in linhas:
+        n, d = (formatar(linha) if formatar else (linha, ""))
+        itens.append(lists.item(n, detail=d, actions=lists.remove_button(destino or f"/ajustes/fontes/{chave}", csrf, {"acao": "remover", "lista": nome, "valor": linha},
+                                                                      f"Remover {n}", f"Remover {n}?")))
+    return lists.items(itens, vazio)
+
+
 def lista(texto: str, minimo: int = 2, maximo_item: int = 80, maximo: int = MAX_PALAVRAS, o_que: str = "palavras-chave") -> list:
     """Linhas, vírgulas ou ponto e vírgula -> lista sem repetição (sem distinguir caixa nem acento). Levanta ErroMiner se passar do limite."""
     saida, vistos = [], set()

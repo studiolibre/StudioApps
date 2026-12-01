@@ -46,8 +46,24 @@ def reais(v: float) -> str:
     return "R$ " + f"{v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
+def _compor_veiculo(campos: dict) -> str:
+    tipo, codigo, ano, comb = (campos.get(k, "").strip() for k in ("tipo", "codigo", "ano", "combustivel"))
+    if tipo.lower() not in TIPOS:
+        raise dados.ErroMiner("Escolha o tipo do veículo.")
+    if not re.fullmatch(r"\d{6}-\d", codigo):
+        raise dados.ErroMiner("Informe o código Fipe com seis dígitos, um hífen e um dígito, por exemplo 004001-0.")
+    if not re.fullmatch(r"\d{4}", ano):
+        raise dados.ErroMiner("Informe o ano do modelo com quatro dígitos, por exemplo 2002.")
+    return f"{tipo.lower()} | {codigo} | {ano}-{comb or '1'}"
+
+
+def _base(c: dict) -> dict:
+    return {"dominios": "\n".join(c.get("dominios", [])), "veiculos": "\n".join(f"{v['tipo']} | {v['codigo']} | {v['ano']}" for v in c.get("veiculos", []))}
+
+
 def salvar(campos: dict) -> str:
     c = cid.cfg(CHAVE)
+    campos, aviso = cid.editar(campos, _base(c), {"dominios": lambda x: x.get("dominio", "").lower().strip(". "), "veiculos": _compor_veiculo})
     doms = [d.lower().strip(". ") for d in cid.lista(campos.get("dominios", ""), minimo=4, maximo_item=253, maximo=MAX_DOMINIOS, o_que="domínios")]
     if any(not _DOMINIO.match(d) for d in doms):
         raise dados.ErroMiner("Informe domínios válidos, como exemplo.com.br.")
@@ -60,7 +76,7 @@ def salvar(campos: dict) -> str:
         chave = (partes[0].lower(), partes[1], partes[2])
         veics.append(antigos.get(chave) or {"tipo": chave[0], "codigo": chave[1], "ano": chave[2], "ultimo": 0})
     cid.salvar_cfg(CHAVE, {"dominios": doms, "veiculos": veics})
-    return "Domínios e veículos salvos."
+    return aviso or "Domínios e veículos salvos."
 
 
 def vencimento(dominio: str, c):
@@ -142,12 +158,26 @@ def executar(c) -> dict:
 
 
 def formulario(csrf: str) -> str:
+    from studiolibre_design import forms
     c = cid.cfg(CHAVE)
     est = cid.estado(sys.modules[__name__])
-    veics = "\n".join(f"{v['tipo']} | {v['codigo']} | {v['ano']}" for v in c.get("veiculos", []))
-    return ('<h2 id="h-patrimonio">Domínios e veículos</h2>'
-            f'<form method="post" action="/ajustes/fontes/{CHAVE}"><input type="hidden" name="csrf" value="{_e(csrf)}">'
-            f'<p><label for="pdom">Domínios (um por linha, até {MAX_DOMINIOS})</label><br><textarea id="pdom" name="dominios" rows="3" cols="40">{_e(chr(10).join(c.get("dominios", [])))}</textarea></p>'
-            f'<p><label for="pvei">Veículos na tabela Fipe (tipo | código Fipe | ano-combustível, um por linha, até {MAX_VEICULOS}; exemplo: carro | 004001-0 | 2002-1)</label><br>'
-            f'<textarea id="pvei" name="veiculos" rows="3" cols="50">{_e(veics)}</textarea></p>'
-            '<button type="submit">Salvar domínios e veículos</button></form>' + (f'<p class="meta" role="status">{_e(est)}</p>' if est else ""))
+    acao = f"/ajustes/fontes/{CHAVE}"
+    base = _base(c)
+    nomes = {"carro": "Carro", "moto": "Moto", "caminhao": "Caminhão"}
+
+    def veic(linha):
+        t, cod, ano = (x.strip() for x in linha.split("|"))
+        return f"{nomes.get(t, t)} {cod}", f"Ano e combustível {ano}"
+    dom = forms.hidden(acao="adicionar", lista="dominios") + forms.field("pdom", "Domínio", "dominio", help="Por exemplo, exemplo.com.br")
+    vei = (forms.hidden(acao="adicionar", lista="veiculos")
+           + forms.select("ptipo", "Tipo de veículo", "tipo", list(nomes.items()))
+           + forms.field("pcod", "Código Fipe", "codigo", help="Seis dígitos, hífen e um dígito, como 004001-0")
+           + forms.field("pano", "Ano do modelo", "ano", help="Quatro dígitos, como 2002")
+           + forms.select("pcomb", "Combustível", "combustivel", [("1", "Gasolina (inclui flex)"), ("2", "Álcool"), ("3", "Diesel")]))
+    return ('<h2 id="h-patrimonio">Domínios</h2>'
+            + cid.ui_lista(CHAVE, csrf, "dominios", [x for x in base["dominios"].splitlines() if x], f"Nenhum domínio. Adicione até {MAX_DOMINIOS} para acompanhar o vencimento.")
+            + forms.form(acao, csrf, dom, "Adicionar domínio")
+            + "<h2>Veículos</h2>"
+            + cid.ui_lista(CHAVE, csrf, "veiculos", [x for x in base["veiculos"].splitlines() if x], f"Nenhum veículo. Adicione até {MAX_VEICULOS} para acompanhar o preço na tabela Fipe.", veic)
+            + forms.form(acao, csrf, vei, "Adicionar veículo")
+            + (f'<p class="meta" role="status">{_e(est)}</p>' if est else ""))

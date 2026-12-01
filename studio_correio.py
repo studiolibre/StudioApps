@@ -462,30 +462,30 @@ def executar(c) -> dict:
 
 
 def formulario(csrf: str) -> str:
-    import studio_design as dz
+    from studiolibre_design import forms, lists
     c = cid.cfg(CHAVE)
-    acao = f"/ajustes/fontes/{CHAVE}"
+    action = f"/ajustes/fontes/{CHAVE}"
     est = cid.estado(sys.modules[__name__])
-    contas_ = [dz.item_lista(x["usuario"], detalhe=PROVEDORES[x["provedor"]][0],
-                             acoes=dz.botao_remover(acao + "/remover", csrf, {"id": x["id"]}, f'Remover a conta {x["usuario"]} e apagar a senha', f'Remover a conta {x["usuario"]}? A senha guardada também será apagada.'))
-               for x in c.get("contas", [])]
-    rotinas_ = [dz.item_lista(r["rotulo"], detalhe=f"Avisa sobre {_descrever_rotina(r)}",
-                              acoes=dz.botao_remover(acao + "/remover", csrf, {"rotina": r["id"]}, f'Remover a rotina {r["rotulo"]}', f'Remover a rotina {r["rotulo"]}?'))
+    accounts = [lists.item(x["usuario"], detail=PROVEDORES[x["provedor"]][0],
+                           actions=lists.remove_button(action + "/remover", csrf, {"id": x["id"]}, f'Remover a conta {x["usuario"]} e apagar a senha', f'Remover a conta {x["usuario"]}? A senha guardada também será apagada.'))
+                for x in c.get("contas", [])]
+    routines = [lists.item(r["rotulo"], detail=f"Avisa sobre {_descrever_rotina(r)}",
+                           actions=lists.remove_button(action + "/remover", csrf, {"rotina": r["id"]}, f'Remover a rotina {r["rotulo"]}', f'Remover a rotina {r["rotulo"]}?'))
                 for r in c.get("rotinas", [])]
-    conectar_ = (dz.selecao("cprov", "Provedor", "provedor", [(k, v[0]) for k, v in PROVEDORES.items()], alterna=True)
-                 + dz.bloco_quando("outro", dz.campo("cserv", "Servidor IMAP", "servidor"))
-                 + dz.campo("cusu", "Endereço de e-mail", "usuario", autocomplete="username")
-                 + dz.campo("csen", "Senha de aplicativo", "senha", tipo="password", autocomplete="new-password"))
-    rotina_ = (dz.selecao("crtipo", "Tipo de rotina", "rotina_tipo", list(TIPOS_ROTINA.items()), alterna=True)
-               + dz.bloco_quando(["remetente", "ambos"], dz.campo("crde", "Remetente", "rotina_de", ajuda="Endereço ou domínio, como cobranca@empresa.com.br ou empresa.com.br"))
-               + dz.bloco_quando(["palavra", "ambos"], dz.campo("crpal", "Palavra no assunto ou no texto", "rotina_palavra"))
-               + dz.campo("crnome", "Nome da rotina (opcional)", "rotina_nome"))
+    connect = (forms.select("cprov", "Provedor", "provedor", [(k, v[0]) for k, v in PROVEDORES.items()], switch=True)
+               + forms.when("outro", forms.field("cserv", "Servidor IMAP", "servidor"))
+               + forms.field("cusu", "Endereço de e-mail", "usuario", autocomplete="username")
+               + forms.field("csen", "Senha de aplicativo", "senha", kind="password", autocomplete="new-password"))
+    routine = (forms.select("crtipo", "Tipo de rotina", "rotina_tipo", list(TIPOS_ROTINA.items()), switch=True)
+               + forms.when(["remetente", "ambos"], forms.field("crde", "Remetente", "rotina_de", help="Endereço ou domínio, como cobranca@empresa.com.br ou empresa.com.br"))
+               + forms.when(["palavra", "ambos"], forms.field("crpal", "Palavra no assunto ou no texto", "rotina_palavra"))
+               + forms.field("crnome", "Nome da rotina (opcional)", "rotina_nome"))
     return (
         '<p>O Miner lê só para consultar: não marca como lido, move, apaga nem envia nada. Use uma senha de aplicativo, que você revoga no provedor quando quiser.</p>'
-        '<h2>Contas conectadas</h2>' + dz.lista_itens(contas_, "Nenhuma conta conectada. Use o formulário abaixo para conectar a primeira.")
-        + '<h2>Conectar uma conta</h2>' + dz.formulario(acao, csrf, conectar_, "Conectar conta")
-        + '<h2>Rotinas de e-mail</h2>' + dz.lista_itens(rotinas_, "Nenhuma rotina. Uma rotina avisa quando chega um e-mail de certo remetente ou com certa palavra.")
-        + '<h2>Adicionar uma rotina</h2>' + dz.formulario(acao, csrf, rotina_, "Adicionar rotina")
+        '<h2>Contas conectadas</h2>' + lists.items(accounts, "Nenhuma conta conectada. Use o formulário abaixo para conectar a primeira.")
+        + '<h2>Conectar uma conta</h2>' + forms.form(action, csrf, connect, "Conectar conta")
+        + '<h2>Rotinas de e-mail</h2>' + lists.items(routines, "Nenhuma rotina. Uma rotina avisa quando chega um e-mail de certo remetente ou com certa palavra.")
+        + '<h2>Adicionar uma rotina</h2>' + forms.form(action, csrf, routine, "Adicionar rotina")
         + (f'<p class="meta" role="status">{html.escape(str(est), quote=True)}</p>' if est else ""))
 
 

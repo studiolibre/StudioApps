@@ -55,7 +55,7 @@ def carregar_env() -> None:
 carregar_env()
 
 import studio_lab as nuvem  # noqa: E402  (login e sessões: o mesmo do painel Lab)
-import studio_design as design  # noqa: E402
+import studiolibre_design as design  # noqa: E402
 import studio_learn_dados as dados  # noqa: E402
 import studio_learn_estudo as estudo  # noqa: E402
 import studio_learn_cards as cards  # noqa: E402

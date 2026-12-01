@@ -66,7 +66,7 @@ import studio_finance_planilhas as hfp  # noqa: E402  (páginas de planilhas, in
 import studio_perguntar as perguntar  # noqa: E402
 import studio_avisos as avisos_mod  # noqa: E402  (avisos e análises ficam aqui, na aba Avisos; nunca no app Notas)
 import financas_nucleo as fn  # noqa: E402
-import studio_design as design  # noqa: E402  (padrão de interface: link lê, botão age)
+import studiolibre_design as design  # noqa: E402  (padrão de interface: link lê, botão age)
 import studio_paginacao as paginacao  # noqa: E402  (paginação em botões, igual no News e no Notas)
 import studio_continuidade  # noqa: E402
 import studio_lab as nuvem  # noqa: E402  (login, senha, código de 6 dígitos e sessões: o mesmo do painel Lab)

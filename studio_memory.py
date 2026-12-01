@@ -17,7 +17,7 @@ import studio_servico_web as web
 
 web.carregar_env("STUDIO_HUB_")
 
-import studio_design as design  # noqa: E402
+import studiolibre_design as design  # noqa: E402
 import studio_hub_notas as hub_notas  # noqa: E402
 import studio_memory_dados as dados  # noqa: E402
 import studio_paginacao as pag  # noqa: E402
