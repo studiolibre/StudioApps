@@ -23,7 +23,7 @@ AREAS = {
     "carreira": ("Carreira", ["carreira"]),
     "rotina": ("Rotina", ["email", "correio", "monitor"]),
 }
-FONTE_ROTULO = {"privacidade": "Privacidade", "justica": "Justiça", "diarios": "Diário Oficial", "legislacao": "Legislação", "licitacoes": "Licitações", "certidoes": "Certidões", "agendamentos": "Agendamentos", "email": "E-mail oficial", "correio": "Correio", "vazamentos": "Vazamentos", "patrimonio": "Patrimônio", "carreira": "Carreira", "monitor": "Monitor de páginas"}
+FONTE_ROTULO = {"privacidade": "Privacidade", "justica": "Justiça", "diarios": "Diário Oficial", "legislacao": "Legislação", "licitacoes": "Licitações", "certidoes": "Certidões", "agendamentos": "Agendamentos", "email": "E-mail oficial", "correio": "E-mails", "vazamentos": "Vazamentos", "patrimonio": "Patrimônio", "carreira": "Carreira", "monitor": "Monitor de páginas"}
 FONTE_AREA = {f: a for a, (_, fontes) in AREAS.items() for f in fontes}
 NIVEL_ROTULO = {"critico": "crítico", "alto": "alto", "medio": "médio"}
 AREA_INICIAL_PADRAO = "identidade"

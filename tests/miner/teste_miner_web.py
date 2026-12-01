@@ -147,8 +147,10 @@ confere("Consultar agora mostra o resultado", s == 303 and "Consulta concluída"
 import studio_correio as _cor
 _cor._verificar_login = lambda conta, senha: ""   # sem rede nos testes
 s, h, _ = req("GET", "/ajustes/fontes", tk)
-confere("Ajustes Fontes: lista organizada por área, uma linha por fonte, cada uma com a situação", s == 200 and all(f'href="/ajustes/fontes/{k}"' in h for k in ("correio", "mni", "vazamentos", "patrimonio", "carreira", "vagas", "monitor")) and "<h2>Cidadania</h2>" in h and "Não configurada" in h and "Consultar fontes agora" in h and "Push dos tribunais" in h and "<form" not in h.replace('<form class="acao"', "").split("Consultar fontes agora")[0].split("<h2>Identidade")[1], h[:300])
-s, h, _ = req("GET", "/ajustes/fontes/correio", tk)
+confere("Ajustes Fontes: lista organizada por área, uma linha por fonte, cada uma com a situação", s == 200 and all(f'href="/ajustes/fontes/{k}"' in h for k in ("emails", "mni", "vazamentos", "patrimonio", "carreira", "vagas", "monitor")) and "<legend>Cidadania</legend>" in h and "Não configurada" in h and "Consultar fontes agora" in h and "Push dos tribunais" in h and "<form" not in h.replace('<form class="acao"', "").split("Consultar fontes agora")[0].split("<legend>Identidade")[1], h[:300])
+s, h, _ = req("GET", "/ajustes/fontes/emails", tk)
+_s301, _, _r301 = req("GET", "/ajustes/fontes/correio", tk)
+confere("rota antiga /correio redireciona (301) para /emails", _s301 == 301 and _r301.getheader("Location", "").endswith("/ajustes/fontes/emails"), _s301)
 confere("fonte abre em página própria com Voltar para Fontes e proteção contra o ocultamento de e-mail do Cloudflare", s == 200 and "Voltar para Fontes" in h and "<!--email_off-->" in h and "<!--/email_off-->" in h and 'id="h-correio"' not in h, h[:200])
 confere("Correio: provedor e tipo de rotina em lista suspensa, campos rotulados e senha oculta", all(f'for="{i}"' in h for i in ("cprov", "cusu", "csen", "crtipo", "crde", "crpal", "crnome")) and 'name="senha" type="password"' in h and "data-alterna" in h and "data-quando" in h, h[:200])
 confere("subaba Fontes continua marcada dentro de uma fonte", 'aria-selected="true"' in h and "Fontes" in h)
@@ -163,21 +165,21 @@ s, h, _ = req("GET", "/ajustes/fontes/mni", tk)
 confere("sem senha na tela", s == 200 and "type=\"password\"" in h and "value=\"segredo" not in h)
 s, _, r = req("POST", "/ajustes/fontes/legislacao", {"csrf": csrf, "palavras": "licitação", "camara": "1"}, tk)
 confere("salvar legislação", s == 303 and r.getheader("Location") == "/ajustes/fontes/legislacao")
-s, _, r = req("POST", "/ajustes/fontes/correio", {"csrf": csrf, "provedor": "gmail", "usuario": "ana@gmail.com", "senha": "abcdefghijklmnop"}, tk)
-h = req("GET", "/ajustes/fontes/correio", tk)[1]
+s, _, r = req("POST", "/ajustes/fontes/emails", {"csrf": csrf, "provedor": "gmail", "usuario": "ana@gmail.com", "senha": "abcdefghijklmnop"}, tk)
+h = req("GET", "/ajustes/fontes/emails", tk)[1]
 confere("conectar conta mostra a conta e nunca a senha", s == 303 and "ana@gmail.com" in h and "abcdefghijklmnop" not in h and "Remover a conta ana@gmail.com" in h, h[-300:])
-s, _, r = req("POST", "/ajustes/fontes/correio", {"csrf": csrf, "rotina_tipo": "palavra", "rotina_palavra": "fatura", "rotina_nome": "Faturas"}, tk)
-h = req("GET", "/ajustes/fontes/correio", tk)[1]
+s, _, r = req("POST", "/ajustes/fontes/emails", {"csrf": csrf, "rotina_tipo": "palavra", "rotina_palavra": "fatura", "rotina_nome": "Faturas"}, tk)
+h = req("GET", "/ajustes/fontes/emails", tk)[1]
 confere("adicionar rotina por tipo aparece na lista", s == 303 and "Faturas" in h and "Remover a rotina Faturas" in h, h[-300:])
-s, _, r = req("POST", "/ajustes/fontes/correio", {"csrf": csrf, "rotina_tipo": "remetente", "rotina_de": ""}, tk)
-h = req("GET", "/ajustes/fontes/correio", tk)[1]
-s_r, h_r, _ = req("POST", "/ajustes/fontes/correio", {"csrf": csrf, "rotina_tipo": "ambos", "rotina_de": "digitado@x.com", "rotina_palavra": ""}, tk)
-h_r = req("GET", "/ajustes/fontes/correio", tk)[1]
+s, _, r = req("POST", "/ajustes/fontes/emails", {"csrf": csrf, "rotina_tipo": "remetente", "rotina_de": ""}, tk)
+h = req("GET", "/ajustes/fontes/emails", tk)[1]
+s_r, h_r, _ = req("POST", "/ajustes/fontes/emails", {"csrf": csrf, "rotina_tipo": "ambos", "rotina_de": "digitado@x.com", "rotina_palavra": ""}, tk)
+h_r = req("GET", "/ajustes/fontes/emails", tk)[1]
 confere("erro devolve o que foi digitado aos campos", 'value="digitado@x.com"' in h_r and "Informe a palavra" in h_r, h_r[-200:])
-h_r2 = req("GET", "/ajustes/fontes/correio", tk)[1]
+h_r2 = req("GET", "/ajustes/fontes/emails", tk)[1]
 confere("o rascunho vale uma vez só", 'value="digitado@x.com"' not in h_r2)
-confere("erro volta à tela de onde a ação partiu, com o aviso em região ativa", s == 303 and r.getheader("Location") == "/ajustes/fontes/correio" and 'role="alert"' in h and "Informe o remetente" in h and 'id="aviso-pagina"' in h and 'id="aviso-pagina" tabindex' not in h, (s, r.getheader("Location")))
-s, _, _ = req("POST", "/ajustes/fontes/correio/remover", {"csrf": csrf, "id": __import__("studio_correio").contas()[0]["id"]}, tk)
+confere("erro volta à tela de onde a ação partiu, com o aviso em região ativa", s == 303 and r.getheader("Location") == "/ajustes/fontes/emails" and 'role="alert"' in h and "Informe o remetente" in h and 'id="aviso-pagina"' in h and 'id="aviso-pagina" tabindex' not in h, (s, r.getheader("Location")))
+s, _, _ = req("POST", "/ajustes/fontes/emails/remover", {"csrf": csrf, "id": __import__("studio_correio").contas()[0]["id"]}, tk)
 confere("remover conta", s == 303 and not __import__("studio_correio").contas())
 s, h, _ = req("GET", "/ajustes/ajuda", tk)
 confere("Ajustes termina em Ajuda", s == 200 and "Ajuda" in h)

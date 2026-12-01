@@ -24,7 +24,8 @@ from typing import Callable
 import studio_cidadania as cid
 import studio_miner_dados as dados
 
-CHAVE, ROTULO, INTERVALO = "correio", "Correio", timedelta(hours=3)
+CHAVE, ROTULO, INTERVALO = "correio", "E-mails", timedelta(hours=3)
+ROTA = "emails"   # endereço da página em Ajustes (a chave "correio" continua só como identificador interno dos dados)
 PROVEDORES = {
     "gmail": ("Gmail", "imap.gmail.com"),
     "outlook": ("Outlook ou Hotmail", "outlook.office365.com"),
@@ -122,9 +123,9 @@ def _verificar_login(conta: dict, senha: str) -> str:
 
 
 TIPOS_ROTINA = {
-    "remetente": "E-mail de um remetente",
-    "palavra": "E-mail com uma palavra",
-    "ambos": "E-mail de um remetente com uma palavra",
+    "remetente": "Avisar quando chegar e-mail de um remetente",
+    "palavra": "Avisar quando um e-mail citar uma palavra",
+    "ambos": "Avisar quando um remetente enviar e-mail com uma palavra",
 }
 
 
@@ -470,7 +471,7 @@ def executar(c) -> dict:
 def formulario(csrf: str) -> str:
     from studiolibre_design import forms, lists
     c = cid.cfg(CHAVE)
-    action = f"/ajustes/fontes/{CHAVE}"
+    action = f"/ajustes/fontes/{ROTA}"
     est = cid.estado(sys.modules[__name__])
     accounts = [lists.item(x["usuario"], detail=PROVEDORES[x["provedor"]][0],
                            actions=lists.remove_button(action + "/remover", csrf, {"id": x["id"]}, f'Remover a conta {x["usuario"]} e apagar a senha', f'Remover a conta {x["usuario"]}? A senha guardada também será apagada.'))
@@ -482,16 +483,16 @@ def formulario(csrf: str) -> str:
                + forms.when("outro", forms.field("cserv", "Servidor IMAP", "servidor"))
                + forms.field("cusu", "Endereço de e-mail", "usuario", autocomplete="username")
                + forms.field("csen", "Senha de aplicativo", "senha", kind="password", autocomplete="new-password"))
-    routine = (forms.select("crtipo", "Tipo de rotina", "rotina_tipo", list(TIPOS_ROTINA.items()), switch=True)
+    routine = (forms.select("crtipo", "Quando você quer ser avisado", "rotina_tipo", list(TIPOS_ROTINA.items()), switch=True)
                + forms.when(["remetente", "ambos"], forms.field("crde", "Remetente", "rotina_de", help="Endereço ou domínio, como cobranca@empresa.com.br ou empresa.com.br"))
                + forms.when(["palavra", "ambos"], forms.field("crpal", "Palavra no assunto ou no texto", "rotina_palavra"))
                + forms.field("crnome", "Nome da rotina (opcional)", "rotina_nome", free=True))
     return (
         '<p>O Miner lê só para consultar: não marca como lido, move, apaga nem envia nada. Use uma senha de aplicativo, que você revoga no provedor quando quiser.</p>'
-        '<h2>Contas conectadas</h2>' + lists.items(accounts, "Nenhuma conta conectada. Use o formulário abaixo para conectar a primeira.")
+        + forms.group("Contas conectadas", lists.items(accounts, "Nenhuma conta conectada. Use o formulário abaixo para conectar a primeira."))
         + forms.form(action, csrf, connect, "Conectar conta", legend="Conectar conta")
-        + '<h2>Rotinas de e-mail</h2>' + lists.items(routines, "Nenhuma rotina. Uma rotina avisa quando chega um e-mail de certo remetente ou com certa palavra.")
-        + forms.form(action, csrf, routine, "Adicionar rotina", legend="Adicionar rotina")
+        + forms.group("Rotinas de aviso", lists.items(routines, "Nenhuma rotina ainda. Crie uma para ser avisado assim que chegar um e-mail importante, como uma cobrança, um comunicado de órgão público ou uma resposta esperada."))
+        + forms.form(action, csrf, routine, "Criar rotina", legend="Criar rotina de aviso")
         + (f'<p class="meta" role="status">{html.escape(str(est), quote=True)}</p>' if est else ""))
 
 

@@ -257,6 +257,10 @@ GRUPOS_FONTES = [
 ]
 
 
+def _rota_fonte(mod) -> str:
+    return getattr(mod, "ROTA", mod.CHAVE)
+
+
 def _situacao(mod) -> str:
     import studio_cidadania as sc
     if not sc.ligada(mod):
@@ -271,11 +275,17 @@ def aj_fontes(ctx) -> tuple:
     grupos = GRUPOS_FONTES + ([("Outras", [k for k in por_chave if k not in usadas])] if any(k not in usadas for k in por_chave) else [])
     partes = [_orientacao_push(ctx)]
     for nome, chaves in grupos:
-        itens = [design.lists.item(por_chave[k].ROTULO, status=_situacao(por_chave[k]), href=f"/ajustes/fontes/{k}") for k in chaves if k in por_chave]
+        itens = [design.lists.item(por_chave[k].ROTULO, status=_situacao(por_chave[k]), href=f"/ajustes/fontes/{_rota_fonte(por_chave[k])}") for k in chaves if k in por_chave]
         if itens:
-            partes.append(f"<h2>{e(nome)}</h2>" + design.lists.items(itens))
+            partes.append(design.forms.group(nome, design.lists.items(itens)))
     consultar = design.botao_post("/ajustes/fontes/consultar", "Consultar fontes agora", ctx.csrf, None, "Consultar agora todas as fontes do Miner")
     return "Fontes", "".join(partes) + consultar
+
+
+def _rota_chave(chave: str) -> str:
+    import studio_cidadania
+    mod = next((m for m in studio_cidadania.fontes() if m.CHAVE == chave), None)
+    return _rota_fonte(mod) if mod else chave
 
 
 def _aj_fonte(chave: str):
@@ -294,7 +304,7 @@ def _post_fonte(chave: str, acao: str):
         import studio_cidadania
         mod = next((m for m in studio_cidadania.fontes() if m.CHAVE == chave), None)
         ctx.flash("ok", getattr(mod, acao)(campos))
-        return f"/ajustes/fontes/{chave}"
+        return f"/ajustes/fontes/{_rota_chave(chave)}"
     return f
 
 
@@ -341,7 +351,7 @@ def _agendador() -> None:
 
 
 GET = {"/ajustes/perfil": aj_perfil, "/ajustes/cidadania": aj_cidadania, "/ajustes/fontes": aj_fontes,
-       **{f"/ajustes/fontes/{k}": _aj_fonte(k) for k in ("correio", "certidoes", "dou", "legislacao", "licitacoes", "diarios", "agendamentos", "mni", "vazamentos", "patrimonio", "carreira", "vagas", "monitor")}}
+       **{f"/ajustes/fontes/{_rota_chave(k)}": _aj_fonte(k) for k in ("correio", "certidoes", "dou", "legislacao", "licitacoes", "diarios", "agendamentos", "mni", "vazamentos", "patrimonio", "carreira", "vagas", "monitor")}}
 for _area in dados.AREAS:
     GET["/" + _area] = _rota_area(_area)
 for _rota in LISTAS:
@@ -349,12 +359,12 @@ for _rota in LISTAS:
 
 CFG = web.Config(
     chave="miner", nome="Miner", porta_env="STUDIO_MINER_PORT", porta=8022, hosts="miner.studiolibre.io,localhost,127.0.0.1",
-    abas=GRUPOS, ajustes=[("/ajustes/perfil", "Perfil"), ("/ajustes/cidadania", "Cidadania"), ("/ajustes/fontes", "Fontes")], get=GET,
+    aliases={"/ajustes/fontes/correio": "/ajustes/fontes/emails"}, abas=GRUPOS, ajustes=[("/ajustes/perfil", "Perfil"), ("/ajustes/cidadania", "Cidadania"), ("/ajustes/fontes", "Fontes")], get=GET,
     post={"/pendentes/aceitar": post_aceitar, "/pendentes/adiar": post_adiar, "/pendentes/ignorar": post_ignorar, "/abrir/finance": post_abrir_finance,
           "/ajustes/inicio": post_inicio, "/ajustes/cidadania": post_cidadania, "/ajustes/cidadania/consultar": post_consultar,
           "/ajustes/fontes/push": post_push, "/ajustes/fontes/consultar": post_fontes_consultar,
-          **{f"/ajustes/fontes/{k}": _post_fonte(k, "salvar") for k in ("correio", "certidoes", "dou", "legislacao", "licitacoes", "diarios", "agendamentos", "mni", "vazamentos", "patrimonio", "carreira", "vagas", "monitor")},
-          **{f"/ajustes/fontes/{k}/remover": _post_fonte(k, "remover") for k in ("correio", "certidoes", "agendamentos")}},
+          **{f"/ajustes/fontes/{_rota_chave(k)}": _post_fonte(k, "salvar") for k in ("correio", "certidoes", "dou", "legislacao", "licitacoes", "diarios", "agendamentos", "mni", "vazamentos", "patrimonio", "carreira", "vagas", "monitor")},
+          **{f"/ajustes/fontes/{_rota_chave(k)}/remover": _post_fonte(k, "remover") for k in ("correio", "certidoes", "agendamentos")}},
     sistema_perguntar=SISTEMA, contexto_perguntar=contexto_perguntar,
     dica_perguntar="Pergunte em português, por exemplo: o que há de mais urgente nesta área? qual comunicado chegou por último? O modelo descreve só o que está na tela.",
     css=CSS, erro=dados.ErroMiner, inicio=lambda ctx: "/" + dados.area_inicial(), aviso_rodape=AVISO)

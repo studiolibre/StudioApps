@@ -85,7 +85,7 @@ s, corpo, r = req("GET", "/pesquisar", cookie=tk)
 h = txt(corpo)
 csrf = re.search(r'data-csrf="([^"]+)"', h).group(1)
 confere("pesquisar: design (h1 único, pular, abas, Ajustes, Perguntar, rodapé)", s == 200 and h.count("<h1") == 1 and "Pular para o conteúdo" in h and 'aria-label="Principal"' in h
-        and ">Ajustes<" in h and 'id="perguntar-t"' in h and "Voltar</a>" in h and 'lang="pt-BR"' in h, h[:200])
+        and ">Ajustes<" in h and 'id="perguntar-t"' in h and "Voltar ao início</a>" in h and 'lang="pt-BR"' in h, h[:200])
 confere("abas: Documentos, Adicionar e Organização", all(x in h for x in ("Documentos", "Adicionar", "Organização")))
 confere("subabas do grupo", all(x in h for x in ("Pesquisar", "Recentes", "A revisar")))
 confere("CSP com nonce e sem script solto", "script-src 'nonce-" in r.getheader("Content-Security-Policy") and r.getheader("Cache-Control") == "no-store")

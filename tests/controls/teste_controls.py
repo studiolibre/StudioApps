@@ -215,7 +215,7 @@ confere("abas: tablist, tab com aria-selected, painel e atalho",
 confere("Ajustes é botão no topo e não aba", ">Ajustes</button>" in corpo and "Ajustes</a>" not in corpo.split("<main")[0])
 s_aj, c_aj, _ = req("GET", "/ajustes", cookie=token)
 confere("tela de Ajustes: sem abas de cima, sem Voltar no topo (o Voltar fica no rodapé) e as subabas Variáveis e Ajuda", s_aj == 200 and c_aj.count('role="tablist"') == 1
-        and 'aria-label="Seções dos Ajustes"' in c_aj and "Voltar ao Controls" not in c_aj and 'id="voltar-pagina"' in c_aj and 'aria-current="true">Ajustes' in c_aj and ">Ajuda</a>" in c_aj and c_aj.count("<h1") == 1)
+        and 'aria-label="Seções dos Ajustes"' in c_aj and "Voltar ao Controls" not in c_aj and 'href="#topo"' in c_aj and 'aria-current="true">Ajustes' in c_aj and ">Ajuda</a>" in c_aj and c_aj.count("<h1") == 1)
 s_ah, c_ah, _ = req("GET", "/ajuda", cookie=token)
 confere("subaba Ajuda do Controls: perguntas do Controls e caminho para o suporte, Ajustes marcado no topo",
         s_ah == 200 and "/ajuda?servico=controls" in c_ah and "Falar com o suporte" in c_ah and 'aria-current="true">Ajustes' in c_ah
@@ -292,7 +292,7 @@ _nom = [t.split(":")[0] for t in _tit]
 confere("configurações: nenhum grupo repetido e opções com explicação ligada ao campo", len(_nom) == len(set(_nom)) and 'aria-describedby="desc-' in corpo and "Porta em que o serviço escuta" in corpo, str(_nom))
 confere("configurações: cada campo tem label", corpo.count("<label") >= corpo.count('type="text"') - 1)
 confere("configurações: segredos vêm ocultos com botão Mostrar; há rodapé com Voltar e Recarregar desabilitado",
-        'type="password"' in corpo and 'data-mostrar="cfg-' in corpo and 'id="voltar-pagina" href="/" tabindex="0">Voltar<' in corpo and 'id="topo"' in corpo and "Recarregar StudioLibre</button>" in corpo and 'id="recarregar"' in corpo and " disabled>" in corpo)
+        'type="password"' in corpo and 'data-mostrar="cfg-' in corpo and 'href="#topo" tabindex="0">Voltar ao início<' in corpo and 'id="topo"' in corpo and "Recarregar StudioLibre</button>" in corpo and 'id="recarregar"' in corpo and " disabled>" in corpo)
 confere("configurações: opções com valor padrão vêm preenchidas e não há mais o botão de gravar padrões", 'value="8010"' in corpo and "Gravar valores padrão" not in corpo)
 s, corpo, _ = req("POST", "/ajustes/salvar", {"csrf": CSRF, "nome": "STUDIO_TESTE", "valor": "dois", "acao": "salvar"}, cookie=token, extra={"X-Studio-Ajax": "1"})
 confere("salvar grava no .env e diz que vale depois de reiniciar", s == 200 and json.loads(corpo)["ok"] and "STUDIO_TESTE='dois'" in hcf.ARQUIVO.read_text() and "reiniciado" in corpo, corpo)

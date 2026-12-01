@@ -8,7 +8,7 @@ Vagas para pessoas com deficiência (PcD): opcional, com ou sem termos próprios
 , da Gupy, onde cada vaga traz a marca de vaga afirmativa, e do Inclui PCD (plataforma só de vagas PcD, páginas públicas lidas até a 3ª página da busca, filtradas
 pelos termos). A Inklua monta a lista no navegador e não dá para lê-la sem rodar o site: para ela vale o alerta por e-mail.
 Alertas por e-mail: LinkedIn, Catho e outros sites não permitem leitura automática (o LinkedIn exige login e proíbe automação; a Catho bloqueia leitores automáticos).
-Para eles vale o alerta de vagas que o próprio site envia por e-mail: com o Correio conectado, o Miner lê só as mensagens de remetentes de vagas conhecidos (mais os
+Para eles vale o alerta de vagas que o próprio site envia por e-mail: com uma conta em E-mails conectada, o Miner lê só as mensagens de remetentes de vagas conhecidos (mais os
 que a pessoa acrescentar) com a autenticação confirmada pelo provedor e avisa o que chegou, sem seguir links.
 """
 import html
@@ -203,7 +203,7 @@ def executar(c) -> dict:
     return {"novos": novos, "erros": erros, "resumo": f"{len(conf.get('termos', []))} termo(s)"}
 
 
-# ---------- alertas de vagas por e-mail (Correio) ----------
+# ---------- alertas de vagas por e-mail (E-mails) ----------
 
 def _remetente_de_vagas(m, extras: list) -> bool:
     d, e = m.dominio, m.endereco
@@ -243,7 +243,7 @@ def formulario(csrf: str) -> str:
              + "<fieldset><legend>Filtros</legend>"
              + caixa("vg-r", "remoto", "Só vagas remotas (vale para a Gupy)", c.get("remoto"))
              + caixa("vg-p", "pcd", "Incluir vagas para pessoas com deficiência (PcD), também do Inclui PCD", c.get("pcd"))
-             + caixa("vg-e", "email", "Ler os alertas de vagas que chegam por e-mail (LinkedIn, Catho e outros; exige o Correio conectado)", c.get("email"))
+             + caixa("vg-e", "email", "Ler os alertas de vagas que chegam por e-mail (LinkedIn, Catho e outros; exige uma conta em E-mails)", c.get("email"))
              + "</fieldset>")
     return ('<h2 id="h-vagas">Cargos e termos</h2>'
             + cid.ui_lista(CHAVE, csrf, "termos", c.get("termos", []), f"Nenhum cargo. Adicione até {MAX_TERMOS}.")

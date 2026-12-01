@@ -302,7 +302,7 @@ with sync_playwright() as pw:
     confere("Enter no formulário envia sem recarregar, avisa e limpa os campos", espera(lambda: "salva" in pg.inner_text("#resultado-config") and pg.input_value("#nova-nome") == ""
             and pg.evaluate("window.marca") == "mesma" and "STUDIO_TESTE_NAV" in pg.evaluate("window.enviado")))
     confere("depois de salvar, Recarregar StudioLibre habilita", espera(lambda: not pg.is_disabled("#recarregar")))
-    confere("o rodapé termina com o link Voltar", pg.inner_text("#voltar-pagina") == "Voltar")
+    confere("o rodapé termina com o link Voltar ao início", pg.inner_text("a[href='#topo']") == "Voltar ao início")
     confere("sem erros de JavaScript no console", not erros, erros)
     nav.close()
 
