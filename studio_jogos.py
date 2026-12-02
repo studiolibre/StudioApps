@@ -318,17 +318,17 @@ def pg_jogo(jid: str):
     corpo = (f'<p>{e(j[3])}</p><h2>Como jogar</h2><ol>{como}</ol><h2>Jogo</h2>'
              '<noscript><p class="erro">Este jogo precisa de JavaScript ligado no navegador.</p></noscript>'
              f'<div id="jogo"{dado}></div><div id="anuncio" role="status" aria-live="polite" aria-atomic="true"></div>'
-             f'<p><a href="/categoria/{e(cat[0])}">Voltar para {e(cat[1])}</a></p>')
+             + design.botao(f"/categoria/{cat[0]}", f"Voltar para {cat[1]}"))
     return j[1], corpo, scripts_do_jogo(jid)
 
 
 def pg_entrar(erro: str = "") -> bytes:
     msg = f'<p class="erro" role="alert">{e(erro)}</p>' if erro else ""
-    corpo = (f'{msg}<form method="post" action="/entrar"><label for="senha">Senha</label>'
+    corpo = (f'{msg}<form id="f-entrar" method="post" action="/entrar"><fieldset><legend>Entrar</legend><label for="senha">Senha</label>'
              '<input id="senha" name="senha" type="password" autocomplete="current-password" required>'
              '<label for="codigo">Código de verificação de 6 dígitos</label>'
              '<input id="codigo" name="codigo" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required>'
-             '<button type="submit">Entrar</button></form>')
+             '<button type="submit">Entrar</button></fieldset></form>')
     return pagina("Entrar", corpo)
 
 
@@ -441,7 +441,7 @@ class Jogos(nuvem.ManipuladorBase):
             if rota == "/extras":
                 ro = pg_outros()
                 if not ro:
-                    self._enviar(404, pagina("Não encontrei", '<p>Não há jogos extras configurados.</p>' + design.botao("/", "Ver as categorias"), sess))
+                    self._enviar(404, pagina(*design.erro_pagina(404, "/", "Ver as categorias"), sess))
                     return
                 self._enviar(200, pagina(ro[0], ro[1], sess, scripts_=ro[2], atual="/extras"))
                 return
@@ -449,14 +449,14 @@ class Jogos(nuvem.ManipuladorBase):
             if mc:
                 rc = pg_categoria(mc.group(1))
                 if not rc:
-                    self._enviar(404, pagina("Não encontrei", '<p>Esta categoria não existe.</p>' + design.botao("/", "Ver as categorias"), sess))
+                    self._enviar(404, pagina(*design.erro_pagina(404, "/", "Ver as categorias"), sess))
                     return
                 self._enviar(200, pagina(rc[0], rc[1], sess, scripts_=rc[2], atual=f"/categoria/{POR_CATEGORIA[mc.group(1)][0]}"))
                 return
             m = re.fullmatch(r"/jogo/([a-z0-9]+)", rota)
             r = pg_jogo(m.group(1)) if m else None
             if not r:
-                self._enviar(404, pagina("Não encontrei", '<p>Este jogo não existe.</p>' + design.botao("/", "Ver todos os jogos"), sess))
+                self._enviar(404, pagina(*design.erro_pagina(404, "/", "Ver todos os jogos"), sess))
                 return
             self._enviar(200, pagina(r[0], r[1], sess, scripts_=r[2], atual=aba_do_jogo(m.group(1))))
         except Exception as ex:  # noqa: BLE001

@@ -4,6 +4,7 @@ Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recur
 
 ## 2026-12-02
 
+- Games: a entrada é um formulário com grupo e legenda, as páginas inexistentes usam a página de erro padrão e Voltar para a categoria é botão.
 - News: o estado das fontes deixou de mostrar comando de terminal e a lista de fontes lidas vazia diz o que fazer a seguir.
 - Learn: listas vazias (pastas, estudos, lições e documentos) dizem o que fazer a seguir, e as mensagens sobre áudio não trazem mais comando de terminal.
 - App do Mac: scripts para assinar com Developer ID, gerar o instalador .pkg (Intel e Apple Silicon), notarizar e grampear o ticket (`scripts/distribuir_app_mac.sh`), guardar as credenciais de notarização no chaveiro (`scripts/preparar_assinatura_mac.sh`) e criar os pedidos de certificado (`scripts/criar_certificado_mac.sh`).

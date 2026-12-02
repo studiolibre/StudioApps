@@ -93,7 +93,7 @@ import re as _re_n
 confere("política de conteúdo só deixa script do próprio site e o das abas (com nonce)", _re_n.search(r"script-src 'nonce-[A-Za-z0-9_-]+' 'self'", csp) and "default-src 'none'" in csp and "connect-src 'self'" in csp and "unsafe-eval" not in csp, csp)
 st_j, corpo_j, cab_j = pedir("/jogo/vilarejo", ck)
 confere("página de jogo: aba da categoria aberta, trocar de aba carrega a página inteira, volta para a categoria e conexão da página fechada",
-        'href="/categoria/acao" aria-selected="true"' in corpo_j and corpo_j.count(" data-completa>") == 5 and 'href="/categoria/acao">Voltar para Ação' in corpo_j
+        'href="/categoria/acao" aria-selected="true"' in corpo_j and corpo_j.count(" data-completa>") == 5 and 'action="/categoria/acao"><button type="submit">Voltar para Ação' in corpo_j
         and "connect-src 'none'" in cab_j.get("Content-Security-Policy", ""), (st_j, cab_j.get("Content-Security-Policy")))
 confere("abas, atalho Option+Shift+1, voltar ao topo e tema de rodapé no Games", 'role="tablist"' in corpo and 'id="topo"' in corpo and 'href="#topo"' in corpo and "<nav aria-label=\"Principal\"><ul>" not in corpo)
 confere("sem script embutido no HTML", "<script>" not in corpo and "onclick" not in corpo.lower())
