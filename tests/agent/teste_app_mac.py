@@ -77,5 +77,6 @@ confere("script: assinatura local (ad hoc), sem conta paga", "codesign --force -
 confere("script: só roda no Mac e avisa se falta o compilador", 'uname' in sh and "xcode-select --install" in sh)
 confere("script: mexe só em ~/Applications e no próprio LaunchAgent", "rm -f \"$AGENTE\"" in sh and sh.count("rm -rf") == 1 and 'rm -rf "$ANTIGO_APP"' in sh and "sudo" not in sh)
 
+confere("update: avisa que o instalador assinado não é atualizado sozinho", "scripts/distribuir_app_mac.sh" in (AQUI / "studio.zsh").read_text(encoding="utf-8"))
 print("\nFALHAS: %d" % falhas if falhas else "\nTudo certo.")
 sys.exit(1 if falhas else 0)

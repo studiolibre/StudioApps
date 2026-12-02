@@ -554,6 +554,7 @@ studio() {
         if [ "$forcar_app" = 1 ] || git -C "$STUDIO_DIR" diff --name-only "$antes" HEAD -- macapp scripts/construir_app_mac.sh | grep -q .; then
           echo "Compilando o app StudioLibre..."
           _studio_sh scripts/construir_app_mac.sh || echo "Não consegui compilar o app. Rode depois: studio app"
+          echo "O app mudou. O instalador assinado e notarizado (.pkg) não é atualizado sozinho: para distribuí-lo, rode bash scripts/distribuir_app_mac.sh."
         fi
       else
         echo "Pronto. Se mudou código de serviço: studio restart. Se mudou fluxo do n8n: studio flows."
