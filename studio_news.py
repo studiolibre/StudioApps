@@ -1076,12 +1076,12 @@ def pg_estado() -> str:
         partes.append(f"<li>Cloudflare: reserva de resumos {'ligada' if RESERVA_LIGADA else 'desligada'} (usada {_uso_cf['reserva_total']} vez(es) desde que o serviço subiu, limite de {RESERVA_POR_DIA} por dia); "
                       f"leitura de páginas com navegador usada {_uso_cf['render_total']} vez(es), limite de {RENDER_POR_DIA} por dia.</li>")
     else:
-        partes.append("<li>Cloudflare: sem chave. Rode python3 cloudflare_chave.py para ligar a reserva de resumos e a leitura de páginas com navegador.</li>")
+        partes.append("<li>Cloudflare: não conectada. A reserva de resumos e a leitura de páginas com navegador ficam desligadas.</li>")
     if ESTADO["erro_ia"]:
         partes.append(f'<li class="falha">IA: {e(ESTADO["erro_ia"])}</li>')
     partes.append("</ul><h2>Fontes</h2><ul>")
     if not ESTADO["fontes"]:
-        partes.append("<li>Nenhuma fonte lida ainda.</li>")
+        partes.append("<li>Nenhuma fonte lida ainda. A primeira leitura acontece na próxima atualização; para acrescentar fontes, use Ajustes, subaba Fontes.</li>")
     for nome, f in sorted(ESTADO["fontes"].items()):
         hora = local(f["quando"], "%H:%M") if f.get("quando") else "?"
         if f.get("ok"):
