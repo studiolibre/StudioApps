@@ -148,7 +148,9 @@ _studio_short() {  # opções curtas de cada comando -> opção longa em inglês
   printf '%s\n' "-h=--help"
 }
 
-_studio_ajuda_arquivo() { echo "$STUDIO_DIR/guides/studio_ajuda.txt"; }
+_studio_guias() { echo "${STUDIO_PRIVADO_DIR:-$STUDIO_DIR/../StudioPrivate}/guides"; }   # guias do dono: ficam no repositório privado, ao lado deste
+
+_studio_ajuda_arquivo() { echo "$(_studio_guias)/studio_ajuda.txt"; }
 
 _studio_overview() {  # lista os comandos, um por linha
   echo "Uso: studio COMANDO [--opção ...]. Para as variações de um comando: studio COMANDO --help (ou -h)."
@@ -165,7 +167,7 @@ _studio_usage() {  # ajuda de um comando só
 }
 
 _studio_doc() {  # o Safari recusa file:// fora da área permitida; por isso o documento é servido por um servidor local mínimo (só 127.0.0.1). Usa a primeira porta que já serve o documento ou que esteja livre (a 8099 pode estar com outro programa ou com um servidor de uma pasta antiga)
-  local dir="$STUDIO_DIR/guides" porta url
+  local dir; dir="$(_studio_guias)"; local porta url
   if [ ! -f "$dir/catalogo_comandos.html" ]; then echo "Não achei $dir/catalogo_comandos.html. Rode: studio docs"; return 1; fi
   local py; py="$(command -v python3)"
   for porta in 8099 8098 8097 8096 8095; do
@@ -558,7 +560,9 @@ studio() {
       fi ;;
     docs)
       case "$1" in
-        "") _studio_py gerar_docs.py ;;
+        "") local priv="${STUDIO_PRIVADO_DIR:-$STUDIO_DIR/../StudioPrivate}"
+           [ -f "$priv/ferramentas/gerar_docs.py" ] || { echo "Repositório privado não encontrado ao lado do projeto (StudioPrivate)."; return 1; }
+           _studio_py "$priv/ferramentas/gerar_docs.py" ;;
         --brand) _studio_py gerar_marca_png.py ;;
         *) echo "Use: studio docs [--brand]"; return 1 ;;
       esac ;;

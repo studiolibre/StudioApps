@@ -56,3 +56,6 @@ amostras_bancos/
 /paperless/export/
 
 .wrangler/
+
+.claude
+.privado/

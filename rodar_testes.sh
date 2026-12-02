@@ -14,6 +14,13 @@
 #   -n, --lines N    linhas finais da saída de cada falha (padrão 40; 0 mostra tudo)
 # Alguns testes (test_mcp.py, test_models_tools.py) precisam dos serviços no ar; os demais não usam rede.
 cd "$(dirname "$0")" || exit 1
+# O módulo de interface fica no repositório privado (StudioPrivate, ao lado deste); os testes rodam numa cópia, então o caminho vai por variável.
+if [ -z "${STUDIO_PRIVADO:-}" ]; then
+  for d in ../StudioPrivate ../studioprivate; do
+    [ -f "$d/pacote/studiolibre_design.py" ] && STUDIO_PRIVADO="$(cd "$d" && pwd)" && break
+  done
+fi
+export STUDIO_PRIVADO
 PY="${PYTHON:-}"
 [ -z "$PY" ] && [ -x venv/bin/python ] && PY="venv/bin/python"   # o mesmo Python dos serviços, com as dependências instaladas
 [ -z "$PY" ] && PY="python3"
@@ -67,6 +74,7 @@ for v in PLAYWRIGHT_BROWSERS_PATH XDG_CACHE_HOME HOME PATH LANG LC_ALL TZ TMPDIR
   [ -n "${!v:-}" ] && AMBIENTE+=("$v=${!v}")
 done
 AMBIENTE+=("PATH=$FALSOS:$PATH")
+[ -n "${STUDIO_PRIVADO:-}" ] && AMBIENTE+=("STUDIO_PRIVADO=$STUDIO_PRIVADO")   # onde está o módulo de interface (repositório privado)
 if [ "$VIVO" = 1 ]; then   # testes ao vivo: usam a rede (e o proxy do ambiente, se houver)
   for v in HTTP_PROXY HTTPS_PROXY ALL_PROXY NO_PROXY http_proxy https_proxy all_proxy no_proxy; do [ -n "${!v:-}" ] && AMBIENTE+=("$v=${!v}"); done
 else   # sem rede: qualquer acesso externo que o teste esqueça de simular falha na hora (só 127.0.0.1 e localhost funcionam)

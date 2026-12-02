@@ -29,7 +29,7 @@ INFO = {
                  "Abra o painel para ver o dia, as anomalias e as tendências.",
                  "Para conferir se os dados estão chegando, veja o estado da integração em Integrações, no Account."],
         "so_dono": True,
-        "multiusuario": "Hoje o serviço é usado apenas pelo dono. Uma versão para outras pessoas está prevista no roadmap: cada uma conectará os próprios serviços de saúde, com os dados guardados separadamente.",
+        "multiusuario": "Hoje o serviço é usado apenas pelo dono. Os dados dos serviços de saúde de cada pessoa ficam guardados separadamente.",
     },
     "learn": {
         "oque": "Plataforma de estudos: pastas de material com categoria (aleatório ou sequencial) e tipo (idiomas, programação, filosofia, medicina e outros), e importação de documentos.",
@@ -71,7 +71,7 @@ INFO = {
                  "Abra o serviço para ver gastos por categoria, tendências, boletos e investimentos.",
                  "Os dados ficam no ambiente do StudioLibre; cópias cifradas podem ser mantidas na nuvem da Cloudflare, conforme a Política de Privacidade."],
         "so_dono": True,
-        "multiusuario": "Hoje o serviço é usado apenas pelo dono. Uma versão para outras pessoas está prevista no roadmap: cada uma conectará as próprias contas bancárias, com os dados guardados separadamente.",
+        "multiusuario": "Hoje o serviço é usado apenas pelo dono. Os dados das contas bancárias de cada pessoa ficam guardados separadamente.",
     },
     "controls": {
         "oque": "Central de controle do StudioLibre: Terminal no navegador, serviços ligados e desligados, usuários e acessos, ajustes do .env e manutenção.",

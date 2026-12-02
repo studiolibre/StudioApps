@@ -206,16 +206,10 @@ Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recur
 - Nada muda nos dados: calendário, listas de Lembretes, pastas do Notas, variáveis do .env, módulos e pastas do Mac seguem com os nomes atuais. O plano das próximas etapas está em guides/renomeacao_studio.txt.
 - O teste do comando passou a conferir o apelido heimdall e aceitar os nomes antigos library e cloud.
 
-## 2026-11-26 - Repositório na organização StudioLibre e plano de renomeação
-- O repositório agora está em studiolibre/heimdall-ai: README, guia de publicação das páginas e gerador do site usam o novo endereço, e o site foi regenerado.
-- Nomes decididos: StudioLibre (empresa); Studio Health, Studio Finance, Studio Games e Studio Memory (apps e telas); comando `studio`; variáveis STUDIO_. O plano em fases está em guides/renomeacao_studio.txt; nada muda ainda no comando nem nas variáveis atuais.
-
 ## 2026-11-26 - Nome StudioLibre no site e domínio studiolibre.io
 - A página Marca do site ganhou a seção "O nome StudioLibre": o significado das duas metades (studio e libre), cinco princípios que o projeto já segue (acessível desde o começo, aberto e documentado, dados de quem os tem, IA que descreve e a pessoa decide, para qualquer sistema), o modelo de nome dos aplicativos (StudioLibre Memory, Health, Finance, Games) e os endereços. A página inicial ganhou um bloco curto que leva a essa seção.
-- Decisão: studiolibre.io é o domínio de todo o projeto e studiolibre.app fica reservado para os aplicativos. Os dois já estão registrados. Os endereços atuais (studiolibre.io) continuam valendo; a troca acontece em etapa própria, com redirecionamento 301 dos antigos para os novos (veja o ROADMAP).
 - Novo papel do time, `marca` (nome, logotipo, paleta e tom de voz), acionado pelo /time quando a demanda mexe na identidade. Regra "Nome e marca" no CLAUDE.md: logotipo e cores só mudam depois da análise do UX e da marca e da decisão do usuário, nunca junto com a troca de domínio.
 - Novo guia guides/marca_studiolibre.txt: visão do UX e da marca sobre trocar logotipo e cores (três direções de símbolo descritas em palavras, paleta, tom de voz, nome do app de saúde), opções para o repositório no GitHub (recomendado: organização StudioLibre com transferência do repositório atual) e a ordem proposta das etapas.
-- O nome foi registrado no README, no CLAUDE.md, no ROADMAP e no contexto do projeto. Nada mudou nas telas, no logotipo nem nas cores.
 - Não testado: a leitura da nova seção com VoiceOver no Safari.
 
 ## 2026-11-26 - O Library passa a se chamar Memory
@@ -262,7 +256,6 @@ Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recur
 - Library: lê o texto de PDF, DOCX, TXT, MD e CSV e, com o Tesseract instalado, de fotos e PDFs escaneados (OCR). A busca ignora acentos e maiúsculas. Tipo, data, emissor e etiquetas são sugeridos por regras e pelo modelo leve (validados) e o documento fica em A revisar até a pessoa confirmar. O mesmo arquivo não entra duas vezes e excluir manda para a lixeira.
 - Os dois serviços usam a nova base web (studio_servico_web.py), têm o campo Perguntar, dados por pessoa, interruptores HEIMDALL_TRADING e HEIMDALL_LIBRARY (desligados por padrão), comandos heimdall trading e heimdall library, perguntas frequentes na Ajuda e entrada no menu Conta.
 - Trading: a fonte padrão das cotações passou a ser a real (B3, pela brapi); HEIMDALL_TRADING_FONTE=simulada ou manual muda o padrão, e Ajustes troca por pessoa. Os endereços trading e library foram acrescentados ao túnel, ao DNS e ao Cloudflare Access.
-- Os bancos library.db e trading.db entram na cópia diária. Os arquivos originais do Library (pasta library/) ainda não entram: registrado no ROADMAP.
 
 ## 2026-11-25 - No máximo 5 posições de abas, nomes de uma palavra e Games em 5 categorias
 - Regra do StudioLibre Design: no máximo 5 posições de abas por serviço, para uma leitura mais clara e para telas menores dos apps móveis. Com mais de 5 itens, o design mostra 4 abas e o menu Mais na quinta posição, então nunca passa de 5. Os atalhos Option+Shift+1 a 5 abrem as abas.
@@ -297,24 +290,16 @@ Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recur
 - O aviso de falha (Bark) diz só "banco de uma pessoa", sem o identificador. Pessoa que ainda não tem cópia não gera falha na verificação de domingo, e a data do último sucesso segue a cópia do banco do dono.
 - Funciona em macOS, Linux e Windows (python3 studio_backup.py fazer | verificar | listar | restaurar).
 
-## 2026-11-25 - Roadmap revisado pelo PO
-- O roadmap foi conferido com o código e reordenado. Saíram itens já entregues (Termos de Uso e Política de Privacidade publicados; site de Saúde lendo o banco de cada pessoa) e a pesquisa de lojas alternativas para o iPhone, encerrada porque não resolve o custo.
-- Continuidade aparece como implantada (desde 23/11/2026), com o teste de queda real como próximo passo; o servidor próprio está na fase 0, com conta na Locaweb e chamado aberto.
-- Itens juntados: comunicação profissional e Ajuda nos Ajustes entram na revisão de navegação; a fase 2 da migração para a Cloudflare (arquivos no R2) e o chat na nuvem entram nas fases do servidor próprio; a política de dados para clientes entra em Health e Finance para várias pessoas.
-- Prioridades escolhidas pelo usuário: dados por pessoa, exames no relatório da semana, revisão de navegação dos demais serviços e apps da Apple (app do Mac assinado e notarizado, depois o app do iPhone). Servidor, continuidade, validação do chat e respostas pendentes (Open Finance, nome do produto) passam para a etapa A seguir.
-
 ## 2026-11-25 - Contexto do projeto para quem desenvolve
 - Novo guides/contexto_projeto.txt, com o resumo do que foi implementado, debatido e decidido entre 11 e 25/11/2026 (arquitetura, Open WebUI enxuto e chat próprio, servidor e hospedagem, Open Finance e tarefas agendadas, estilo e conceito, time de skills, marca e pendências). O CLAUDE.md manda lê-lo antes de planejar.
 
 ## 2026-11-25 - Time de desenvolvimento com skills
-- Cinco papéis em `.claude/skills/` (PO, tech lead, UX, QA funcional e QA de acessibilidade) e o comando `/time` para acioná-los conforme a demanda. Regras no CLAUDE.md. O PO cuida do backlog (o ROADMAP): compara cada demanda com o que existe, alerta prioridades e propõe a ordem; `/time --backlog` pede só essa análise.
 
 ## 2026-11-25 - Health mais enxuto, Resumo por período e Guia de comandos
 - Resumo agora segue o tempo, sem repetir conceitos: Hoje (abre com "Precisa da sua atenção"), Dia a dia, Semana e Tendências. A antiga página Panorama virou Hoje e as Tendências ganharam página própria. O endereço /hoje continua e leva à página Hoje.
 - Telas sem repetição: o aviso de que o painel não substitui um profissional de saúde aparece uma só vez por página, no rodapé; as frases "não é diagnóstico" dos relatórios e os textos explicativos de Perfil e Sugestões saíram; as telas não mostram mais comandos.
 - Abas de todos os serviços: sem descrição lida pelo leitor de tela e sem o aviso falado "<nome> aberta" ao abrir uma aba. Os atalhos (Option+Shift+número) continuam e estão na Ajuda; o aviso deles saiu da visão geral do Controls.
 - Nova seção na Ajuda e suporte: Guia de comandos, com como abrir o terminal no macOS, Linux e Windows, a tabela de comandos do Health (comando heimdall no macOS e Python no Linux e no Windows) e o que fazer no iPhone e no Android. Teste confere que toda opção da tabela existe nos scripts.
-- Regra de vários sistemas (Windows, macOS, iPhone e Android) no CLAUDE.md e no ROADMAP, inclusive para os apps futuros.
 
 ## 2026-11-25 - Health: portal de saúde com abas por assunto
 - O painel foi reorganizado em quatro abas, cada uma com um nome que agrupa o assunto, e subabas que nunca repetem o nome da aba: Resumo (Hoje, Dia a dia, Semana, Tendências), Medidas (Sono, Recuperação, Atividade, Treinos, Coração e ECG, Sintomas, humor e medicamentos), Prontuário (Exames, Documentos recebidos, Receitas e encaminhamentos, Atestados e laudos, Consultas e pedidos) e Acompanhamento (Sugestões, Anomalias, Avisos). Perfil de saúde e Estado dos dados passaram para o botão Ajustes, no topo, como nos outros serviços.
@@ -399,15 +384,6 @@ Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recur
 - Variáveis aceitas por heimdall env --set: HEIMDALL_SUPORTE_EMAIL, HEIMDALL_SUPORTE_DE, HEIMDALL_SUPORTE_PARA e HEIMDALL_POLITICA_APROVADA.
 - Testes: tests/account/teste_ajuda.py (novo: conteúdo, validação, protocolo, limite, envio simulado, rotas, CSRF e rodapé de todos os serviços); tests/design/teste_abas_tab.py atualizado para a nova ordem do Tab. Não testado: o envio real pelo Cloudflare Email Sending (depende de ativar o domínio), a leitura das páginas com o VoiceOver e o rodapé dentro do app do Mac.
 
-## 2026-11-24 - Roadmap conferido com o que já existe
-- Saíram do roadmap por já estarem prontos: o Learn (fases de 1 a 5, com dados por convidado) e o Notion como destino opcional das notas. Atualizados: Perguntas ao banco pelo chat (ferramentas e 8 modelos criados por heimdall chat --import; falta validar com perguntas reais), migração para a Cloudflare (fase 1 com o LiteLLM já ligada; fase 2 só com a cópia cifrada dos bancos), app do Mac (versão em uso; falta o .pkg e a notarização), continuidade (primeira versão no código, sem implantar), glicemia (regras já existem; falta o dado) e a regra antiga de que saúde e finanças não saem do Mac, que foi abandonada em 21/11/2026.
-- Novo item: dados separados por pessoa nos demais serviços (Notes, News, Games, Chat, site de Saúde e backup de db/pessoas).
-- Não conferido no Mac: o estado real dos modelos do Open WebUI e do app compilado; a conferência foi pelo código e pelo CHANGELOG.
-
-## 2026-11-24 - Plano de migração para servidor
-- Novo guides/migracao_servidor.txt: plano em fases (0 a 7) para hospedar o StudioLibre em uma VPS no Brasil, com o servidor como fonte dos dados, o Mac como ponte dos apps da Apple, embeddings na Cloudflare (bge-m3 no Workers AI, a validar), Workers VPC beta como rede privada entre os Workers e o servidor, e chat próprio no lugar do Open WebUI. Cada fase tem interruptor no .env, cópia de volta no Mac e custo conferido contra o teto de US$ 15 da Cloudflare; a VPS entra como item novo de custo. Ainda não implementado.
-- Não testado: contrato e Docker na Locaweb, Workers VPC com a VPS e embeddings no caminho /compat do AI Gateway.
-
 ## 2026-11-24 - Open WebUI em modo enxuto
 - O Open WebUI sobe sem Notas, Automações, geração de imagem, execução de código, interpretador de código, voz local (a ditagem passa a usar a do navegador), títulos automáticos das conversas, etiquetas, sugestões de continuação e autocompletar. Isso poupa memória e evita chamadas de modelo em segundo plano; o chat, a troca de modelo e as ferramentas seguem iguais. HEIMDALL_WEBUI_ENXUTO=0 no .env devolve o comportamento anterior; HEIMDALL_WEBUI_TITULOS=1 mantém só os títulos automáticos.
 - Opcional: HEIMDALL_WEBUI_EMBEDDING=ollama manda os embeddings dos documentos ao Ollama do Mac (poupa cerca de 500 MB); exige ollama pull nomic-embed-text (ou o modelo de HEIMDALL_WEBUI_EMBEDDING_MODELO) e reindexar os documentos já enviados. Fica desligado por padrão.
@@ -458,9 +434,6 @@ Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recur
 ## 2026-11-23 - Limites de gasto da Cloudflare
 - Novo scripts/limites_gasto_cloudflare.sh: cria as políticas de gasto (bloqueio de uso em Workers até US$ 10 e Durable Objects até US$ 5, mais avisos por e-mail na metade) lendo o token do .env; --ver só lista. Exige token com permissão Faturamento (edição). Antes de ligar a fase de continuidade.
 
-## 2026-11-23 - Plano de continuidade na nuvem
-- Novo guides/continuidade_nuvem.txt: plano para os serviços e fluxos continuarem na nuvem quando o Mac cai, com Worker de entrada, Cloudflare Containers que só ligam na queda, cópias cifradas no R2 e Workflows, fases com interruptor e custo estimado dentro do teto de US$ 15. Ainda não implementado.
-
 ## 2026-11-23 - Ajustes em Learn e Controls, Conta antes de Ajustes e página inicial na primeira aba
 - Ajustes passou a botão no topo também no Learn e no Controls (no Controls saiu das abas: 6 abas, Option+Shift+6 é Manutenção). Na ordem do Tab e da leitura, o menu Conta vem primeiro e o botão Ajustes depois; visualmente Conta à esquerda e Ajustes à direita.
 - Finance: a página inicial (/) agora abre a primeira aba, Extratos (Transações); o Resumo passou para /resumo (Tendências > Resumo).
@@ -481,9 +454,6 @@ Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recur
 - Games: a barra de uma aba só (Categorias) acabou. Cada categoria virou uma aba, em ordem alfabética e em duas linhas (7 abas = 4 + 3), com Option+Shift+1 a 7; a aba Outros jogos aparece só quando há jogos de terceiros no .env (8 abas = 4 + 4). A página inicial é a primeira aba, com a apresentação do site. Dentro de um jogo, a aba da categoria dele fica marcada, o link de volta leva à categoria e trocar de aba carrega a página inteira (o jogo tem teclas e sons próprios). Trocar de aba entre categorias não recarrega; a página do jogo continua sem permissão de conexão.
 - Todos os sites com abas: o Tab que saía da aba voltava ao menu Conta, sem alcançar o conteúdo nem o Voltar para o topo, porque o painel de conteúdo não era parada do Tab e, em navegador que pula links (o Safari, por padrão), a aba era a última parada. Agora o painel da aba aberta tem tabindex 0 (padrão ARIA das abas) e o link Voltar para o topo também; aba, painel e resumo do menu ganharam contorno de foco. O percurso é: aba, painel, os controles do conteúdo, Voltar para o topo e fim da página.
 - Testes: tests/design/teste_abas_tab.py (ordem do Tab no Chrome, inclusive simulando links fora do Tab) e tests/games/teste_jogos_abas.py (abas do Games no navegador); teste_jogos.py atualizado. Não foi testado no Safari com VoiceOver; o Chrome reproduz o percurso, mas o comportamento de links no Tab do Safari foi simulado.
-
-## 2026-11-23 - Plano da fintech por parceria
-- Novo guides/fintech_plano.txt: plano para transformar o Finance em produto sem abrir instituição autorizada (custo alto): ser entidade parceira de uma instituição receptora do Open Finance, com as regras da Resolução Conjunta nº 21/2026, 27 perguntas para receptores e agregadores, perguntas para um escritório regulatório, cinco fases com critério de saída, riscos e o que não foi confirmado. Só o plano; nada foi construído.
 
 ## 2026-11-23 - Vilarejo Sitiado (jogo de tiro e exploração)
 - Ajuste no mesmo dia: X e C têm funções separadas (X pega, abre e sobe; C usa o kit médico), o R deixou de ser estado (só E), você começa com 6 balas de reserva em vez de 12 e há munição em sete lugares (casa, plantação, rua, igreja, hospital, delegacia e prefeitura), o que obriga a explorar.
@@ -545,9 +515,6 @@ Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recur
 - Learn: cada convidado tem a sua pasta em db/pessoas/<id>/ com o próprio banco, o próprio material (fora do knowledge/ do dono, então a busca nos documentos não o enxerga), áudios, agenda, cards, lições, progresso e ajustes. A agenda percorre o dono e cada pessoa; só o dono recebe aviso no Mac e no iPhone (convidados veem os cards na aba Cards). Tarefas em segundo plano (perguntas, lições, correções) trabalham com os dados de quem pediu.
 - Sessões antigas de convidado, sem a pessoa dentro, são mandadas entrar de novo pelo Access. HEIMDALL_PESSOAS=0 devolve o comportamento anterior (todos usam os dados do dono); heimdall env --set HEIMDALL_PESSOAS 0 ou 1.
 - Os outros serviços (Cloud, Notes, News, Games e o Chat) já sabem quem é a pessoa, mas ainda guardam os dados juntos: entram nas próximas fases do plano.
-
-## 2026-11-23 - Plano de dados separados por pessoa
-- Novo guides/dados_por_pessoa_plano.txt: desenho para que cada pessoa tenha os seus dados separados dos do dono em todos os serviços (uma pasta por pessoa, com um banco por serviço, e um módulo único que escolhe o caminho). Só o plano; nada foi construído.
 
 ## 2026-11-23 - Learn: aba Ajustes
 - Nova aba Ajustes no Learn: pausar ou ligar a agenda de cards e lições e os avisos (vale na hora, sem reiniciar; HEIMDALL_LEARN_AGENDA=0 e HEIMDALL_LEARN_NOTIFICAR=0 no .env continuam mandando), e, para cada pasta, cards por dia, lições por dia e horário. Atalhos para Novo estudo e para os tipos.
@@ -694,7 +661,6 @@ Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recur
 - Cada pessoa tem o seu banco de saúde: banco/pessoas/<nome>/heimdall.db (pasta só do dono do Mac, com cópia diária própria). O banco do dono continua onde sempre esteve. heimdall mailbox pull agora importa a saúde de todas as pessoas, cada uma no seu banco; antes só a do dono entrava e as outras ficavam na cópia local.
 - Correção: o caminho da caixa importava só treinos, ECG, frequência por hora e eventos; passos, sono, energia, frequência em repouso, HRV, oxigênio e as demais métricas diárias só eram tratadas pelo n8n. Agora a caixa também grava essas métricas (studio_saude_diaria.py). Quem manda direto ao n8n continua como antes; o resumo diário das 5h50 do n8n segue usando só o que o n8n recebeu.
 - Conversor do Atalho do iPhone (studio_atalhos.py): amostras no formato versão 1 viram o formato do Health Auto Export. O Atalho deve mandar dias inteiros; os totais do dia são refeitos a cada envio, então enviar a mesma janela duas vezes não duplica.
-- Ainda falta: o site de Saúde ler o banco da pessoa que entrou (hoje só mostra o do dono), por isso só o dono ativa a Saúde na página Integrações; e o Atalho em si (a geração automática do arquivo não foi feita, ver ROADMAP). O backup diário ainda não inclui banco/pessoas.
 
 ## 2026-11-21 - Integrações na Conta e endereço do Health Auto Export na caixa
 - A página Account ganhou "Integrações" (account.studiolibre.io/integracoes, também no link de navegação do alto): um bloco por integração, com o estado e o que fazer. A Saúde já funciona: o botão "Ativar a Saúde" gera o token da pessoa, mostra-o uma vez num campo somente leitura, com o endereço e o passo a passo para o app Health Auto Export do iPhone; "Trocar o token" invalida o anterior e "Desativar a Saúde" o revoga. Por enquanto só o dono ativa (os dados dele entram no banco de saúde pelo heimdall mailbox pull); para convidados a página explica que falta o armazenamento por pessoa. Notas, Lembretes e Calendário (conta Apple ou Google) aparecem como "em preparação". Android: Calendário e Tarefas pela conta Google quando prontos; Saúde do Android precisa de app próprio, ainda não existe.
@@ -820,11 +786,6 @@ Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recur
 
 ## 2026-11-20 - Aviso: webhook de saúde precisa de desvio no Access
 - Com o Access em flows.studiolibre.io, o webhook de saúde (/webhook/heimdall-saude, usado pelo Health Auto Export e pelo Worker heimdall-saude-caixa) precisa de um aplicativo do Access só para esse caminho, com política Bypass. Está em LEIAME_login_sem_senha.txt. Os outros webhooks do n8n são chamados só localmente (localhost:5678) e não são afetados.
-
-## 2026-11-20 - Chat, n8n e Kuma atrás do Access; roadmap
-- Cloudflare Access ligado (pelo conector, a pedido) em chat.studiolibre.io, flows.studiolibre.io e status.studiolibre.io: login só da Microsoft, direto, só o e-mail do dono e Authenticator (MFA) exigido. O Controls lê o Kuma pelo endereço local, então não é afetado. Quem entrava no chat com conta do Open WebUI passa a precisar estar na lista da aba Usuários.
-- A aba Usuários reconhece aplicativos do Access que cobrem vários endereços (como o "Heimdall - Pessoal") e não os altera: uma política por serviço abriria todos os endereços dele. Aplicativos só de caminho (o desvio do RSS) não contam como cobertura. Sessão dos aplicativos novos: 8 h.
-- Roadmap: Notion no lugar de Notes e Lembretes; Health e Finance para várias pessoas.
 
 ## 2026-11-20 - Usuários: Authenticator obrigatório, Microsoft como login padrão e AUD automático
 - As políticas criadas pela aba Usuários exigem o Authenticator (regra de método de autenticação "mfa"; HEIMDALL_CLOUDFLARE_ACCESS_MFA=0 desliga). Os aplicativos novos aceitam só o login da Microsoft, direto, descoberto sozinho se a conta tem um só (ou HEIMDALL_CLOUDFLARE_ACCESS_IDP).
@@ -1399,7 +1360,6 @@ Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recur
 - Nova página Saúde: de onde vêm os dados (importação e Health Auto Export), análises, páginas do painel, relatório semanal, privacidade e solução de problemas.
 - Início com os acessos de Notas, News e Saúde; mapa da arquitetura com o caminho dos dados de saúde, o banco pessoal e os painéis web, mais um texto que o descreve.
 - Comandos de saúde, fila do News e voz na página Comandos; scripts de voz, importação e testes na lista de scripts; Notas e News descrevem a paginação em botões e os títulos inteiros.
-- O painel de saúde saiu do Roadmap, por já estar pronto.
 
 ## 2026-11-13 - Painéis com a marca do StudioLibre
 - Cloud, Notas, News e Saúde passaram a usar a paleta da marca em um só lugar (o estilo compartilhado em heimdall_cloud.py): Papel (#f3f6fc) e Tinta (#0c1530) no tema claro, Noite (#080d1f) e Névoa (#e9effc) no escuro, azul da ponte nos links, campos e blocos de leitura sobre a superfície da marca. O Ouro do olhar marca só a página atual do menu e o botão de página selecionado (sublinhado e barra), nunca texto.
@@ -1636,7 +1596,6 @@ Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recur
 - Novo banco SQLite no Mac (banco/heimdall.db, fora do Git e fora do n8n) com o histórico de saúde por dia, os resumos de saúde, as menções dos diários oficiais, a análise do Second Brain de cada nota, os e-mails de serviços públicos (só remetente, assunto e classificação, nunca o corpo), cada estudo dos livros, os achados do monitor de privacidade e cada aviso de rotina do resumo agrupado. Cópia diária automática (7 últimas) em banco/copias.
 - O agente do Mac ganhou as rotas /banco/resumo, /banco/esquema, /banco/gravar e /banco/consultar (um único SELECT, em conexão somente leitura). Os fluxos de saúde, diários oficiais e Second Brain gravam no banco sem mudar o que já faziam; se o banco falhar, o fluxo segue.
 - Quatro ferramentas novas no chat (só no grupo do Mac, nunca para convidados): banco_resumo, banco_consultar (um único SELECT, somente leitura), banco_buscar (procura um termo sem diferenciar acento em todas as tabelas) e saude_historico (média, mínimo, máximo e último valor de uma métrica). O texto vindo do banco é tratado como dado, não como instrução. Dentro do SQL, sem_acento(coluna) ajuda nas buscas. Reinicie os servidores MCP (start_studio.sh) para o chat enxergar as ferramentas.
-- Novo Roadmap no site (docs/roadmap.html), gerado do arquivo ROADMAP.md: em andamento, em seguida, depois e ideias em avaliação. O menu do site agora quebra em linhas em vez de esconder os últimos itens.
 - Novo importar_saude_n8n.py: traz para o banco o histórico de saúde que já está dentro do n8n. Teste: python3 teste_banco.py. Consulta rápida: python3 studio_banco.py --sql "SELECT ...".
 
 ## 2026-11-10 - Resumos agrupados e monitor de saúde

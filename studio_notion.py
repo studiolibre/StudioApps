@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Cliente mínimo do Notion para o Studio Hub: ideias, contatos e endereços vão para três bancos de dados do Notion.
 
-Regra de privacidade (ROADMAP): o Notion só recebe notas comuns. Saúde e finanças nunca vão para lá (quem decide é studio_catalogo.py).
+Regra de privacidade: o Notion só recebe notas comuns. Saúde e finanças nunca vão para lá (quem decide é studio_catalogo.py).
 Configuração no .env (nunca colada em conversa; o comando `studio notion` grava e confere):
   STUDIO_NOTION_TOKEN           token da integração interna do Notion
   STUDIO_NOTION_DB_IDEIAS       id do banco de dados de ideias

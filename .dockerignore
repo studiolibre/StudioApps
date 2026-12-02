@@ -7,10 +7,10 @@
 !*.txt
 !*.json
 !games
-!guides
 !prompts
 !branding
 !cloudflare
+!.privado
 cloudflare/node_modules
 **/node_modules
 **/__pycache__

@@ -56,7 +56,7 @@ def rodar(rota):
         links = pg.eval_on_selector_all("#conta-site a", "els => els.map(e => e.href)")
         b_dentro = pg.eval_on_selector_all("#conta-site b", "els => els.length")
         outras = pg.evaluate("document.getElementById('conta-site') !== null")
-        pg.goto(ORIGEM + "/arquitetura.html")
+        pg.goto(ORIGEM + "/novidades.html")
         sem_conta = pg.evaluate("document.getElementById('conta-site') !== null")
         nav.close()
         return html, texto, aviso, links, b_dentro, erros, outras, sem_conta

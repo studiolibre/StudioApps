@@ -3,6 +3,7 @@
 # Segredos do repositório (Settings > Secrets and variables > Actions):
 #   CLOUDFLARE_DEPLOY_TOKEN   token da Cloudflare para implantar (Workers Scripts e Rotas de Workers: edição; Contêineres: edição)
 #   CLOUDFLARE_ACCOUNT_ID     identificador da conta
+#   STUDIO_PRIVADO_TOKEN      token de leitura do repositório StudioPrivate (para obter o módulo de interface na construção da imagem)
 #   STUDIO_CF_LEITURA_TOKEN token só de leitura (vale também o nome antigo HEIMDALL_CF_LEITURA_TOKEN, até ser trocado) (Faturamento) usado para conferir os limites de gasto antes de implantar
 # Os segredos do Worker (senha da cópia, R2, Access) ficam na Cloudflare e não são reenviados aqui. Os bancos não passam por aqui: a cópia
 # deles sai do Mac (agente) para o R2.
@@ -15,7 +16,6 @@ on:
       - "cloudflare/continuity/**"
       - ".dockerignore"
       - "games/**"
-      - "guides/**"
       - "prompts/**"
       - "branding/**"
       - ".github/workflows/deploy-continuidade.yml"
@@ -31,6 +31,15 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Obter o módulo de interface (repositório privado)
+        env:
+          TOKEN: ${{ secrets.STUDIO_PRIVADO_TOKEN }}
+        run: |
+          [ -n "$TOKEN" ] || { echo "Recusado: falta o segredo STUDIO_PRIVADO_TOKEN (acesso de leitura ao repositório StudioPrivate)."; exit 1; }
+          git clone --quiet --depth 1 "https://x-access-token:${TOKEN}@github.com/studiolibre/StudioPrivate.git" /tmp/privado
+          mkdir -p .privado
+          cp -r /tmp/privado/pacote .privado/pacote   # só o módulo vai para a imagem, nunca o resto do repositório privado
+          rm -rf /tmp/privado
       - uses: actions/setup-node@v4
         with:
           node-version: 22

@@ -274,7 +274,8 @@ if __name__ == "__main__":
     for e in erros:
         print("PROBLEMA:", e)
     if "--escrever" in sys.argv and not erros:
-        (AQUI / "guides/modelos_open_webui.txt").write_text(texto_guia(), encoding="utf-8")
+        if (AQUI / "guides").is_dir():   # o guia fica no repositório privado; aqui só se a pasta existir
+            (AQUI / "guides/modelos_open_webui.txt").write_text(texto_guia(), encoding="utf-8")
         PASTA_IMPORTAR.mkdir(exist_ok=True)
         for nome, conteudo in json_importar().items():
             (PASTA_IMPORTAR / nome).parent.mkdir(parents=True, exist_ok=True)
