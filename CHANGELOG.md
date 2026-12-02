@@ -4,6 +4,7 @@ Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recur
 
 ## 2026-12-02
 
+- Health: os formulários de perfil, de sugestões e de entrada são grupos com legenda e id para o foco voltar a eles; as telas vazias (diário, documentos, sugestões) e os relatórios de treino e ECG dizem o que fazer a seguir, sem comando de terminal.
 - Games: a entrada é um formulário com grupo e legenda, as páginas inexistentes usam a página de erro padrão e Voltar para a categoria é botão.
 - News: o estado das fontes deixou de mostrar comando de terminal e a lista de fontes lidas vazia diz o que fazer a seguir.
 - Learn: listas vazias (pastas, estudos, lições e documentos) dizem o que fazer a seguir, e as mensagens sobre áudio não trazem mais comando de terminal.

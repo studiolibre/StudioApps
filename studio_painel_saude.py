@@ -24,6 +24,7 @@ import re
 import secrets
 import sys
 import time
+import unicodedata
 from datetime import datetime, timedelta
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -338,7 +339,7 @@ def pg_diario(q: dict) -> tuple:
             cel.append("<td>" + ("" if v is None else e(saude._dur(v) if m == "sono_total" else saude._num(v, 1 if m in ("resp", "spo2") else 0))) + "</td>")
         linhas.append(f'<tr><th scope="row">{e(saude._br(d))}</th>{"".join(cel)}</tr>')
     tabela = (f'<table><caption>Valores por dia, do mais recente para o mais antigo ({len(todos)} dias com dado)</caption><thead><tr>{cab}</tr></thead><tbody>'
-              + "".join(linhas) + "</tbody></table>") if linhas else "<p>Sem dados neste período.</p>"
+              + "".join(linhas) + "</tbody></table>") if linhas else "<p>Sem dados neste período. Escolha um período maior ou confira se o aplicativo de saúde está enviando os dados.</p>"
     return "Diário", seletor("/diario", dias, 30) + tabela + AVISO_HTML
 
 
@@ -375,7 +376,7 @@ def pg_documentos(q: dict) -> tuple:
                          f'<td>{e(d["estado"])}</td><td>{e(d["origem"])}</td></tr>' for d in docs)
         corpo += f'<table><caption>Documentos recebidos ({len(docs)})</caption><thead><tr>{cab}</tr></thead><tbody>{linhas}</tbody></table>'
     else:
-        corpo += "<p>Nenhum documento recebido ainda.</p>"
+        corpo += "<p>Nenhum documento recebido ainda. Os documentos de saúde recebidos aparecem aqui para conferência.</p>"
     return "Documentos", corpo + AVISO_EXAMES
 
 
@@ -438,10 +439,14 @@ def pg_dados(q: dict) -> tuple:
 # ----------------------------------------------------------------------------------------
 # Perfil de saúde e sugestões de acompanhamento (gravam no banco da pessoa, por botão com token)
 # ----------------------------------------------------------------------------------------
-def _form(rota: str, csrf: str, campos: str, rotulo: str, ocultos: dict = None) -> str:
+def _form(rota: str, csrf: str, campos: str, rotulo: str, ocultos: dict = None, legenda: str = "") -> str:
+    """Formulário padrão: grupo com legenda (por padrão o texto do botão) e id próprio, para o foco voltar a ele depois de enviar."""
     oc = "".join(f'<input type="hidden" name="{e(k)}" value="{e(v)}">' for k, v in (ocultos or {}).items())
-    return (f'<form method="post" action="{e(rota)}"><input type="hidden" name="csrf" value="{e(csrf)}">{oc}{campos}'
-            f'<button type="submit">{e(rotulo)}</button></form>')
+    nome = legenda or rotulo
+    base = nome + " " + str((ocultos or {}).get("id", ""))
+    ident = "f-" + re.sub(r"[^a-z0-9]+", "-", unicodedata.normalize("NFKD", base).encode("ascii", "ignore").decode().lower()).strip("-")
+    return (f'<form id="{e(ident)}" method="post" action="{e(rota)}"><input type="hidden" name="csrf" value="{e(csrf)}">{oc}'
+            f'<fieldset><legend>{e(nome)}</legend>{campos}<button type="submit">{e(rotulo)}</button></fieldset></form>')
 
 
 def _campo(id_: str, rotulo: str, dica: str = "", valor: str = "") -> str:
@@ -483,7 +488,7 @@ def pg_sugestoes(q: dict) -> tuple:
     corpo = ""
     corpo += '<p class="linha-acoes">' + design.botao_post("/sugestoes/atualizar", "Procurar novas sugestões", csrf) + "</p>"
     if not abertas:
-        corpo += "<p>Nenhuma sugestão aberta.</p>"
+        corpo += "<p>Nenhuma sugestão aberta. Use Procurar novas sugestões para a IA analisar os documentos confirmados.</p>"
     for s in abertas:
         sid = s["id"]
         tag = " (proposta pela IA)" if s["origem"] == "modelo" else ""
@@ -491,7 +496,7 @@ def pg_sugestoes(q: dict) -> tuple:
         if s["quando"]:
             bloco += f'<p>Para: {e(exames._br(s["quando"]))}.</p>'
         if s["tipo"] == "pergunta":
-            bloco += _form("/sugestoes/acao", csrf, _campo(f"texto-{sid}", "Sua resposta (opcional)"), "Guardar resposta", {"id": sid, "acao": "responder"})
+            bloco += _form("/sugestoes/acao", csrf, _campo(f"texto-{sid}", "Sua resposta (opcional)"), "Guardar resposta", {"id": sid, "acao": "responder"}, "Responder: " + s["titulo"])
             bloco += '<p class="linha-acoes">' + design.botao_post("/sugestoes/acao", "Marcar como vista", csrf, {"id": sid, "acao": "aceitar"}, "Marcar como vista: " + s["titulo"]) + "</p>"
         else:
             if not dono:
@@ -503,7 +508,7 @@ def pg_sugestoes(q: dict) -> tuple:
                 else:
                     campos = (_campo(f"data-{sid}", "Data já marcada (opcional; cria evento em vez de lembrete)", "Formato AAAA-MM-DD.") + _campo(f"hora-{sid}", "Hora (opcional)", "Formato HH:MM."))
                     rotulo = "Aceitar e criar lembrete"
-                bloco += _form("/sugestoes/acao", csrf, campos, rotulo, {"id": sid, "acao": "aceitar"})
+                bloco += _form("/sugestoes/acao", csrf, campos, rotulo, {"id": sid, "acao": "aceitar"}, "Aceitar: " + s["titulo"])
             bloco += '<p class="linha-acoes">' + design.botao_post("/sugestoes/acao", "Adiar 14 dias", csrf, {"id": sid, "acao": "adiar"}, "Adiar 14 dias: " + s["titulo"]) + "</p>"
         bloco += '<p class="linha-acoes">' + design.botao_post("/sugestoes/acao", "Recusar", csrf, {"id": sid, "acao": "recusar"}, "Recusar: " + s["titulo"]) + "</p>"
         corpo += bloco
@@ -637,11 +642,11 @@ def contexto_saude() -> str:
 
 def pg_entrar(erro: str = "") -> bytes:
     msg = f'<p class="erro" role="alert">{e(erro)}</p>' if erro else ""
-    corpo = (f'{msg}<form method="post" action="/entrar"><label for="senha">Senha</label>'
+    corpo = (f'{msg}<form id="f-entrar" method="post" action="/entrar"><fieldset><legend>Entrar</legend><label for="senha">Senha</label>'
              '<input id="senha" name="senha" type="password" autocomplete="current-password" required>'
              '<label for="codigo">Código de verificação de 6 dígitos</label>'
              '<input id="codigo" name="codigo" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required>'
-             '<button type="submit">Entrar</button></form>')
+             '<button type="submit">Entrar</button></fieldset></form>')
     return pagina("Entrar", corpo)
 
 

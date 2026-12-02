@@ -996,7 +996,7 @@ def relatorio_treinos(dias: int = 30, tipo: str = "") -> str:
         alvo = _sem_acento(tipo)
         linhas = [l for l in linhas if alvo in _sem_acento(l["tipo"])]
     if not linhas:
-        return f"Nenhum treino{' de ' + tipo if tipo else ''} nos últimos {dias} dias no banco. Para trazer o histórico: python3 studio_saude.py --importar export.zip."
+        return f"Nenhum treino{' de ' + tipo if tipo else ''} nos últimos {dias} dias. Os registros chegam com os dados enviados pelo aplicativo de saúde."
     por_tipo = {}
     for l in linhas:
         por_tipo.setdefault(l["tipo"], []).append(l)
@@ -1076,7 +1076,7 @@ def relatorio_ecg(dias: int = 365) -> str:
     _reclassificar_ecg()
     linhas = _ler("SELECT * FROM ecg WHERE dia >= ? ORDER BY inicio", (_dias_atras(dias),))
     if not linhas:
-        return f"Nenhum ECG nos últimos {dias} dias no banco. Para trazer o histórico: python3 studio_saude.py --importar export.zip."
+        return f"Nenhum ECG nos últimos {dias} dias. Os registros chegam com os dados enviados pelo aplicativo de saúde."
     cont = {}
     for l in linhas:
         cont[l["classificacao"] or "Sem classificação"] = cont.get(l["classificacao"] or "Sem classificação", 0) + 1
