@@ -2,7 +2,8 @@
 """Studio Hub: acervo de documentos pesquisáveis (envio, leitura de texto com OCR, etiquetas e busca).
 
 Telas no Studio Design, sobre `studio_servico_web.py`; os dados ficam em `studio_memory_dados.py`.
-Abas: Documentos (Pesquisar, Recentes, A revisar), Adicionar (Enviar arquivo, Pasta de entrada), Organização (Etiquetas, Tipos). Ajustes: Estado, Lixeira, Ajuda.
+Abas: Documentos (Pesquisar, Recentes, A revisar, Enviar), Organização (Etiquetas, Tipos), Conexões (E-mail, Nuvem, Apps) e Notas. Ajustes: Estado, Lixeira, Ajuda.
+A pasta de entrada não tem aba: o grupo com o botão Importar agora aparece em Enviar só quando há arquivos esperando (a rota antiga /entrada redireciona para /enviar).
 
 Variáveis: STUDIO_HUB (1 liga; padrão 0, o start_studio.sh só sobe com 1), STUDIO_HUB_PORT (8021), STUDIO_HUB_HOST (127.0.0.1),
 STUDIO_HUB_HOSTS (hub.studiolibre.io,localhost,127.0.0.1), STUDIO_HUB_MAX_MB (30; limite por arquivo), STUDIO_HUB_IA (0 desliga as sugestões do modelo).
@@ -92,12 +93,22 @@ def pg_revisar(ctx):
     return "A revisar", texto + _lista(ctx, "/revisar", {}, so_revisar=True)
 
 
+def _aguardando() -> int:
+    ent = dados.pasta_entrada()
+    return len([p for p in ent.iterdir() if p.is_file() and not p.name.startswith(".")]) if ent.is_dir() else 0
+
+
 def pg_enviar(ctx):
     mb = int(os.environ.get("STUDIO_HUB_MAX_MB", "30"))
     form = (f'<form method="post" action="/enviar" enctype="multipart/form-data"><label for="arquivos">Arquivos (PDF, foto, DOCX, TXT, MD ou CSV, até {mb} MB cada)</label>'
             f'<input id="arquivos" name="arquivos" type="file" multiple required><input type="hidden" name="csrf" value="{e(ctx.csrf)}">'
             '<button type="submit">Enviar</button></form>')
-    return "Enviar arquivo", form
+    n = _aguardando()
+    if n:   # a pasta de entrada só aparece quando há o que importar
+        form += design.forms.group("Arquivos na pasta de entrada",
+                                   f'<p role="status">{_plural(n, "arquivo aguardando", "arquivos aguardando")} para importação.</p>'
+                                   + design.botao_post("/entrada/processar", "Importar agora", ctx.csrf))
+    return "Enviar", form
 
 
 def _conexao(nome: str, status: str, erro: str, corpo: str) -> str:
@@ -112,15 +123,6 @@ def _ultima(x: dict) -> str:
 def _desconectar(ctx, rota: str, x: dict) -> str:
     return design.botao_post(rota, f"Desconectar {x['nome']}", ctx.csrf, {"provedor": x["chave"]},
                              confirmar=f"Desconectar {x['nome']}? A sincronização para; o que já foi importado é mantido.")
-
-
-def pg_entrada(ctx):
-    ent = dados.pasta_entrada()
-    n = len([p for p in ent.iterdir() if p.is_file() and not p.name.startswith(".")]) if ent.is_dir() else 0
-    corpo = (f'<p role="status">{_plural(n, "arquivo aguardando", "arquivos aguardando")} na pasta de entrada do Hub.</p>'
-             '<p>Os arquivos colocados na pasta de entrada são importados ao tocar em Importar agora. Os importados vão para a subpasta done e os recusados para refused.</p>'
-             + design.botao_post("/entrada/processar", "Importar agora", ctx.csrf))
-    return "Pasta de entrada", corpo
 
 
 def pg_email(ctx):
@@ -343,7 +345,7 @@ def aj_estado(ctx):
     ocr = "disponível" if s["tesseract"] else "não instalado (fotos e PDFs escaneados ficam sem texto)"
     total = f", {_tamanho(s['bytes'])} no total" if s["bytes"] else ""
     corpo = (f'<p role="status">{_plural(s["documentos"], "documento", "documentos")}{total}. {s["a_revisar"]} a revisar, {s["sem_texto"]} sem texto, {s["lixeira"]} na lixeira.</p>'
-             f'<p>Motor: {e(s["motor"])}.</p><p>Leitura de texto em imagens (OCR): {e(ocr)}.</p><p>Pasta de entrada: {e(s["entrada"])}.</p>')
+             f'<p>Motor: {e(s["motor"])}.</p><p>Leitura de texto em imagens (OCR): {e(ocr)}.</p><p>Pasta de entrada: {_plural(_aguardando(), "arquivo aguardando", "arquivos aguardando")}.</p>')
     return "Estado", corpo
 
 
@@ -373,7 +375,7 @@ def post_enviar(ctx, campos, arquivos):
 def post_entrada(ctx, campos, arquivos):
     r = dados.processar_entrada(os.environ.get("STUDIO_HUB_IA", "1") != "0")
     ctx.flash("ok", f"{_plural(r['novos'], 'documento novo', 'documentos novos')}, {r['repetidos']} repetidos, {r['recusados']} recusados.")
-    return "/revisar" if r["novos"] else "/entrada"
+    return "/revisar" if r["novos"] else "/enviar"
 
 
 def post_email(ctx, campos, arquivos):
@@ -424,18 +426,19 @@ def contexto_perguntar(ctx) -> str:
 
 
 GRUPOS = [
-    ("Documentos", [("/pesquisar", "Pesquisar"), ("/recentes", "Recentes"), ("/revisar", "A revisar")]),
-    ("Adicionar", [("/enviar", "Enviar arquivo"), ("/entrada", "Pasta de entrada"), ("/email", "E-mail"), ("/nuvem", "Nuvem"), ("/apps", "Apps")]),
+    ("Documentos", [("/pesquisar", "Pesquisar"), ("/recentes", "Recentes"), ("/revisar", "A revisar"), ("/enviar", "Enviar")]),
     ("Organização", [("/etiquetas", "Etiquetas"), ("/tipos", "Tipos")]),
+    ("Conexões", [("/email", "E-mail"), ("/nuvem", "Nuvem"), ("/apps", "Apps")]),
     hub_notas.GRUPO,
 ]
 CFG = web.Config(
     chave="memory", nome="Hub", porta_env="STUDIO_HUB_PORT", porta=8021, hosts="hub.studiolibre.io,localhost,127.0.0.1",
     abas=GRUPOS, ajustes=[("/ajustes/estado", "Estado"), ("/ajustes/lixeira", "Lixeira")],
-    get={"/pesquisar": pg_pesquisar, "/recentes": pg_recentes, "/revisar": pg_revisar, "/enviar": pg_enviar, "/entrada": pg_entrada, "/email": pg_email, "/nuvem": pg_nuvem, "/apps": pg_apps, "/etiquetas": pg_etiquetas, "/tipos": pg_tipos,
+    get={"/pesquisar": pg_pesquisar, "/recentes": pg_recentes, "/revisar": pg_revisar, "/enviar": pg_enviar, "/email": pg_email, "/nuvem": pg_nuvem, "/apps": pg_apps, "/etiquetas": pg_etiquetas, "/tipos": pg_tipos,
          "/documento": pg_documento, "/baixar": baixar, "/ajustes/estado": aj_estado, "/ajustes/lixeira": aj_lixeira, **hub_notas.GET},
     post={"/enviar": post_enviar, "/email/salvar": post_email, "/apps/conectar": post_apps_conectar, "/apps/senha": post_apps_senha, "/apps/sincronizar": post_apps_sincronizar, "/apps/desconectar": post_apps_desconectar, "/nuvem/conectar": post_nuvem_conectar, "/nuvem/pasta": post_nuvem_pasta, "/nuvem/sincronizar": post_nuvem_sincronizar, "/nuvem/desconectar": post_nuvem_desconectar, "/entrada/processar": post_entrada, "/documento/salvar": post_salvar, "/documento/confirmar": post_confirmar,
           "/documento/excluir": post_excluir, "/documento/restaurar": post_restaurar, **hub_notas.POST},
+    aliases={"/entrada": "/enviar"},
     sistema_perguntar=SISTEMA, contexto_perguntar=contexto_perguntar,
     dica_perguntar="Pergunte em português, por exemplo: qual é o vencimento do boleto de energia? o que diz a cláusula de rescisão do contrato? O modelo responde só com os documentos do seu acervo.",
     css=CSS + hub_notas.CSS, erro=dados.ErroMemory, pertence={"/documento": "/pesquisar", **hub_notas.PERTENCE}, arquivos=hub_notas.ARQUIVOS, script_pagina=hub_notas.script, publicas={"/nuvem/retorno": retorno_nuvem}, publicas_post={"/nuvem/trello": post_trello_publico},

@@ -54,7 +54,7 @@ INFO = {
     },
     "memory": {
         "oque": "Documentos pesquisáveis: envie PDF, foto, Word ou texto, e o Memory lê o texto (com OCR em imagens), sugere título, tipo e etiquetas e permite pesquisar em tudo.",
-        "como": ["Em Adicionar, envie arquivos pelo navegador ou coloque-os na pasta de entrada.",
+        "como": ["Em Documentos, na subaba Enviar, envie arquivos pelo navegador.",
                  "Em Documentos, pesquise por qualquer palavra do texto, do título, do emissor ou das etiquetas; a busca ignora acentos.",
                  "Documentos novos ficam em A revisar até você confirmar ou corrigir as sugestões. Excluir manda para a lixeira."],
         "so_dono": False,
