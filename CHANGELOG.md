@@ -4,6 +4,8 @@ Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recur
 
 ## 2026-12-01
 
+- Hub: campo Buscar no topo, entre o menu Conta e o botão Ajustes, que pesquisa documentos e notas (Option+Shift+B; Alt+Shift+B no Windows e no Linux), e botão fixo Nova anotação, embaixo, que abre o campo de digitação (Option+Shift+A; Esc fecha), para todas as pessoas. A IA analisa a anotação e sugere ideia, contato, endereço, lembrete, evento, ligação ou mensagem, sempre com aceite; para convidados as sugestões aparecem sem envio automático. Componentes novos no design: `design.busca_topo` e `design.nota_rapida`.
+- Repositório: documentos internos saíram do repositório público; o CLAUDE.md passou a conter só regras técnicas.
 - Controls: a aba Usuários passou a permitir incluir e excluir convidados e, para cada um, marcar e desmarcar os serviços liberados, com Remover e Aplicar no Cloudflare pedindo confirmação. A subaba Ajuda dos Ajustes virou Suporte, com a caixa de mensagens dos usuários; a Ajuda fica para os usuários, no Account.
 - Design: novo componente de caixas de marcação (`design.forms.checks`). O teste do design passou a executar todas as verificações (as últimas ficavam depois da saída do script e não rodavam).
 

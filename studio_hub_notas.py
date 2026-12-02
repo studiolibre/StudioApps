@@ -164,13 +164,23 @@ def pg_busca(ctx):
                                 + pag.html_paginacao(PREFIXO + "/busca", pagina, paginas, {"q": q}, n.plural(len(r), "resultado", "resultados")))
 
 
-def pg_catalogo(ctx):
+def resumo_busca(q: str) -> str:
+    """Seção Notas da busca do topo do Hub (só o dono lê o Second Brain): até 10 resultados e o link para ver todos."""
     if not _dono():
-        return _so_dono()
+        return ""
+    r = n.busca(q)
+    if not r:
+        return '<section aria-labelledby="b-notas"><h2 id="b-notas">Notas</h2><p role="status">Nenhuma nota encontrada. Tente outras palavras.</p></section>'
+    itens = "".join(f'<li><a href="{PREFIXO}{e(l)}">{e(t)}</a><span class="meta">{e(tema)}</span><span class="meta">{e(tr)}</span></li>' for l, t, tema, tr in r[:10])
+    mais = f'<p><a href="{PREFIXO}/busca?q={quote(q)}">Ver todos os {len(r)} resultados nas notas</a></p>' if len(r) > 10 else ""
+    return f'<section aria-labelledby="b-notas"><h2 id="b-notas">Notas</h2><p role="status">{n.plural(len(r), "resultado", "resultados")}.</p><ul class="lista">{itens}</ul>{mais}</section>'
+
+
+def pg_catalogo(ctx):
     csrf = ctx.csrf
     form = (f'<section aria-labelledby="escrever-t"><h2 id="escrever-t">Salvar nota</h2>'
-            '<p class="sub">Escreva uma nota e o Studio Hub a cataloga: ideias, contatos e endereços vão para o Notion; lembretes e eventos com data ficam pendentes '
-            'e só vão para o Lembretes e o Calendário depois do seu aceite. Assuntos de saúde e finanças nunca vão para o Notion.</p>'
+            '<p class="sub">Escreva uma nota e o Studio Hub a analisa e sugere o que fazer: ideias, contatos, endereços, lembretes, eventos, mensagens e ligações. Nada é criado, enviado nem ligado '
+            'sem o seu aceite. Assuntos de saúde e finanças nunca vão para o Notion.</p>'
             f'<form method="post" action="{PREFIXO}/salvar"><input type="hidden" name="csrf" value="{e(csrf)}">'
             '<p><label for="texto">Nota</label><br><textarea id="texto" name="texto" maxlength="8000" rows="5"></textarea></p>'
             '<button type="submit">Salvar nota</button></form></section>')
@@ -192,9 +202,9 @@ def arquivo(ctx):
 
 def post_salvar(ctx, campos, arquivos):
     texto = campos.get("texto", "").strip()[:8000]
-    if len(texto) >= 3 and _dono():
-        dono = ctx.csrf
-        perguntar.iniciar(dono, "catalogo", lambda: catalogo.processar(dono, texto), texto[:80])
+    if len(texto) >= 3:
+        dono, convidado = ctx.csrf, not _dono()   # convidado: a IA só sugere; nada vai ao Mac, ao Notion nem à agenda do dono
+        perguntar.iniciar(dono, "catalogo", lambda: catalogo.processar(dono, texto, convidado=convidado), texto[:80])
     return PREFIXO + "/catalogo"
 
 

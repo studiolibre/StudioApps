@@ -94,7 +94,7 @@ class Config:
 
     def __init__(self, chave: str, nome: str, porta_env: str, porta: int, hosts: str, abas: list, ajustes: list, get: dict, post: dict,
                  aliases: dict = None, sistema_perguntar: str = "", contexto_perguntar=None, dica_perguntar: str = "", max_post: int = 20000, ao_iniciar=None,
-                 css: str = "", script_pagina=None, erro=ValueError, pertence: dict = None, publicas: dict = None, publicas_post: dict = None, arquivos: dict = None, inicio=None, aviso_rodape: str = ""):
+                 css: str = "", script_pagina=None, buscar: str = "", nota_rapida: str = "", erro=ValueError, pertence: dict = None, publicas: dict = None, publicas_post: dict = None, arquivos: dict = None, inicio=None, aviso_rodape: str = ""):
         self.chave, self.nome, self.porta_env, self.porta, self.hosts = chave, nome, porta_env, porta, hosts
         self.abas, self.ajustes, self.get, self.post = abas, ajustes, get, post
         self.aliases = aliases or {}
@@ -103,6 +103,7 @@ class Config:
         self.publicas = publicas or {}   # {rota GET sem sessão: func(q) -> (titulo, corpo) ou (titulo, corpo, script)}; só para retornos de terceiros (OAuth), que chegam sem o cookie
         self.publicas_post = publicas_post or {}   # {rota POST sem sessão: func(campos) -> (titulo, corpo)}; só para o passo final de um retorno de terceiros (o state de uso único vale como credencial)
         self.arquivos = arquivos or {}   # {rota GET: func(ctx) -> Path ou None}: entrega o arquivo com suporte a Range (o Safari do iPhone exige para tocar áudio); None é 404
+        self.buscar, self.nota_rapida = buscar, nota_rapida   # rota GET dos resultados do campo Buscar do topo e rota POST da nota rápida (ambos opcionais)
         self.inicio = inicio   # func(ctx) -> rota: para onde a raiz leva (padrão: a primeira aba); a ordem das abas não muda
         self.aviso_rodape = aviso_rodape   # texto único no rodapé de toda página com sessão (ex.: aviso de que o serviço não dá parecer)
         self.pertence = pertence or {}   # {rota que não é aba: rota da aba a destacar}, como /documento dentro de Documentos
@@ -150,7 +151,7 @@ def _grupo_da_rota(cfg: Config, rota: str):
 
 def pagina(cfg: Config, titulo: str, corpo: str, sess: dict = None, rota: str = "", nonce: str = "", script_publico: str = "") -> bytes:
     """Página no Studio Design: abas de cima (grupos), subabas do grupo, botão Ajustes (tela sem abas de cima) e rodapé."""
-    nav = sair = abas_js = ajustes_html = ""
+    nav = sair = abas_js = ajustes_html = busca_html = nota_html = ""
     conteudo = f"<h1>{e(titulo)}</h1>{corpo}"
     if sess:
         em_ajustes = rota == "/ajustes" or rota.startswith("/ajustes/")
@@ -173,14 +174,18 @@ def pagina(cfg: Config, titulo: str, corpo: str, sess: dict = None, rota: str = 
                     conteudo = design.com_abas(itens, atual, conteudo)
         sair = (f'<form class="linha" method="post" action="/sair"><input type="hidden" name="csrf" value="{e(sess["csrf"])}">'
                 '<button type="submit">Sair</button></form>')
-        abas_js = design.SCRIPT_PADRAO
+        abas_js = design.SCRIPT_PADRAO + (design.SCRIPT_NOTA if (cfg.buscar or cfg.nota_rapida) else "")
+        if cfg.buscar:
+            busca_html = design.busca_topo(cfg.buscar, "")
+        if cfg.nota_rapida:
+            nota_html = design.nota_rapida(cfg.nota_rapida, sess["csrf"])
     extra = cfg.script_pagina(rota) if (cfg.script_pagina and sess) else script_publico
     js = f'<script nonce="{e(nonce)}">{abas_js}{extra}</script>' if (abas_js or extra) and nonce else ""
     return (f'<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
             f'<meta name="robots" content="noindex,nofollow"><title>{e(titulo)} - Studio {e(cfg.nome)}</title>{nuvem.ICONE}<style>{nuvem.CSS}{cfg.css}</style></head>'
             f'<body{(" data-csrf=" + chr(34) + e(sess["csrf"]) + chr(34)) if sess else ""}>'
-            f'{design.topo()}<a class="pular" href="#principal">Pular para o conteúdo</a>{nuvem.cabecalho("Studio " + cfg.nome, nav, sair_html=sair, ajustes_html=ajustes_html)}'
-            f'<main id="principal">{conteudo}</main>{design.rodape((f'<p class="aviso-rodape">{e(cfg.aviso_rodape)}</p>' if (sess and cfg.aviso_rodape) else ""), servico=cfg.chave)}{js}</body></html>').encode("utf-8")
+            f'{design.topo()}<a class="pular" href="#principal">Pular para o conteúdo</a>{nuvem.cabecalho("Studio " + cfg.nome, nav, sair_html=sair, ajustes_html=ajustes_html, busca_html=busca_html)}'
+            f'<main id="principal">{conteudo}</main>{nota_html}{design.rodape((f'<p class="aviso-rodape">{e(cfg.aviso_rodape)}</p>' if (sess and cfg.aviso_rodape) else ""), servico=cfg.chave)}{js}</body></html>').encode("utf-8")
 
 
 def pg_entrar(cfg: Config, erro: str = "") -> bytes:

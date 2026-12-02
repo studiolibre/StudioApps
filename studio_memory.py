@@ -84,6 +84,15 @@ def pg_pesquisar(ctx):
     return "Pesquisar", form + filtro_txt + _lista(ctx, "/pesquisar", {"q": q, "tipo": tipo, "etiqueta": et}, q=q, tipo=tipo, etiqueta=et)
 
 
+def pg_buscar(ctx):
+    """Resultado do campo Buscar do topo: documentos e, para o dono, notas."""
+    q = ctx.p("q").strip()[:100]
+    if len(q) < 2:
+        return "Buscar", '<p role="status">Escreva pelo menos duas letras para buscar nos documentos e nas notas. A busca ignora acentos e maiúsculas.</p>'
+    docs = _lista(ctx, "/buscar", {"q": q}, q=q)
+    return "Buscar", f'<section aria-labelledby="b-docs"><h2 id="b-docs">Documentos</h2>{docs}</section>' + hub_notas.resumo_busca(q)
+
+
 def pg_recentes(ctx):
     return "Recentes", _lista(ctx, "/recentes", {})
 
@@ -434,14 +443,14 @@ GRUPOS = [
 CFG = web.Config(
     chave="memory", nome="Hub", porta_env="STUDIO_HUB_PORT", porta=8021, hosts="hub.studiolibre.io,localhost,127.0.0.1",
     abas=GRUPOS, ajustes=[("/ajustes/estado", "Estado"), ("/ajustes/lixeira", "Lixeira")],
-    get={"/pesquisar": pg_pesquisar, "/recentes": pg_recentes, "/revisar": pg_revisar, "/enviar": pg_enviar, "/email": pg_email, "/nuvem": pg_nuvem, "/apps": pg_apps, "/etiquetas": pg_etiquetas, "/tipos": pg_tipos,
+    get={"/pesquisar": pg_pesquisar, "/buscar": pg_buscar, "/recentes": pg_recentes, "/revisar": pg_revisar, "/enviar": pg_enviar, "/email": pg_email, "/nuvem": pg_nuvem, "/apps": pg_apps, "/etiquetas": pg_etiquetas, "/tipos": pg_tipos,
          "/documento": pg_documento, "/baixar": baixar, "/ajustes/estado": aj_estado, "/ajustes/lixeira": aj_lixeira, **hub_notas.GET},
     post={"/enviar": post_enviar, "/email/salvar": post_email, "/apps/conectar": post_apps_conectar, "/apps/senha": post_apps_senha, "/apps/sincronizar": post_apps_sincronizar, "/apps/desconectar": post_apps_desconectar, "/nuvem/conectar": post_nuvem_conectar, "/nuvem/pasta": post_nuvem_pasta, "/nuvem/sincronizar": post_nuvem_sincronizar, "/nuvem/desconectar": post_nuvem_desconectar, "/entrada/processar": post_entrada, "/documento/salvar": post_salvar, "/documento/confirmar": post_confirmar,
           "/documento/excluir": post_excluir, "/documento/restaurar": post_restaurar, **hub_notas.POST},
     aliases={"/entrada": "/enviar"},
     sistema_perguntar=SISTEMA, contexto_perguntar=contexto_perguntar,
     dica_perguntar="Pergunte em português, por exemplo: qual é o vencimento do boleto de energia? o que diz a cláusula de rescisão do contrato? O modelo responde só com os documentos do seu acervo.",
-    css=CSS + hub_notas.CSS, erro=dados.ErroMemory, pertence={"/documento": "/pesquisar", **hub_notas.PERTENCE}, arquivos=hub_notas.ARQUIVOS, script_pagina=hub_notas.script, publicas={"/nuvem/retorno": retorno_nuvem}, publicas_post={"/nuvem/trello": post_trello_publico},
+    css=CSS + hub_notas.CSS, buscar="/buscar", nota_rapida=hub_notas.PREFIXO + "/salvar", erro=dados.ErroMemory, pertence={"/documento": "/pesquisar", "/buscar": "/pesquisar", **hub_notas.PERTENCE}, arquivos=hub_notas.ARQUIVOS, script_pagina=hub_notas.script, publicas={"/nuvem/retorno": retorno_nuvem}, publicas_post={"/nuvem/trello": post_trello_publico},
     ao_iniciar=lambda: (__import__("studio_memory_nuvem"), __import__("studio_memory_apps"), __import__("studio_conexoes").iniciar_sincronizador()))
 
 

@@ -120,5 +120,16 @@ confere("HTML não traz o token do Notion", "segredo-de-teste" not in h)
 cat._registros["s3"] = [{"id": "aaaaaaaaaa", "quando": "", "estado": "feito", "destino": "Notion", "detalhe": "<b>x</b>", "desfazer": False, "item": {"tipo": "ideia", "titulo": "<script>", "texto": "", "data": "", "hora": ""}}]
 confere("HTML escapa título e detalhe", "<script>" not in cat.bloco_html("s3", "t") and "&lt;script&gt;" in cat.bloco_html("s3", "t"))
 
+# convidado: a IA só sugere; nada vai ao Mac, ao Notion nem à agenda
+cat._registros.clear()
+chamou = []
+dep_conv = dict(deps, enviar=lambda t, d: (chamou.append("agenda") or (True, "criado")), notion=lambda t, ti, tx: (chamou.append("notion") or (True, "x")), nota=lambda r, d: (chamou.append("mac") or (True, "ok")))
+cat.processar("conv", "nota", deps=dep_conv, convidado=True,
+              llm=lambda s, u: json.dumps([{"tipo": "lembrete", "titulo": "Ligar para Ana", "data": AMANHA}, {"tipo": "contato", "titulo": "Ana", "texto": "1199"}]))
+regs = cat.registros("conv")
+confere("convidado: itens viram sugestão e nada é enviado", len(regs) == 2 and all(r["estado"] == "sugerido" for r in regs) and not chamou)
+confere("convidado: o HTML mostra a sugestão sem botão de criar", "Sugestão:" in cat.bloco_html("conv", "t") and "Criar" not in cat.bloco_html("conv", "t"))
+confere("o prompt orienta ligações e mensagens como lembrete", "Ligar para" in cat.SISTEMA and "Enviar mensagem a" in cat.SISTEMA)
+
 print(f"\n{ok} verificações passaram, {falha} falharam.")
 sys.exit(1 if falha else 0)

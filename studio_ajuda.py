@@ -422,6 +422,8 @@ ATALHOS = [
     ("Abrir ou fechar o menu Mais (a quinta posição, quando há mais de 5 itens; Esc também fecha)", "Option+Shift+5", "Alt+Shift+5"),
     ("Passar para a subaba anterior ou seguinte", "Option+Shift+seta esquerda ou direita", "Alt+Shift+seta esquerda ou direita"),
     ("Ir ao campo Perguntar", "Option+Shift+P", "Alt+Shift+P"),
+    ("Hub: ir ao campo Buscar do topo", "Option+Shift+B", "Alt+Shift+B"),
+    ("Hub: abrir o campo da nova anotação (Esc fecha)", "Option+Shift+A", "Alt+Shift+A"),
     ("Controls, Terminal: voltar ao campo do terminal", "Option+Shift+T", "Alt+Shift+T"),
     ("Controls, Terminal: ir à lista de atalhos", "Option+Shift+H", "Alt+Shift+H"),
     ("Controls, Terminal: completar comando ou arquivo", "Control+I", "Ctrl+I"),
