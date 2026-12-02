@@ -395,9 +395,10 @@ def _faq_html(servico: str) -> str:
     return saida
 
 
-def ajuda_do_servico(servico: str, base: str = "") -> str:
+def ajuda_do_servico(servico: str, base: str = "", dono: bool = False) -> str:
     """Conteúdo da subaba Ajuda, dentro dos Ajustes de um serviço: as perguntas frequentes dele e o caminho para a Ajuda e suporte completa
-    (com o formulário de mensagem), no Account. `base` é o endereço do Account (design.base_ajuda())."""
+    (com o formulário de mensagem), no Account. `base` é o endereço do Account (design.base_ajuda()).
+    Com `dono`, é a subaba Suporte do painel do dono: em vez de pedir ajuda, leva às mensagens que os usuários enviaram."""
     servico = servico if servico in SERVICOS and servico != "geral" else ""
     itens = FAQ.get(servico) or []
     blocos = "".join(f"<h3>{e(q)}</h3><p>{e(a)}</p>" for q, a in itens)
@@ -405,6 +406,10 @@ def ajuda_do_servico(servico: str, base: str = "") -> str:
                  else "<p>Ainda não há perguntas frequentes deste serviço.</p>")
     q = f"?servico={servico}" if servico else ""
     destino = f"{base}/ajuda{q}" if base else f"/ajuda{q}"
+    if dono:
+        caixa = f"{base}/suporte/mensagens" if base else "/suporte/mensagens"
+        return perguntas + (f'<section aria-labelledby="ajuda-contato"><h2 id="ajuda-contato">Mensagens dos usuários</h2>'
+                            f'<p>Os usuários escrevem pelo formulário de Ajuda e suporte do Account. Abra as <a href="{e(caixa)}">mensagens de suporte recebidas</a> para ler e responder.</p></section>')
     contato = (f'<section aria-labelledby="ajuda-contato"><h2 id="ajuda-contato">Falar com o suporte</h2>'
                f'<p>Para enviar uma mensagem ao suporte e receber um protocolo, ou para ver as perguntas dos demais serviços, abra a '
                f'<a href="{e(destino)}">Ajuda e suporte do Account</a>.</p></section>')

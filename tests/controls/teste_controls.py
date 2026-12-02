@@ -214,12 +214,14 @@ confere("abas: tablist, tab com aria-selected, painel e atalho",
         'role="tablist"' in corpo and corpo.split('data-nivel="2"')[0].count('role="tab"') == 5 and 'aria-selected="true"' in corpo and 'aria-label="Seções de Serviços"' in corpo and ">Manutenção</a>" in corpo and 'role="tabpanel"' in corpo and "Alt+Shift" not in corpo)
 confere("Ajustes é botão no topo e não aba", ">Ajustes</button>" in corpo and "Ajustes</a>" not in corpo.split("<main")[0])
 s_aj, c_aj, _ = req("GET", "/ajustes", cookie=token)
-confere("tela de Ajustes: sem abas de cima, sem Voltar no topo (o Voltar fica no rodapé) e as subabas Variáveis e Ajuda", s_aj == 200 and c_aj.count('role="tablist"') == 1
-        and 'aria-label="Seções dos Ajustes"' in c_aj and "Voltar ao Controls" not in c_aj and 'href="#topo"' in c_aj and 'aria-current="true">Ajustes' in c_aj and ">Ajuda</a>" in c_aj and c_aj.count("<h1") == 1)
-s_ah, c_ah, _ = req("GET", "/ajuda", cookie=token)
-confere("subaba Ajuda do Controls: perguntas do Controls e caminho para o suporte, Ajustes marcado no topo",
-        s_ah == 200 and "/ajuda?servico=controls" in c_ah and "Falar com o suporte" in c_ah and 'aria-current="true">Ajustes' in c_ah
-        and 'aria-selected="true" tabindex="0" aria-controls="painel-subaba">Ajuda</a>' in c_ah and c_ah.count("<h1") == 1, c_ah[:600])
+confere("tela de Ajustes: sem abas de cima, sem Voltar no topo (o Voltar fica no rodapé) e as subabas Variáveis e Suporte", s_aj == 200 and c_aj.count('role="tablist"') == 1
+        and 'aria-label="Seções dos Ajustes"' in c_aj and "Voltar ao Controls" not in c_aj and 'href="#topo"' in c_aj and 'aria-current="true">Ajustes' in c_aj and ">Suporte</a>" in c_aj and ">Ajuda</a>" not in c_aj and c_aj.count("<h1") == 1)
+s_ah, c_ah, _ = req("GET", "/suporte", cookie=token)
+confere("subaba Suporte do Controls: perguntas do Controls e a caixa de mensagens dos usuários, Ajustes marcado no topo",
+        s_ah == 200 and "/suporte/mensagens" in c_ah and "Mensagens dos usuários" in c_ah and "Falar com o suporte" not in c_ah and 'aria-current="true">Ajustes' in c_ah
+        and 'aria-selected="true" tabindex="0" aria-controls="painel-subaba">Suporte</a>' in c_ah and c_ah.count("<h1") == 1, c_ah[:600])
+s_ra, _, r_ra = req("GET", "/ajuda", cookie=token)
+confere("rota antiga /ajuda redireciona (301) para /suporte", s_ra == 301 and r_ra.getheader("Location") == "/suporte")
 confere("abas: o Terminal carrega a página inteira (data-completa)", corpo.count(" data-completa>") == 1)
 confere("abas e chaves: os scripts vão com nonce", "ArrowRight" in corpo and "/servicos/alternar" in corpo and "nonce=" in corpo)
 # --- aba Monitor: consumo da Cloudflare (sem rede: a consulta é trocada por uma resposta pronta) ---------------------
@@ -305,16 +307,24 @@ confere("remover tira do .env", json.loads(corpo)["ok"] and "STUDIO_TESTE" not i
 # --- usuários
 hcf.ARQUIVO.write_text("STUDIO_CFACCESS_EMAILS='dono@x.com'\n", encoding="utf-8")
 s, corpo, _ = req("GET", "/usuarios", cookie=token)
-confere("usuários: página com donos, formulário com e-mail rotulado e serviços liberáveis, sem Health nem Finance na escolha",
-        s == 200 and "dono@x.com" in corpo and 'for="usr-email"' in corpo and 'value="jogos"' in corpo and 'value="saude"' not in corpo and "<h1>Usuários</h1>" in corpo and "Cloudflare ainda não configurado" in corpo, corpo[:100])
-s, corpo, r = req("POST", "/usuarios/adicionar", {"csrf": CSRF, "email": "ana@x.com", "servico": ["jogos", "chat"]}, cookie=token, extra={"Origin": "null"})
+confere("usuários: grupos Donos, Adicionar convidado, Convidados e Cloudflare; e-mail rotulado e serviços liberáveis, sem Health nem Finance na escolha",
+        s == 200 and "dono@x.com" in corpo and 'for="usr-email"' in corpo and 'value="jogos"' in corpo and 'value="saude"' not in corpo and "<h1>Usuários</h1>" in corpo and "Cloudflare ainda não configurado" in corpo
+        and all(f"<legend>{x}</legend>" in corpo for x in ("Donos", "Adicionar convidado", "Convidados", "Cloudflare Access")) and "Nenhum convidado. Adicione" in corpo, corpo[:100])
+s, corpo, r = req("POST", "/usuarios/salvar", {"csrf": CSRF, "email": "ana@x.com", "servico": ["jogos", "chat"]}, cookie=token, extra={"Origin": "null"})
 confere("adicionar convidado grava no .env com os serviços marcados", s == 303 and "STUDIO_CFACCESS_CONVIDADOS='ana@x.com=chat+jogos'" in hcf.ARQUIVO.read_text(), hcf.ARQUIVO.read_text())
 s, corpo, _ = req("GET", "/usuarios", cookie=token)
-confere("a tabela mostra o convidado, com legenda e Remover; o aviso de mudança liga o Recarregar", "<caption>" in corpo and "ana@x.com" in corpo and "Remover" in corpo and "Chat" in corpo and "salvo." in corpo and "data-mudou" in corpo)
+confere("o convidado aparece com os serviços marcados, Salvar acessos e Remover com confirmação; o aviso de mudança liga o Recarregar",
+        "<legend>Acessos de ana@x.com</legend>" in corpo and 'value="chat" checked' in corpo and 'value="jogos" checked' in corpo and 'value="news" checked' not in corpo and 'aria-label="Salvar acessos de ana@x.com"' in corpo
+        and 'aria-label="Remover ana@x.com"' in corpo and "data-confirma=" in corpo and "salvo." in corpo and "data-mudou" in corpo)
+s, corpo, _ = req("POST", "/usuarios/salvar", {"csrf": CSRF, "email": "ana@x.com", "servico": ["news"]}, cookie=token, extra={"Origin": "null"})
+confere("trocar os acessos: marcar e desmarcar serviços de um convidado existente", s == 303 and "STUDIO_CFACCESS_CONVIDADOS='ana@x.com=news'" in hcf.ARQUIVO.read_text(), hcf.ARQUIVO.read_text())
+s, corpo, _ = req("POST", "/usuarios/salvar", {"csrf": CSRF, "email": "ana@x.com"}, cookie=token, extra={"Origin": "null"})
+s2, c2, _ = req("GET", "/usuarios", cookie=token)
+confere("desmarcar todos os serviços é recusado (para tirar tudo, use Remover)", "escolha pelo menos um serviço" in c2 and "ana@x.com=news" in hcf.ARQUIVO.read_text())
 s, corpo, _ = req("POST", "/usuarios/remover", {"csrf": CSRF, "email": "dono@x.com"}, cookie=token, extra={"Origin": "null"})
 s2, c2, _ = req("GET", "/usuarios", cookie=token)
 confere("dono não é removido pela aba", "dono não se remove" in c2 and "dono@x.com" in hcf.ARQUIVO.read_text())
-s, corpo, _ = req("POST", "/usuarios/adicionar", {"csrf": "errado", "email": "zé@x.com", "servico": ["jogos"]}, cookie=token, extra={"Origin": "null"})
+s, corpo, _ = req("POST", "/usuarios/salvar", {"csrf": "errado", "email": "zé@x.com", "servico": ["jogos"]}, cookie=token, extra={"Origin": "null"})
 confere("sem o token de segurança é recusado", s == 403 and "zé@x.com" not in hcf.ARQUIVO.read_text())
 s, corpo, _ = req("POST", "/usuarios/remover", {"csrf": CSRF, "email": "ana@x.com"}, cookie=token, extra={"Origin": "null"})
 confere("remover tira do .env", s == 303 and "ana@x.com" not in hcf.ARQUIVO.read_text())

@@ -4,6 +4,9 @@ Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recur
 
 ## 2026-12-01
 
+- Controls: a aba Usuários passou a permitir incluir e excluir convidados e, para cada um, marcar e desmarcar os serviços liberados, com Remover e Aplicar no Cloudflare pedindo confirmação. A subaba Ajuda dos Ajustes virou Suporte, com a caixa de mensagens dos usuários; a Ajuda fica para os usuários, no Account.
+- Design: novo componente de caixas de marcação (`design.forms.checks`). O teste do design passou a executar todas as verificações (as últimas ficavam depois da saída do script e não rodavam).
+
 - Studio Account: a navegação segue o Studio Design. As abas são Serviços, Integrações e Ajuda (antes "Ajuda e suporte"), com a aba aberta marcada, e Termos de Uso, Privacidade e Mensagens de suporte pertencem a Ajuda, com o link Voltar para Ajuda e suporte no fim. Trocar o token e desativar a Saúde passam a pedir confirmação. O formulário de suporte e o de resposta usam o formulário padrão (grupo com legenda), os avisos seguem o padrão do design e uma página inexistente mostra a página de erro padrão com o botão Ir para Serviços.
 
 - Studio Hub: a aba Adicionar deixou de existir. Enviar passou para Documentos (Pesquisar, Recentes, A revisar, Enviar) e a nova aba Conexões reúne E-mail, Nuvem e Apps, todas no mesmo formato. A pasta de entrada deixou de ser aba: o grupo com Importar agora aparece em Enviar só quando há arquivos esperando, e o endereço antigo redireciona para Enviar. O Estado não mostra mais o caminho da pasta.

@@ -180,8 +180,8 @@ SECOES = [("/", "Resumo"), ("/terminal", "Terminal"), ("/servicos", "Serviços")
 SUBABAS = {"/nuvem": [("/nuvem", "Continuidade"), ("/monitor", "Consumo de IA")],
            "/servicos": [("/servicos", "Ligar e desligar"), ("/manutencao", "Manutenção")]}
 ABA_DE = {r: aba for aba, itens in SUBABAS.items() for r, _ in itens}
-# Ajustes (botão no topo): as variáveis do .env e, por último, a Ajuda. As variáveis têm script próprio: a subaba carrega a página inteira.
-AJUSTES = [("/ajustes", "Variáveis"), ("/ajuda", "Ajuda")]
+# Ajustes (botão no topo): as variáveis do .env e, por último, o Suporte (o dono recebe o suporte; a Ajuda é dos usuários, no Account). As variáveis têm script próprio: a subaba carrega a página inteira.
+AJUSTES = [("/ajustes", "Variáveis"), ("/suporte", "Suporte")]
 
 _shell = None
 
@@ -511,35 +511,36 @@ def pg_configuracoes(q: dict, sess: dict) -> tuple:
 
 
 def pg_usuarios(q: dict, sess: dict) -> tuple:
-    """Donos (só leitura), convidados com os serviços de cada um, formulário para adicionar e o Cloudflare (plano e aplicar)."""
+    """Donos (só leitura), adicionar convidado, os acessos de cada convidado (marcar, desmarcar e remover) e o Cloudflare (plano e aplicar)."""
     st = usuarios.situacao()
-    csrf = e(sess["csrf"])
-    nomes = {k: v[0] for k, v in usuarios.SERVICOS.items()}
-    linhas = []
+    csrf = sess["csrf"]
+    f = design.forms
+    opcoes = [(k, v[0]) for k, v in usuarios.SERVICOS.items() if v[3]]
+    convidados = []
     for em, sv in st["convidados"].items():
-        linhas.append(f'<tr><th scope="row">{e(em)}</th><td>{e(", ".join(nomes.get(x, x) for x in sv))}</td><td>'
-                      f'<form class="linha" method="post" action="/usuarios/remover" data-confirma="Remover {e(em)}? A pessoa perde o acesso."><input type="hidden" name="csrf" value="{csrf}"><input type="hidden" name="email" value="{e(em)}">'
-                      f'<button type="submit" aria-label="Remover {e(em)}">Remover</button></form></td></tr>')
-    tabela = ('<table><caption>Convidados e os serviços a que têm acesso</caption><thead><tr><th scope="col">E-mail</th><th scope="col">Serviços</th><th scope="col">Ação</th></tr></thead><tbody>'
-              + "".join(linhas) + "</tbody></table>") if linhas else "<p>Nenhum convidado. Adicione um e-mail acima para dar acesso.</p>"
-    caixas = "".join(f'<label><input type="checkbox" name="servico" value="{k}"> {e(v[0])}</label> ' for k, v in usuarios.SERVICOS.items() if v[3])
+        salvar = f.form("/usuarios/salvar", csrf, f.hidden(email=em) + f.checks("servico", opcoes, sv), button="Salvar acessos",
+                        accessible_name=f"Salvar acessos de {em}", legend=f"Acessos de {em}")
+        remover = design.botao_post("/usuarios/remover", "Remover", csrf, {"email": em}, f"Remover {em}",
+                                    confirmar=f"Remover {em}? A pessoa perde o acesso a todos os serviços.")
+        convidados.append(salvar + remover)
+    lista = "".join(convidados) if convidados else '<p class="vazio">Nenhum convidado. Adicione um e-mail em Adicionar convidado para dar acesso.</p>'
     falta = usuarios.configurado()
     if falta:
         cf = f'<p class="nota">Cloudflare ainda não configurado: {e(falta)}. Sem isso a lista só vale no StudioLibre; o Access não é alterado.</p>'
     else:
-        cf = (f'<form class="linha" method="post" action="/usuarios/cloudflare"><input type="hidden" name="csrf" value="{csrf}">'
-              '<button type="submit" name="acao" value="ver" aria-describedby="d-cf-ver">Ver o que vai mudar</button> <span id="d-cf-ver">Só consulta a Cloudflare e mostra o plano.</span></form>'
-              f'<form class="linha" method="post" action="/usuarios/cloudflare"><input type="hidden" name="csrf" value="{csrf}">'
-              '<button type="submit" name="acao" value="aplicar" aria-describedby="d-cf-ap">Aplicar no Cloudflare</button> <span id="d-cf-ap">Cria ou atualiza as políticas e os aplicativos e revoga as sessões de quem saiu.</span></form>')
+        cf = ('<p>Ver o que vai mudar só consulta a Cloudflare e mostra o plano.</p>'
+              + design.botao_post("/usuarios/cloudflare", "Ver o que vai mudar", csrf, {"acao": "ver"})
+              + '<p>Aplicar cria ou atualiza as políticas e os aplicativos e revoga as sessões de quem saiu.</p>'
+              + design.botao_post("/usuarios/cloudflare", "Aplicar no Cloudflare", csrf, {"acao": "aplicar"},
+                                  confirmar="Aplicar no Cloudflare? Cria ou atualiza as políticas e os aplicativos e revoga as sessões de quem saiu da lista."))
     marca = '<span data-mudou hidden></span>' if sess.pop("_mudou_usuarios", False) else ""
-    corpo = (marca + "<p>Os donos entram em todos os serviços. Convidados entram só nos que você marcar. Health, Finance e Controls são só de donos e não aparecem na escolha. "
-             "A lista fica no .env e vale no StudioLibre depois de reiniciar (o botão Recarregar StudioLibre, no fim da página, faz isso).</p>"
-             f"<h2>Donos</h2><p>{e(', '.join(st['donos']) or 'nenhum dono cadastrado (STUDIO_CFACCESS_EMAILS em Ajustes)')}</p>"
-             f"<h2>Convidados</h2>{tabela}"
-             f'<h2>Adicionar ou trocar um convidado</h2><form method="post" action="/usuarios/adicionar"><input type="hidden" name="csrf" value="{csrf}">'
-             '<p><label for="usr-email">E-mail do convidado (o mesmo da conta Microsoft ou do código por e-mail)</label> <input type="email" id="usr-email" name="email" autocomplete="off" required></p>'
-             f'<fieldset><legend>Serviços liberados</legend>{caixas}</fieldset><p><button type="submit">Salvar convidado</button></p></form>'
-             f"<h2>Cloudflare Access</h2>{cf}")
+    corpo = (marca + "<p>Os donos entram em todos os serviços. Convidados entram só nos serviços marcados; Health, Finance e Controls são só de donos. "
+             "A lista vale no StudioLibre depois de reiniciar (botão Recarregar StudioLibre, no fim da página) e no Cloudflare depois de Aplicar.</p>"
+             + f.group("Donos", f"<p>{e(', '.join(st['donos']) or 'Nenhum dono cadastrado. Informe STUDIO_CFACCESS_EMAILS em Ajustes.')}</p>")
+             + f.form("/usuarios/salvar", csrf, f.field("usr-email", "E-mail do convidado (o mesmo da conta Microsoft ou do código por e-mail)", "email", "email", required=True)
+                      + f.checks("servico", opcoes), button="Adicionar convidado", legend="Adicionar convidado")
+             + f.group("Convidados", lista)
+             + f.group("Cloudflare Access", cf))
     return "Usuários", corpo
 
 
@@ -662,7 +663,7 @@ def pg_monitor(q: dict, sess: dict) -> tuple:
 
 
 ROTAS = {"/": pg_inicio, "/terminal": pg_terminal, "/servicos": pg_servicos, "/monitor": pg_monitor, "/usuarios": pg_usuarios, "/nuvem": pg_nuvem, "/ajustes": pg_configuracoes, "/manutencao": pg_manutencao,
-         "/ajuda": lambda q, sess: ("Ajuda", __import__("studio_ajuda").ajuda_do_servico("controls", design.base_ajuda()))}
+         "/suporte": lambda q, sess: ("Suporte", __import__("studio_ajuda").ajuda_do_servico("controls", design.base_ajuda(), dono=True))}
 
 SCRIPT = r"""
 (function(){
@@ -1179,6 +1180,9 @@ class Painel(nuvem.ManipuladorBase):
                 sh = obter_shell()
                 self._json(200, completar(sh.pasta, (q.get("linha") or [""])[0][:4000]) if not sh.rodando() else {"opcoes": []})
                 return
+            if rota == "/ajuda":   # rota antiga da subaba, hoje Suporte
+                self._enviar(301, b"", extra=[("Location", "/suporte")])
+                return
             funcao = ROTAS.get(rota)
             if not funcao:
                 self._enviar(404, pagina(*design.erro_pagina(404, "/", "Ir à visão geral"), sess))
@@ -1248,7 +1252,7 @@ class Painel(nuvem.ManipuladorBase):
                 self._json(200, {"ok": not motivo, "mensagem": (motivo or (f"{nome} removida do .env." if acao == "remover" else f"{nome} salva.")
                            + " Vale quando o serviço que usa for reiniciado.")})
                 return
-            elif rota == "/usuarios/adicionar":
+            elif rota == "/usuarios/salvar":
                 motivo = usuarios.definir(campos.get("email", ""), getattr(self, "_multi", {}).get("servico", []))
                 auditar(ip, "usuários: salvar convidado", campos.get("email", "") + ("" if not motivo else " (recusado)"))
                 sess["flash"] = ("erro", motivo) if motivo else ("ok", f"{campos.get('email', '').strip().lower()} salvo. Para valer no Cloudflare, use Aplicar no Cloudflare; no StudioLibre, Recarregar StudioLibre.")
