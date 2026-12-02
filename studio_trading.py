@@ -62,9 +62,9 @@ def pg_mesa(ctx):
     r = m.resumo()
     t = _ticker_padrao(ctx)
     corpo = f'<p role="status">Simulação: nenhuma ordem é enviada a corretora. {e(_resumo_texto(r))}</p>'
-    corpo += ('<form method="get" action="/mesa"><label for="ticker">Código do ativo</label>'
+    corpo += ('<form id="f-ver-cotacao" method="get" action="/mesa"><fieldset><legend>Ver cotação</legend><label for="ticker">Código do ativo</label>'
               f'<input id="ticker" name="t" type="text" value="{e(t)}" maxlength="10" autocapitalize="characters" autocomplete="off">'
-              '<button type="submit">Ver cotação</button></form>')
+              '<button type="submit">Ver cotação</button></fieldset></form>')
     if t:
         try:
             s = m.sinal(t)
@@ -74,11 +74,11 @@ def pg_mesa(ctx):
                       else "<p>Sem posição neste ativo.</p>")
         except m.ErroTrading as ex:
             corpo += f'<p class="erro" role="alert">{e(ex)}</p>'
-        corpo += (f'<h2>Ordem</h2><form method="post" action="/ordem"><input type="hidden" name="csrf" value="{e(ctx.csrf)}"><input type="hidden" name="ticker" value="{e(t)}">'
+        corpo += (f'<form id="f-ordem" method="post" action="/ordem"><fieldset><legend>Ordem</legend><input type="hidden" name="csrf" value="{e(ctx.csrf)}"><input type="hidden" name="ticker" value="{e(t)}">'
                   '<label for="qtd">Quantidade</label><input id="qtd" name="qtd" type="text" inputmode="numeric" maxlength="9" required>'
                   '<label for="tipo">Tipo</label><select id="tipo" name="tipo"><option value="mercado">A mercado (preço atual)</option><option value="limite">Limitada (preço máximo ou mínimo)</option></select>'
                   '<label for="limite">Preço limite (só na ordem limitada)</label><input id="limite" name="limite" type="text" inputmode="decimal" maxlength="12">'
-                  '<button type="submit" name="lado" value="C">Comprar</button><button type="submit" name="lado" value="V">Vender</button></form>')
+                  '<button type="submit" name="lado" value="C">Comprar</button><button type="submit" name="lado" value="V">Vender</button></fieldset></form>')
         corpo += design.botao_post("/fechar", "Fechar posição", ctx.csrf, {"ticker": t}, f"Fechar posição de {t}", confirmar=f"Fechar a posição de {t}?")
     corpo += design.botao_post("/cancelar-todas", "Cancelar ordens abertas", ctx.csrf, {"ticker": t} if t else None, confirmar="Cancelar todas as ordens abertas" + (f" de {t}" if t else "") + "?")
     return "Mesa", corpo
@@ -92,7 +92,7 @@ def pg_carteira(ctx):
     if r["bloqueado"]:
         res = f'<p class="erro" role="alert">Limite de perda do dia atingido: novas compras bloqueadas.</p>{res}'
     if not r["posicoes"]:
-        return "Carteira", res + '<h2>Posições</h2><p role="status">Nenhuma posição aberta.</p>'
+        return "Carteira", res + '<h2>Posições</h2><p role="status">Nenhuma posição aberta. Abra uma ordem na Mesa para começar.</p>'
     linhas = [[e(p["ticker"]), str(p["qtd"]), brl(p["preco_medio"]), brl(p["preco"]), brl(p["valor"]), brl(p["resultado"]), f'{p["pct"]:+.2f}%'.replace(".", ","),
                design.botao_post("/fechar", "Fechar", ctx.csrf, {"ticker": p["ticker"]}, f'Fechar posição de {p["ticker"]}', confirmar=f'Fechar a posição de {p["ticker"]}?')] for p in r["posicoes"]]
     return "Carteira", res + "<h2>Posições</h2>" + _tabela("Posições abertas", ["Ativo", "Quantidade", "Preço médio", "Preço atual", "Valor", "Resultado", "Variação", "Ação"], linhas)
@@ -100,7 +100,7 @@ def pg_carteira(ctx):
 
 def _tabela_ordens(ctx, ordens: list, com_acao: bool) -> str:
     if not ordens:
-        return '<p role="status">Nenhuma ordem.</p>'
+        return '<p role="status">Nenhuma ordem. As ordens da simulação aparecem aqui depois de enviadas na Mesa.</p>'
     cab = ["Número", "Ativo", "Lado", "Quantidade", "Tipo", "Limite", "Situação", "Preço executado", "Criada em"] + (["Ação"] if com_acao else [])
     linhas = []
     for o in ordens:
@@ -138,23 +138,23 @@ def pg_analise(ctx):
 
 def pg_lista(ctx):
     lista = m.lista_acompanhada()
-    form = ('<form method="post" action="/acompanhamento/adicionar"><label for="novo">Código do ativo a acompanhar</label>'
+    form = ('<form id="f-acompanhar-ativo" method="post" action="/acompanhamento/adicionar"><fieldset><legend>Acompanhar ativo</legend><label for="novo">Código do ativo a acompanhar</label>'
             f'<input id="novo" name="ticker" type="text" maxlength="10" autocapitalize="characters" required><input type="hidden" name="csrf" value="{e(ctx.csrf)}">'
-            '<button type="submit">Acompanhar</button></form>')
+            '<button type="submit">Acompanhar</button></fieldset></form>')
     if not lista:
-        return "Acompanhamento", form + '<p role="status">Nenhum ativo em acompanhamento.</p>'
+        return "Acompanhamento", form + '<p role="status">Nenhum ativo em acompanhamento. Informe um código de ativo acima para acompanhar.</p>'
     lis = "".join(f'<li>{e(t)} ' + design.botao_post("/acompanhamento/remover", "Remover", ctx.csrf, {"ticker": t}, f"Remover {t} do acompanhamento", confirmar=f"Remover {t} do acompanhamento?") + design.botao("/mesa", "Abrir na mesa", {"t": t}, f"Abrir {t} na mesa") + "</li>" for t in lista)
     return "Acompanhamento", form + f'<ul class="lista">{lis}</ul>'
 
 
 def aj_limites(ctx):
     c = m.ler_config()
-    form = (f'<form method="post" action="/ajustes/limites"><input type="hidden" name="csrf" value="{e(ctx.csrf)}">'
+    form = (f'<form id="f-limites" method="post" action="/ajustes/limites"><fieldset><legend>Limites</legend><input type="hidden" name="csrf" value="{e(ctx.csrf)}">'
             f'<label for="lo">Limite por ordem (R$)</label><input id="lo" name="limite_ordem" type="text" inputmode="decimal" value="{c["limite_ordem"]:.2f}">'
             f'<label for="lp">Limite de perda por dia (R$)</label><input id="lp" name="limite_perda_dia" type="text" inputmode="decimal" value="{c["limite_perda_dia"]:.2f}">'
             f'<label for="mo">Máximo de ordens abertas</label><input id="mo" name="max_ordens" type="text" inputmode="numeric" value="{c["max_ordens"]}">'
             f'<label for="tx">Taxa por operação (%)</label><input id="tx" name="taxa_pct" type="text" inputmode="decimal" value="{c["taxa_pct"]:.2f}">'
-            '<button type="submit">Salvar limites</button></form>')
+            '<button type="submit">Salvar limites</button></fieldset></form>')
     return "Limites", form
 
 
@@ -164,19 +164,19 @@ def aj_cotacoes(ctx):
     botoes = "".join(design.botao_post("/ajustes/fonte", n, ctx.csrf, {"fonte": k}) if k != fonte else f'<p role="status">Fonte atual: {e(n)}.</p>' for k, n in nomes.items())
     manual = ""
     if fonte == "manual":
-        manual = ('<h2>Informar preço</h2><form method="post" action="/ajustes/preco"><label for="pt">Código do ativo</label>'
+        manual = ('<form id="f-informar-preco" method="post" action="/ajustes/preco"><fieldset><legend>Informar preço</legend><label for="pt">Código do ativo</label>'
                   f'<input id="pt" name="ticker" type="text" maxlength="10" required><input type="hidden" name="csrf" value="{e(ctx.csrf)}">'
-                  '<label for="pp">Preço (R$)</label><input id="pp" name="preco" type="text" inputmode="decimal" required><button type="submit">Informar preço</button></form>')
+                  '<label for="pp">Preço (R$)</label><input id="pp" name="preco" type="text" inputmode="decimal" required><button type="submit">Informar preço</button></fieldset></form>')
     return "Cotações", f"<p>Fonte das cotações.</p>{botoes}{manual}"
 
 
 def aj_conta(ctx):
     c = m.ler_config()
     form = (f'<p>Caixa inicial da conta simulada: {brl(c["caixa_inicial"])}.</p>'
-            f'<form method="post" action="/ajustes/zerar"><input type="hidden" name="csrf" value="{e(ctx.csrf)}">'
+            f'<form id="f-zerar-a-conta" method="post" action="/ajustes/zerar"><fieldset><legend>Zerar a conta</legend><input type="hidden" name="csrf" value="{e(ctx.csrf)}">'
             '<label for="cx">Novo caixa inicial (R$)</label><input id="cx" name="caixa" type="text" inputmode="decimal" value="100000">'
             '<p><input id="ok" name="confirmar" type="checkbox" value="1"><label for="ok" style="display:inline">Confirmo que quero apagar ordens, posições e histórico e recomeçar a conta</label></p>'
-            '<button type="submit">Zerar a conta</button></form>')
+            '<button type="submit">Zerar a conta</button></fieldset></form>')
     return "Simulação", form
 
 
