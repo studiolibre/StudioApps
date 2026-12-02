@@ -148,5 +148,21 @@ st, _, r = post("/ajustes/arquivar", {"csrf": csrf, "c": "python", "confirmar": 
 _, corpo, _ = req("GET", "/ajustes")
 confere("arquivar confirmado", st == 303 and d.obter_pasta("python") is None and "arquivada" in corpo and (K / ".arquivo" / "python").is_dir() and not (K / "python").exists())
 
+# excluir de vez
+_, corpo, _ = req("GET", "/ajustes")
+confere("Ajustes tem Excluir a pasta com confirmação no navegador", "Excluir a pasta" in corpo and "data-confirma=" in corpo and "não há volta" in corpo)
+con = d.conectar()
+con.execute("INSERT INTO cards (pasta, titulo, corpo, dia, criado) VALUES ('direito-civil-2', 't', 'c', '2026-12-01', '2026-12-01')")
+con.commit()
+st, _, r = post("/ajustes/excluir", {"csrf": csrf, "c": "direito-civil-2"})
+confere("excluir sem confirmar é recusado", d.obter_pasta("direito-civil-2") is not None and (K / "direito-civil-2" / "c.md").is_file())
+st, _, r = post("/ajustes/excluir", {"csrf": "x", "c": "direito-civil-2", "confirmar": "1"})
+confere("excluir sem csrf é recusado", st == 403 and d.obter_pasta("direito-civil-2") is not None)
+st, _, r = post("/ajustes/excluir", {"csrf": csrf, "c": "direito-civil-2", "confirmar": "1"})
+_, corpo, _ = req("GET", "/ajustes")
+confere("excluir confirmado apaga pasta, arquivos e cards, sem guardar cópia", st == 303 and d.obter_pasta("direito-civil-2") is None and "excluída" in corpo
+        and not (K / "direito-civil-2").exists() and not list((K / ".arquivo").glob("direito-civil-2*"))
+        and d.conectar().execute("SELECT COUNT(*) FROM cards WHERE pasta = 'direito-civil-2'").fetchone()[0] == 0)
+
 print("\n" + ("Tudo certo." if not falhas else f"{falhas} falha(s)."))
 sys.exit(1 if falhas else 0)

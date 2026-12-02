@@ -183,6 +183,13 @@ def _grupo(form_html: str, legenda: str) -> str:
     return cabeca + "<fieldset><legend>" + e(legenda) + "</legend>" + form_html[abre:].replace("</form>", "</fieldset></form>")
 
 
+def _botao_excluir(csrf: str, rel: str, nome: str) -> str:
+    """Botão que apaga de vez uma pasta do Learn; o navegador pergunta antes e Cancelar mantém tudo."""
+    return design.botao_post("/ajustes/excluir", "Excluir a pasta " + nome, csrf, {"c": rel, "confirmar": "1"},
+                             confirmar=f"Excluir a pasta {nome} de vez? Os arquivos, as lições, os estudos e os cards dela são apagados e não há volta. "
+                                       "Para guardar sem apagar, use Arquivar. Cancelar mantém tudo.")
+
+
 def aviso(sess: dict) -> str:
     f = sess.get("flash")
     if not f:
@@ -309,7 +316,8 @@ def pg_pasta(sess: dict, rel: str) -> str:
     agenda_html = ('<p>Cards são pílulas de conhecimento enviadas por notificação (aviso no Mac e aviso genérico no iPhone). '
                    'Até 3 cards e 1 lição por dia; os cards saem de 4 em 4 horas a partir do horário. 0 desliga.</p>' + _form_agenda(p, csrf, "pasta")
                    + design.botao_post("/card/novo", "Gerar um card agora", csrf, {"c": rel}))
-    novo = design.botao("/nova", "Criar subpasta aqui", {"pai": rel}) + design.botao("/ajustes/arquivar", "Arquivar esta pasta", {"c": rel})
+    novo = (design.botao("/nova", "Criar subpasta aqui", {"pai": rel}) + design.botao("/ajustes/arquivar", "Arquivar esta pasta", {"c": rel})
+            + _botao_excluir(csrf, rel, p["nome"]))
     voltar = design.botao("/", "Trocar de tema")
     return aviso(sess) + cab + agenda_html + tabela + subs + novo + form_imp + form_ed + voltar
 
@@ -490,7 +498,8 @@ def pg_ajustes(sess: dict, tema: str = "") -> str:
         achou = True
         saida += (f'<h3>{e(reg["nome"])}</h3><p class="meta">{e(reg["caminho"])}: {e(dados.CATEGORIAS[reg["categoria"]][0])}, {e(reg["tipo"] or "sem tipo")}.</p>'
                   + _form_agenda(reg, csrf, "ajustes", f"_{i}")
-                  + design.botao("/pasta", "Abrir a pasta", {"c": reg["caminho"]}) + design.botao("/ajustes/arquivar", "Arquivar a pasta", {"c": reg["caminho"]}))
+                  + design.botao("/pasta", "Abrir a pasta", {"c": reg["caminho"]}) + design.botao("/ajustes/arquivar", "Arquivar a pasta", {"c": reg["caminho"]})
+                  + _botao_excluir(csrf, reg["caminho"], reg["nome"]))
     return saida if achou else saida + '<p role="status">Nenhuma pasta ainda.</p>'
 
 
@@ -832,7 +841,7 @@ class Learn(nuvem.ManipuladorBase):
             self._voz(sess)
             return
         if rota not in ("/sair", "/criar", "/atualizar", "/tipo", "/importar", "/sortear", "/responder", "/repetir", "/gravar",
-                        "/licao/nova", "/licao/repetir", "/licao/responder", "/licao/audio", "/agenda", "/card/novo", "/cards/lido", "/ajustes/definir", "/ajustes/arquivar", "/perguntar"):
+                        "/licao/nova", "/licao/repetir", "/licao/responder", "/licao/audio", "/agenda", "/card/novo", "/cards/lido", "/ajustes/definir", "/ajustes/arquivar", "/ajustes/excluir", "/perguntar"):
             self._pagina(405, "Não permitido", "<p>Esta ação não existe.</p>", sess)
             return
         tipo_c = self.headers.get("Content-Type", "")
@@ -925,6 +934,12 @@ class Learn(nuvem.ManipuladorBase):
                 r = dados.arquivar_pasta(campos.get("c", ""))
                 sess["flash"] = ("ok", f"Pasta {r['pasta']} arquivada" + (f" em knowledge/{r['guardada_em']}." if r["guardada_em"] else "."))
                 destino = "/ajustes"
+            elif rota == "/ajustes/excluir":
+                if campos.get("confirmar") != "1":
+                    raise dados.ErroLearn("Confirme a exclusão.")
+                r = dados.excluir_pasta(campos.get("c", ""))
+                sess["flash"] = ("ok", f"Pasta {r['pasta']} excluída, com os arquivos, as lições, os estudos e os cards dela.")
+                destino = "/ajustes"
             elif rota == "/perguntar":   # só consulta o modelo sobre o que o aluno já fez; nada é alterado
                 q_ = " ".join(campos.get("pergunta", "").split())[:300]
                 destino = campos.get("volta", "/")
@@ -984,7 +999,7 @@ class Learn(nuvem.ManipuladorBase):
                 sess["flash"] = ("ok", f"Arquivo {r['arquivo']} importado.")
         except dados.ErroLearn as ex:
             sess["flash"] = ("erro", str(ex))
-            if rota in ("/ajustes/definir", "/ajustes/arquivar") or (rota == "/agenda" and campos.get("volta") == "ajustes"):
+            if rota in ("/ajustes/definir", "/ajustes/arquivar", "/ajustes/excluir") or (rota == "/agenda" and campos.get("volta") == "ajustes"):
                 destino = "/ajustes"
             elif rota in ("/card/novo", "/licao/nova", "/sortear") and campos.get("c"):
                 destino = {"/card/novo": "/cards", "/licao/nova": "/licoes", "/sortear": "/estudos"}[rota] + "?t=" + quote(topo(campos["c"]))

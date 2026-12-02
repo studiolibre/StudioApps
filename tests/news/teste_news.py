@@ -545,6 +545,32 @@ _hp.chamar_local = lambda sistema, usuario, modelo="", max_tokens=700, timeout=2
 confere("News: Perguntar com CSRF errado é recusado", req("POST", "/perguntar", urlencode({"csrf": "errado", "pergunta": "o que saiu hoje", "volta": "/"}), cookie=ck)[0] == 403)
 _s, _h, _ = req("POST", "/perguntar", urlencode({"csrf": csrf, "pergunta": "o que saiu hoje", "volta": "/"}), cookie=ck)
 confere("News: Perguntar volta para a mesma tela", _s == 303 and _h.get("location") == "/", _h)
+# fontes: adicionar e remover pela tela
+_tf = req("GET", "/fontes", cookie=ck)[2].decode("utf-8")
+confere("News: subaba Fontes lista as fontes com Remover e pede confirmação", 'aria-label="Seções dos Ajustes"' in _tf and ">Fontes</a>" in _tf and "Remover a fonte" in _tf
+        and "data-confirma=" in _tf and "Cancelar mantém a fonte" in _tf and "Adicionar fonte" in _tf and _tf.count("<h1") == 1)
+_n0 = len(hn.carregar_fontes())
+_s, _, c_ = req("POST", "/fontes/adicionar", urlencode({"csrf": "errado", "nome": "X", "url": "https://x.test/f"}), cookie=ck)
+confere("News: adicionar fonte com CSRF errado é recusado", _s == 403 and len(hn.carregar_fontes()) == _n0)
+_s, _, c_ = req("POST", "/fontes/adicionar", urlencode({"csrf": csrf, "nome": "Fonte Nova", "url": "ftp://x/y", "categoria": "Mundo", "idioma": "pt"}), cookie=ck)
+_t_ = c_.decode("utf-8")
+confere("News: endereço inválido mostra o erro e devolve o digitado", _s == 200 and 'role="alert"' in _t_ and "https://" in _t_ and 'value="Fonte Nova"' in _t_ and len(hn.carregar_fontes()) == _n0, _t_[:300])
+_s, _h, _ = req("POST", "/fontes/adicionar", urlencode({"csrf": csrf, "nome": "Fonte Nova", "url": "https://x.test/feed", "categoria": "Mundo", "nova_categoria": "Categoria Nova", "idioma": "en"}), cookie=ck)
+_novas = [f for f in hn.carregar_fontes() if f["nome"] == "Fonte Nova"]
+confere("News: adicionar fonte grava na lista, com categoria nova e idioma", _s == 303 and _h.get("location") == "/fontes" and len(_novas) == 1
+        and _novas[0]["categoria"] == "Categoria Nova" and _novas[0]["idioma"] == "en")
+_tf = req("GET", "/fontes", cookie=ck)[2].decode("utf-8")
+confere("News: depois de adicionar, o aviso de sucesso aparece e a fonte entra na lista", "Fonte Nova adicionada" in _tf and "Fonte Nova" in _tf)
+_s, _, c_ = req("POST", "/fontes/adicionar", urlencode({"csrf": csrf, "nome": "fonte nova", "url": "https://y.test/feed", "categoria": "Mundo"}), cookie=ck)
+confere("News: nome repetido é recusado", "Já existe uma fonte" in c_.decode("utf-8") and len(hn.carregar_fontes()) == _n0 + 1)
+_s, _, c_ = req("POST", "/fontes/remover", urlencode({"csrf": "errado", "nome": "Fonte Nova"}), cookie=ck)
+confere("News: remover com CSRF errado é recusado", _s == 403 and len([f for f in hn.carregar_fontes() if f["nome"] == "Fonte Nova"]) == 1)
+_s, _h, _ = req("POST", "/fontes/remover", urlencode({"csrf": csrf, "nome": "Fonte Nova"}), cookie=ck)
+confere("News: remover tira só essa fonte e preserva as outras entradas do arquivo", _s == 303 and len(hn.carregar_fontes()) == _n0
+        and len(json.loads((RAIZ / "fontes.json").read_text(encoding="utf-8"))["fontes"]) == len(FONTES["fontes"]))
+_s, _, c_ = req("POST", "/fontes/remover", urlencode({"csrf": csrf, "nome": "Fonte Nova"}), cookie=ck)
+confere("News: remover fonte que não existe mostra o erro", "Fonte não encontrada" in c_.decode("utf-8"))
+
 for _ in range(60):
     _t = txt(req("GET", "/", cookie=ck)[2])
     if "Saiu uma notícia de teste." in _t:

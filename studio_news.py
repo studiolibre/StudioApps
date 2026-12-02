@@ -869,9 +869,94 @@ main h1{line-height:1.25;margin-top:1rem}h2{line-height:1.3;margin:0 0 .3rem;fon
 """
 
 
+# ----------------------------------------------------------------------------------------
+# Fontes: o usuário adiciona e remove pela tela (Ajustes, Fontes), sem editar arquivo
+# ----------------------------------------------------------------------------------------
+_trava_fontes = threading.Lock()
+IDIOMAS_FONTE = [("pt", "Português"), ("en", "Inglês, com o título traduzido")]
+
+
+class ErroFonte(Exception):
+    """Pedido de fonte recusado, com a mensagem que o usuário lê."""
+
+
+def _ler_arquivo_fontes() -> dict:
+    try:
+        dados = json.loads(FONTES_ARQ.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        dados = {}
+    if not isinstance(dados, dict) or not isinstance(dados.get("fontes"), list):
+        dados = {**(dados if isinstance(dados, dict) else {}), "fontes": []}
+    return dados
+
+
+def _gravar_arquivo_fontes(dados: dict) -> None:
+    tmp = FONTES_ARQ.with_name(FONTES_ARQ.name + ".tmp")
+    tmp.write_text(json.dumps(dados, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    os.replace(tmp, FONTES_ARQ)
+
+
+def categorias_das_fontes() -> list:
+    return sorted({f["categoria"] for f in carregar_fontes()}, key=sem_acento)
+
+
+def adicionar_fonte(nome: str, url: str, categoria: str, idioma: str = "pt", nova_categoria: str = "") -> dict:
+    nome, url = " ".join(nome.split())[:60], url.strip()
+    categoria = " ".join((nova_categoria or categoria).split())[:60]
+    if not nome:
+        raise ErroFonte("Informe o nome da fonte.")
+    if not url.startswith(("http://", "https://")) or " " in url or len(url) > 500:
+        raise ErroFonte("Informe o endereço do feed, começando por http:// ou https://.")
+    if not categoria:
+        raise ErroFonte("Escolha uma categoria ou escreva o nome de uma nova.")
+    if idioma not in dict(IDIOMAS_FONTE):
+        idioma = "pt"
+    with _trava_fontes:
+        dados = _ler_arquivo_fontes()
+        if any(isinstance(f, dict) and sem_acento(str(f.get("nome", ""))) == sem_acento(nome) for f in dados["fontes"]):
+            raise ErroFonte(f"Já existe uma fonte chamada {nome}. Escolha outro nome ou remova a antiga.")
+        nova = {"categoria": categoria, "nome": nome, "url": url, "idioma": idioma, "limite": 10}
+        dados["fontes"].append(nova)
+        _gravar_arquivo_fontes(dados)
+    return nova
+
+
+def remover_fonte(nome: str) -> int:
+    """Tira a fonte da lista. As notícias já guardadas continuam até saírem dos 30 dias. Devolve quantas entradas saíram."""
+    with _trava_fontes:
+        dados = _ler_arquivo_fontes()
+        antes = len(dados["fontes"])
+        dados["fontes"] = [f for f in dados["fontes"] if not (isinstance(f, dict) and f.get("nome") == nome)]
+        if len(dados["fontes"]) == antes:
+            raise ErroFonte("Fonte não encontrada. Ela pode já ter sido removida.")
+        _gravar_arquivo_fontes(dados)
+    ESTADO["fontes"].pop(nome, None)
+    return antes - len(dados["fontes"])
+
+
+def pg_fontes(csrf: str) -> str:
+    linhas = []
+    for f in sorted(carregar_fontes(), key=lambda x: (sem_acento(x["categoria"]), sem_acento(x["nome"]))):
+        est = ESTADO["fontes"].get(f["nome"]) or {}
+        situacao = "ainda não lida" if not est else ("lendo normalmente" if est.get("ok") else "com falha na última leitura")
+        linhas.append(design.lists.item(f["nome"], f["categoria"], situacao, actions=design.lists.remove_button(
+            "/fontes/remover", csrf, {"nome": f["nome"]}, f"Remover a fonte {f['nome']}",
+            confirm=f"Remover a fonte {f['nome']}? Ela deixa de ser lida. As notícias já guardadas dela continuam por até 30 dias. Cancelar mantém a fonte.")))
+    lista = design.forms.group("Fontes cadastradas", design.lists.items(
+        linhas, "Nenhuma fonte cadastrada. Adicione uma fonte abaixo para voltar a receber notícias.", "lista-fontes"))
+    cats = [(c, c) for c in categorias_das_fontes()]
+    campos = (design.forms.field("fonte-nome", "Nome da fonte", "nome", required=True, free=True)
+              + design.forms.field("fonte-url", "Endereço do feed (RSS ou Atom)", "url", "url", required=True)
+              + design.forms.select("fonte-categoria", "Escolha uma categoria", "categoria", cats)
+              + design.forms.field("fonte-nova", "Ou escreva uma categoria nova", "nova_categoria", free=True)
+              + design.forms.select("fonte-idioma", "Escolha o idioma da fonte", "idioma", IDIOMAS_FONTE))
+    return lista + design.forms.form("/fontes/adicionar", csrf, campos, "Adicionar fonte")
+
+
+
 # Uma só seção de leitura (Notícias). O estado das fontes é estado técnico: fica em Ajustes, botão no topo (Studio Design).
 AJUSTES = "/estado"
-AJUSTES_ITENS = [("/estado", "Estado das fontes"), ("/ajuda", "Ajuda")]
+AJUSTES_ITENS = [("/estado", "Estado das fontes"), ("/fontes", "Fontes"), ("/ajuda", "Ajuda")]
 
 
 def contexto_noticias(categoria: str = "", pergunta: str = "", llm=None) -> str:
@@ -889,6 +974,9 @@ def pagina(titulo: str, corpo: str, sess: dict = None) -> bytes:
     nav = sair = scripts = ""
     conteudo = f"<h1>{e(titulo)}</h1>{corpo}"
     ajustes_html = ""
+    if sess and sess.get("flash"):
+        tipo_fl, texto_fl = sess.pop("flash")
+        conteudo = f"<h1>{e(titulo)}</h1>{design.aviso_flash(tipo_fl, e(texto_fl))}{corpo}"
     if sess:
         rota_atual = (sess.get("atual", "/") or "/").split("?")[0]
         em_ajustes = rota_atual in dict(AJUSTES_ITENS)
@@ -1160,13 +1248,30 @@ class News(nuvem.ManipuladorBase):
                 self._ir("/entrar")
                 return
             if metodo == "POST":
-                if rota not in ("/sair", "/perguntar"):
+                if rota not in ("/sair", "/perguntar", "/fontes/adicionar", "/fontes/remover"):
                     self._pagina(405, "Não permitido", "<p>Este site é somente de leitura.</p>", sess)
                     return
                 n = min(int(self.headers.get("Content-Length") or 0), 4096)
                 campos = {k: v[0] for k, v in parse_qs(self.rfile.read(n).decode("utf-8", "replace")).items()}
                 if not secrets.compare_digest(campos.get("csrf", ""), sess["csrf"]):
                     self._pagina(403, "Pedido recusado", "<p>Token de segurança inválido. Volte e tente de novo.</p>", sess)
+                    return
+                if rota in ("/fontes/adicionar", "/fontes/remover"):
+                    try:
+                        if rota == "/fontes/adicionar":
+                            f_ = adicionar_fonte(campos.get("nome", ""), campos.get("url", ""), campos.get("categoria", ""), campos.get("idioma", "pt"), campos.get("nova_categoria", ""))
+                            sess["flash"] = ("ok", f"Fonte {f_['nome']} adicionada. Ela é lida na próxima atualização.")
+                        else:
+                            remover_fonte(campos.get("nome", ""))
+                            sess["flash"] = ("ok", "Fonte removida.")
+                    except ErroFonte as ex:
+                        tok_r = design.draft.VAR.set(design.draft.store(campos))   # o que foi digitado volta aos campos
+                        try:
+                            self._pagina(200, "Fontes", design.aviso_flash("erro", e(str(ex))) + pg_fontes(sess["csrf"]), sess)
+                        finally:
+                            design.draft.VAR.reset(tok_r)
+                        return
+                    self._ir("/fontes")
                     return
                 if rota == "/perguntar":   # só consulta o modelo local sobre as notícias; nada é alterado
                     q_ = " ".join(campos.get("pergunta", "").split())[:300]
@@ -1248,6 +1353,8 @@ class News(nuvem.ManipuladorBase):
             self._pagina(status, titulo, corpo, sess)
         elif rota == "/estado":
             self._pagina(200, "Estado das fontes", pg_estado(), sess)
+        elif rota == "/fontes":
+            self._pagina(200, "Fontes", pg_fontes(sess["csrf"]), sess)
         elif rota == "/ajuda":
             import studio_ajuda
             self._pagina(200, "Ajuda", studio_ajuda.ajuda_do_servico("news", design.base_ajuda()), sess)

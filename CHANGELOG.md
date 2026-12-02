@@ -4,6 +4,8 @@ Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recur
 
 ## 2026-12-02
 
+- Learn: Excluir a pasta, em Ajustes e na tela da pasta, apaga de vez os arquivos, as lições, os estudos e os cards, com confirmação (Arquivar continua guardando sem apagar).
+- News: a subaba Fontes, em Ajustes, adiciona fontes (nome, endereço do feed, categoria e idioma) e remove fontes com confirmação, sem editar arquivo; erro devolve o que foi digitado.
 - Learn e News: formulários de criação, importação, agenda, resposta, exercícios e entrada passaram a ter grupo com legenda, anunciado pelo leitor de tela, e id para o foco voltar ao mesmo formulário.
 
 ## 2026-12-01

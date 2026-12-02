@@ -86,7 +86,7 @@ FAQ = {
     ],
     "news": [
         ("De onde vêm as notícias?",
-         "De fontes que o dono configura. O resumo de cada notícia é gerado por inteligência artificial e deve ser conferido na fonte original."),
+         "De fontes que você escolhe. Em Ajustes, na subaba Fontes, você adiciona uma fonte com o nome, o endereço do feed e a categoria, e remove a que não quer mais (a remoção pede confirmação). O resumo de cada notícia é gerado por inteligência artificial e deve ser conferido na fonte original."),
         ("Como leio no iPhone?",
          "Copie o endereço do feed RSS da fonte e assine no seu leitor de RSS."),
     ],
@@ -95,6 +95,8 @@ FAQ = {
          "Crie uma pasta, escolha a categoria (aleatório ou sequencial) e o tipo, e importe PDF, Markdown, texto, Word, EPUB ou áudio. As subpastas herdam as configurações da pasta de cima."),
         ("Como funcionam os cards e as lições?",
          "Em pastas aleatórias, o Learn sorteia trechos para perguntas e respostas. Em pastas sequenciais, gera lições crescentes com exercícios. Em Ajustes você define quantos cards e lições recebe por dia e se quer notificações."),
+        ("Como apago um estudo?",
+         "Em Ajustes, cada pasta tem Arquivar, que a tira do Learn sem apagar os arquivos, e Excluir, que apaga de vez os arquivos, as lições, os estudos e os cards dela. A exclusão pede confirmação e não tem volta."),
         ("Meu áudio fica guardado?",
          "Por padrão, não: o áudio da sua resposta é apagado depois de transcrito. A opção de guardá-lo fica nos Ajustes do Learn."),
     ],

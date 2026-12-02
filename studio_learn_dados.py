@@ -11,6 +11,7 @@ Usa só a biblioteca padrão do Python.
 import hashlib
 import os
 import re
+import shutil
 import sqlite3
 import threading
 import unicodedata
@@ -486,6 +487,35 @@ def arquivar_pasta(rel: str) -> dict:
             con.execute(f"DELETE FROM {tab} WHERE {col} = ? OR {col} LIKE ? ESCAPE '\\'", (rel, like))
         con.commit()
     return {"pasta": rel, "guardada_em": destino_rel}
+
+
+def excluir_pasta(rel: str) -> dict:
+    """Apaga de vez a pasta (e as subpastas) criada pelo usuário: os arquivos no disco e tudo o que o banco guarda dela (cadastro, documentos, agenda,
+    estudos, lições com respostas e cards). Não há volta; quem quer guardar usa arquivar_pasta. Devolve a pasta e a quantidade de itens apagados."""
+    rel = normalizar_caminho(rel)
+    if not rel:
+        raise ErroLearn("Escolha uma pasta.")
+    with _trava:
+        con = conectar()
+        if not con.execute("SELECT 1 FROM pastas WHERE caminho = ?", (rel,)).fetchone():
+            raise ErroLearn("Pasta não encontrada.")
+        origem = pasta_no_disco(rel)
+        if origem.is_symlink():
+            raise ErroLearn("Esta pasta é um atalho e não pode ser excluída por aqui.")
+        like = rel.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "/%"
+        ids = [r[0] for r in con.execute("SELECT id FROM licoes WHERE pasta = ? OR pasta LIKE ? ESCAPE '\\'", (rel, like))]
+        for i in ids:
+            con.execute("DELETE FROM respostas WHERE licao_id = ?", (i,))
+        apagados = len(ids)
+        for tab in ("licoes", "estudos", "cards", "documentos", "agenda"):
+            col = "pasta"
+            apagados += con.execute(f"DELETE FROM {tab} WHERE {col} = ? OR {col} LIKE ? ESCAPE '\\'", (rel, like)).rowcount if tab != "licoes" else 0
+        con.execute("DELETE FROM licoes WHERE pasta = ? OR pasta LIKE ? ESCAPE '\\'", (rel, like))
+        con.execute("DELETE FROM pastas WHERE caminho = ? OR caminho LIKE ? ESCAPE '\\'", (rel, like))
+        con.commit()
+        if origem.is_dir():
+            shutil.rmtree(origem)
+    return {"pasta": rel, "itens": apagados}
 
 
 def resumo() -> dict:
