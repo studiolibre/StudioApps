@@ -32,7 +32,7 @@ if [ -z "$INSTALADOR" ]; then echo "Não achei o certificado Developer ID Instal
 VERSAO="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' macapp/Info.plist)"
 APP="dist/StudioLibre.app"
 PKG="dist/StudioLibre-$VERSAO.pkg"
-rm -rf dist
+rm -rf dist/StudioLibre.app dist/arm64 dist/x86_64 dist/StudioLibre-*.pkg
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/pt-BR.lproj" dist/arm64 dist/x86_64
 set -e
 swiftc -O -target arm64-apple-macos12.0 -o dist/arm64/StudioLibre macapp/StudioLibre.swift
