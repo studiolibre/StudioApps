@@ -92,9 +92,9 @@ def disponivel() -> tuple:
     """(True, '') ou (False, motivo em português)."""
     nome, _ = motor()
     if not nome:
-        return False, "Nenhum transcritor instalado no Mac. Instale com: brew install whisper-cpp ffmpeg (e aponte STUDIO_LEARN_WHISPER_MODELO para um modelo ggml)."
+        return False, "A transcrição de áudio ainda não está disponível neste servidor. Envie o conteúdo em texto, PDF ou Word."
     if not (shutil.which("ffmpeg") or shutil.which("afconvert")):
-        return False, "Falta um conversor de áudio (brew install ffmpeg)."
+        return False, "A conversão de áudio ainda não está disponível neste servidor. Envie o conteúdo em texto, PDF ou Word."
     return True, ""
 
 

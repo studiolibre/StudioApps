@@ -211,7 +211,7 @@ def pg_entrar(erro: str = "") -> bytes:
 
 def _lista_pastas(itens: list, destino: str = "pasta") -> str:
     if not itens:
-        return '<p role="status">Nenhuma pasta ainda.</p>'
+        return '<p role="status">Nenhuma pasta ainda. Use o botão Novo estudo para criar a primeira.</p>'
     linhas = "".join(
         (f'<tr><th scope="row"><a href="/tema?t={quote(p["caminho"])}">{e(p["nome"])}</a></th>' if destino == "tema"
          else f'<tr><th scope="row"><a href="/pasta?c={quote(p["caminho"])}">{e(p["nome"])}</a></th>') + f'<td>{e(p["categoria_nome"])}</td>'
@@ -298,7 +298,7 @@ def pg_pasta(sess: dict, rel: str) -> str:
     docs = dados.listar_documentos(rel)
     linhas = "".join(f'<tr><th scope="row">{e(d["nome"])}</th><td>{d["bytes"] // 1024 + 1} KB</td><td>{e(d["alterado"])}</td></tr>' for d in docs)
     tabela = (f'<table><caption>Documentos da pasta</caption><thead><tr><th scope="col">Arquivo</th><th scope="col">Tamanho</th><th scope="col">Alterado</th></tr></thead><tbody>{linhas}</tbody></table>'
-              if docs else '<p role="status">Nenhum documento nesta pasta.</p>')
+              if docs else '<p role="status">Nenhum documento nesta pasta. Use Importar documento, abaixo, para acrescentar o primeiro.</p>')
     sub = dados.listar_pastas(rel)
     subs = f'<h2>Subpastas</h2>{_lista_pastas(sub)}' if sub else ""
     cab = (f'<p>Categoria: <strong>{e(p["categoria_nome"])}</strong>. Tipo: <strong>{e(p["tipo"] or "sem tipo")}</strong>'
@@ -407,7 +407,7 @@ def pg_estudos(sess: dict, tema: str) -> str:
                   + "".join(design.botao_post("/sortear", "Sortear trecho e perguntar" + (f" em {x['nome']}" if len(sortear) > 1 else ""), csrf, {"c": x["caminho"], "t": tema}) for x in sortear))
     itens = [h for h in estudo.historico("", 5000) if no_tema(h["pasta"], tema)]
     if not itens:
-        return saida + '<p role="status">Nenhum estudo ainda neste tema.</p>'
+        return saida + '<p role="status">Nenhum estudo ainda neste tema. Os estudos aparecem depois que a IA analisa um documento da pasta.</p>'
     linhas = "".join(f'<tr><th scope="row"><a href="/estudo?id={h["id"]}">Estudo {h["id"]}</a></th><td>{e(h["criado"])}</td><td>{e(h["pasta"])}</td>'
                      f'<td>{e(Path(h["documento"]).name) if h["documento"] else "nota antiga"}</td><td>{e(ESTADOS.get(h["estado"], h["estado"]))}</td></tr>' for h in itens[:200])
     nota = f' Mostrando os 200 mais recentes de {len(itens)}.' if len(itens) > 200 else ""
@@ -426,7 +426,7 @@ def pg_licoes(sess: dict, tema: str) -> str:
                   f'Ainda dá para criar cerca de {pr["restantes"]} com o material atual.{media}</p>' + design.botao_post("/licao/nova", "Próxima lição", csrf, {"c": x["caminho"], "t": tema}))
     itens = [h for h in licoes.listar("", 5000) if no_tema(h["pasta"], tema)]
     if not itens:
-        return saida + '<p role="status">Nenhuma lição ainda neste tema.</p>'
+        return saida + '<p role="status">Nenhuma lição ainda neste tema. Defina as lições por dia nos Ajustes do tema ou abra a pasta para gerar a primeira.</p>'
     linhas = "".join(f'<tr><th scope="row"><a href="/licao?id={h["id"]}">Lição {h["numero"]}{(": " + e(h["titulo"])) if h["titulo"] else ""}</a></th>'
                      f'<td>{e(h["pasta"])}</td><td>{e(ESTADOS_LICAO.get(h["estado"], h["estado"]))}</td>'
                      f'<td>{(str(round(h["nota"] * 100)) + "%") if h["nota"] is not None else "sem nota"}</td></tr>' for h in itens[:100])
@@ -500,7 +500,7 @@ def pg_ajustes(sess: dict, tema: str = "") -> str:
                   + _form_agenda(reg, csrf, "ajustes", f"_{i}")
                   + design.botao("/pasta", "Abrir a pasta", {"c": reg["caminho"]}) + design.botao("/ajustes/arquivar", "Arquivar a pasta", {"c": reg["caminho"]})
                   + _botao_excluir(csrf, reg["caminho"], reg["nome"]))
-    return saida if achou else saida + '<p role="status">Nenhuma pasta ainda.</p>'
+    return saida if achou else saida + '<p role="status">Nenhuma pasta ainda. Crie o primeiro tema em Novo estudo.</p>'
 
 
 def pg_arquivar(sess: dict, rel: str) -> str:

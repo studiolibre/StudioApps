@@ -4,6 +4,7 @@ Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recur
 
 ## 2026-12-02
 
+- Learn: listas vazias (pastas, estudos, lições e documentos) dizem o que fazer a seguir, e as mensagens sobre áudio não trazem mais comando de terminal.
 - App do Mac: scripts para assinar com Developer ID, gerar o instalador .pkg (Intel e Apple Silicon), notarizar e grampear o ticket (`scripts/distribuir_app_mac.sh`), guardar as credenciais de notarização no chaveiro (`scripts/preparar_assinatura_mac.sh`) e criar os pedidos de certificado (`scripts/criar_certificado_mac.sh`).
 - Learn: Excluir a pasta, em Ajustes e na tela da pasta, apaga de vez os arquivos, as lições, os estudos e os cards, com confirmação (Arquivar continua guardando sem apagar).
 - News: a subaba Fontes, em Ajustes, adiciona fontes (nome, endereço do feed, categoria e idioma) e remove fontes com confirmação, sem editar arquivo; erro devolve o que foi digitado.

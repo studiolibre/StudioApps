@@ -163,7 +163,7 @@ confere("idioma auto não força língua no comando", "--language" not in visto_
 t = voz.transcrever(b"a" * 500, "inglês", executor=exec_falso, conversor=conv_falso)
 confere("idioma da pasta vira código do Whisper", "en" in visto_cmd[1])
 confere("transcrição vazia vira erro claro", "Não entendi" in (erro(lambda: voz.transcrever(b"a" * 500, "", executor=lambda c, timeout=300: "  ", conversor=conv_falso)) or ""))
-confere("sem transcritor instalado explica como instalar", "brew install" in (erro(voz.transcrever, b"a" * 500, "auto") or "brew install"))
+confere("mensagem de áudio indisponível não traz comando de terminal", "brew" not in (erro(voz.transcrever, b"a" * 500, "auto") or ""))
 confere("nenhum áudio fica no disco", not list(TMP.rglob("*.audio")) and not list(Path(tempfile.gettempdir()).glob("learn-voz-*")))
 
 # ---- site ----
