@@ -19,6 +19,7 @@ Usa só a biblioteca padrão do Python.
 import html
 import os
 import re
+import unicodedata
 import secrets
 import sys
 import time
@@ -174,6 +175,14 @@ def com_perguntar(sess: dict, corpo: str, tema: str = "") -> str:
     return corpo + perguntar.bloco_html(sess["csrf"] + (":" + tema if tema else ""), sess["csrf"], volta, "Perguntar sobre os estudos" if not tema else "Perguntar sobre este tema", dica)
 
 
+def _grupo(form_html: str, legenda: str) -> str:
+    """Envolve os campos de um formulário num fieldset com legenda e dá ao formulário um id, para o leitor de tela anunciar o grupo e o foco voltar a ele (Studio Design)."""
+    ident = "f-" + re.sub(r"[^a-z0-9]+", "-", unicodedata.normalize("NFKD", legenda).encode("ascii", "ignore").decode().lower()).strip("-")
+    abre = form_html.index(">") + 1
+    cabeca = form_html[:abre].replace("<form ", '<form id="' + ident + '" ', 1)
+    return cabeca + "<fieldset><legend>" + e(legenda) + "</legend>" + form_html[abre:].replace("</form>", "</fieldset></form>")
+
+
 def aviso(sess: dict) -> str:
     f = sess.get("flash")
     if not f:
@@ -185,11 +194,11 @@ def aviso(sess: dict) -> str:
 
 def pg_entrar(erro: str = "") -> bytes:
     msg = f'<p class="erro" role="alert">{e(erro)}</p>' if erro else ""
-    corpo = (f'{msg}<form method="post" action="/entrar"><label for="senha">Senha</label>'
+    corpo = (f'{msg}<form id="f-entrar" method="post" action="/entrar"><fieldset><legend>Entrar</legend><label for="senha">Senha</label>'
              '<input id="senha" name="senha" type="password" autocomplete="current-password" required>'
              '<label for="codigo">Código de verificação de 6 dígitos</label>'
              '<input id="codigo" name="codigo" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required>'
-             '<button type="submit">Entrar</button></form>')
+             '<button type="submit">Entrar</button></fieldset></form>')
     return pagina("Entrar", corpo)
 
 
@@ -247,7 +256,7 @@ def pg_nova(sess: dict, pai: str = "") -> str:
     radios += ('<div class="tipo-op"><input type="radio" id="tipo_novo_r" name="tipo" value="__novo__" aria-describedby="tipo_novo_d"><label for="tipo_novo_r">Um tipo novo</label>'
                '<p class="meta" id="tipo_novo_d">A IA usa o perfil genérico: estuda o material e, se faltar contexto, pergunta. Escreva o nome abaixo.</p>'
                '<label for="tipo_novo">Nome do tipo novo</label><input id="tipo_novo" name="tipo_novo" type="text" maxlength="40"></div>')
-    return (aviso(sess) +
+    return (aviso(sess) + _grupo(
             f'<form class="campos" method="post" action="/criar" enctype="multipart/form-data"><input type="hidden" name="csrf" value="{e(csrf)}">'
             '<label for="nome">Nome do tema de estudo</label><input id="nome" name="nome" type="text" maxlength="80" required>'
             f'<label for="pai">Dentro de (deixe em branco para um tema novo)</label><select id="pai" name="pai"><option value="">Nenhuma, é um tema novo</option>{pais}</select>'
@@ -257,7 +266,7 @@ def pg_nova(sess: dict, pai: str = "") -> str:
             f'<fieldset class="opcao"><legend>Tipo de estudo</legend>{radios}</fieldset>'
             '<label for="idioma">Idioma de estudo (só para o tipo Idiomas)</label><input id="idioma" name="idioma" type="text" maxlength="40">'
             '<p class="meta">Em subpasta, categoria e idioma em branco herdam da pasta de cima.</p>'
-            '<button type="submit">Criar estudo</button></form>')
+            '<button type="submit">Criar estudo</button></form>', "Novo estudo"))
 
 
 def _form_agenda(p: dict, csrf: str, volta: str = "pasta", sufixo: str = "") -> str:
@@ -265,13 +274,13 @@ def _form_agenda(p: dict, csrf: str, volta: str = "pasta", sufixo: str = "") -> 
     rel = p["caminho"]
     ag = cards.obter_agenda(rel)
     sel = lambda mx, atual_: "".join(f'<option value="{k}"{" selected" if k == atual_ else ""}>{k}</option>' for k in range(mx + 1))  # noqa: E731
-    return (f'<form class="campos" method="post" action="/agenda"><input type="hidden" name="csrf" value="{e(csrf)}"><input type="hidden" name="c" value="{e(rel)}">'
+    return _grupo(f'<form class="campos" method="post" action="/agenda"><input type="hidden" name="csrf" value="{e(csrf)}"><input type="hidden" name="c" value="{e(rel)}">'
             f'<input type="hidden" name="volta" value="{e(volta)}">'
             f'<label for="cards_dia{sufixo}">Cards por dia (0 a 3)</label><select id="cards_dia{sufixo}" name="cards_dia">{sel(3, ag["cards_dia"])}</select>'
             + (f'<label for="licao_dia{sufixo}">Lições por dia (0 ou 1)</label><select id="licao_dia{sufixo}" name="licao_dia">{sel(1, ag["licao_dia"])}</select>' if p["categoria"] == "sequencial"
                else '<input type="hidden" name="licao_dia" value="0">')
             + f'<label for="horario{sufixo}">Horário (hora:minuto)</label><input id="horario{sufixo}" name="horario" type="text" value="{e(ag["horario"])}" pattern="[0-2]?[0-9]:[0-5][0-9]" maxlength="5" required>'
-            '<button type="submit">Salvar agenda</button></form>')
+            '<button type="submit">Salvar agenda</button></form>', "Cards e lições por dia")
 
 
 def pg_pasta(sess: dict, rel: str) -> str:
@@ -287,17 +296,17 @@ def pg_pasta(sess: dict, rel: str) -> str:
     subs = f'<h2>Subpastas</h2>{_lista_pastas(sub)}' if sub else ""
     cab = (f'<p>Categoria: <strong>{e(p["categoria_nome"])}</strong>. Tipo: <strong>{e(p["tipo"] or "sem tipo")}</strong>'
            f'{(". Idioma: <strong>" + e(p["idioma"]) + "</strong>") if p.get("idioma") else ""}.</p>')
-    form_imp = (f'<h2>Importar documento</h2><form class="campos" method="post" action="/importar" enctype="multipart/form-data">'
+    form_imp = ('' + _grupo(f'<form class="campos" method="post" action="/importar" enctype="multipart/form-data">'
                 f'<input type="hidden" name="csrf" value="{e(csrf)}"><input type="hidden" name="c" value="{e(rel)}">'
                 '<label for="arquivo">Arquivo (PDF, Markdown, texto, Word, EPUB, M4A ou MP3)</label><input id="arquivo" name="arquivo" type="file" required>'
-                '<button type="submit">Importar</button></form>')
-    form_ed = (f'<h2>Mudar categoria e tipo</h2><form class="campos" method="post" action="/atualizar"><input type="hidden" name="csrf" value="{e(csrf)}">'
+                '<button type="submit">Importar</button></form>', "Importar documento"))
+    form_ed = ('' + _grupo(f'<form class="campos" method="post" action="/atualizar"><input type="hidden" name="csrf" value="{e(csrf)}">'
                f'<input type="hidden" name="c" value="{e(rel)}">'
                f'<label for="categoria">Categoria</label><select id="categoria" name="categoria">{_opcoes_categoria(p["categoria"])}</select>'
                f'<label for="tipo">Tipo</label><select id="tipo" name="tipo">{_opcoes_tipo(p["tipo"])}</select>'
                f'<label for="idioma">Idioma de estudo</label><input id="idioma" name="idioma" type="text" maxlength="40" value="{e(p.get("idioma") or "")}">'
-               '<button type="submit">Salvar</button></form>')
-    agenda_html = ('<h2>Cards e lições por dia</h2><p>Cards são pílulas de conhecimento enviadas por notificação (aviso no Mac e aviso genérico no iPhone). '
+               '<button type="submit">Salvar</button></form>', "Mudar categoria e tipo"))
+    agenda_html = ('<p>Cards são pílulas de conhecimento enviadas por notificação (aviso no Mac e aviso genérico no iPhone). '
                    'Até 3 cards e 1 lição por dia; os cards saem de 4 em 4 horas a partir do horário. 0 desliga.</p>' + _form_agenda(p, csrf, "pasta")
                    + design.botao_post("/card/novo", "Gerar um card agora", csrf, {"c": rel}))
     novo = design.botao("/nova", "Criar subpasta aqui", {"pai": rel}) + design.botao("/ajustes/arquivar", "Arquivar esta pasta", {"c": rel})
@@ -319,9 +328,9 @@ def pg_tipos(sess: dict) -> str:
                      + (f'<p><strong>Em breve:</strong> {e(p["depois"])}</p>' if p["depois"] else "") + "</details>")
     return (aviso(sess) + '<p>Cada tipo traz regras próprias para a IA. Tipos que você cadastra usam o perfil genérico: a IA estuda o material e, se faltar contexto, pergunta.</p>'
             f'<table><caption>Tipos de estudo</caption><thead><tr><th scope="col">Tipo</th><th scope="col">Categoria sugerida</th><th scope="col">Para quê</th></tr></thead><tbody>{linhas}</tbody></table>{detalhes}'
-            f'<form class="campos" method="post" action="/tipo"><input type="hidden" name="csrf" value="{e(csrf)}">'
+            + _grupo(f'<form class="campos" method="post" action="/tipo"><input type="hidden" name="csrf" value="{e(csrf)}">'
             '<label for="nome">Novo tipo de estudo</label><input id="nome" name="nome" type="text" maxlength="40" required>'
-            '<button type="submit">Cadastrar tipo</button></form>' + design.botao("/ajustes", "Voltar aos Ajustes"))
+            '<button type="submit">Cadastrar tipo</button></form>', "Novo tipo de estudo") + design.botao("/ajustes", "Voltar aos Ajustes"))
 
 
 def pg_estudo(sess: dict, id_: int) -> tuple:
@@ -344,9 +353,9 @@ def pg_estudo(sess: dict, id_: int) -> tuple:
         # estudo vindo das notas antigas (Notes): pergunta, resposta esperada escondida até você tentar, leitura, artigos e áudio
         corpo += f'<p class="meta">Estudo de {e(est["criado"][:16])}, importado das notas antigas.</p><h2>Pergunta</h2><p>{e(est["pergunta"])}</p>'
         corpo += (f'<details><summary>Resposta esperada (confira só depois de tentar)</summary><p>{e(est["correcao"].split(chr(10), 1)[-1]).replace(chr(10), "<br>")}</p></details>')
-        corpo += (f'<form class="campos" method="post" action="/responder"><input type="hidden" name="csrf" value="{e(csrf)}"><input type="hidden" name="id" value="{id_}">'
+        corpo += _grupo(f'<form class="campos" method="post" action="/responder"><input type="hidden" name="csrf" value="{e(csrf)}"><input type="hidden" name="id" value="{id_}">'
                   '<label for="resposta">Tentar responder agora (a correção usa a leitura abaixo)</label><textarea id="resposta" name="resposta" rows="5" maxlength="4000" required></textarea>'
-                  '<button type="submit">Enviar resposta</button></form>')
+                  '<button type="submit">Enviar resposta</button></form>', "Enviar resposta")
         if est["trecho"]:
             corpo += f'<h2>Leitura</h2><blockquote>{e(est["trecho"]).replace(chr(10), "<br>")}</blockquote>'
         if estudo.caminho_audio(id_):
@@ -357,9 +366,9 @@ def pg_estudo(sess: dict, id_: int) -> tuple:
     else:
         corpo += f'<h2>Pergunta</h2><p>{e(est["pergunta"])}</p>'
         if st == "perguntado":
-            corpo += (f'<form class="campos" method="post" action="/responder"><input type="hidden" name="csrf" value="{e(csrf)}"><input type="hidden" name="id" value="{id_}">'
+            corpo += _grupo(f'<form class="campos" method="post" action="/responder"><input type="hidden" name="csrf" value="{e(csrf)}"><input type="hidden" name="id" value="{id_}">'
                       '<label for="resposta">Sua resposta</label><textarea id="resposta" name="resposta" rows="6" maxlength="4000" required></textarea>'
-                      '<button type="submit">Enviar resposta</button></form>')
+                      '<button type="submit">Enviar resposta</button></form>', "Sua resposta")
         else:
             corpo += f'<h2>Sua resposta</h2><p>{e(est["resposta"])}</p>'
         if st == "corrigindo":
@@ -589,7 +598,7 @@ def pg_licao(sess: dict, id_: int) -> tuple:
                 corpo += (f'<h3>Exercício {n}: {e(ex["enunciado"])}</h3><p>Sua resposta{" (falada)" if r and r["via"] == "voz" else ""}: {e(r["resposta"]) if r else "sem resposta"}.</p>'
                           + (f'<p>{e(r["correcao"])}</p>' if r and r["correcao"] else ""))
     if aberto:
-        corpo += form + '<button type="submit">Enviar respostas</button></form>'
+        corpo += _grupo(form + '<button type="submit">Enviar respostas</button></form>', "Exercícios da lição")
     if st == "corrigindo":
         corpo += '<p role="status">Corrigindo suas respostas. Atualize em alguns instantes.</p>' + atualizar + repetir
     elif st == "erro_correcao":

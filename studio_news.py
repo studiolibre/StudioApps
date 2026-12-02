@@ -908,11 +908,11 @@ def pagina(titulo: str, corpo: str, sess: dict = None) -> bytes:
 
 def pg_entrar(erro: str = "") -> bytes:
     msg = f'<p class="erro" role="alert">{e(erro)}</p>' if erro else ""
-    corpo = (f'{msg}<form method="post" action="/entrar"><label for="senha">Senha</label>'
+    corpo = (f'{msg}<form id="f-entrar" method="post" action="/entrar"><fieldset><legend>Entrar</legend><label for="senha">Senha</label>'
              '<input id="senha" name="senha" type="password" autocomplete="current-password" required>'
              '<label for="codigo">Código de verificação de 6 dígitos</label>'
              '<input id="codigo" name="codigo" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required>'
-             '<button type="submit">Entrar</button></form>')
+             '<button type="submit">Entrar</button></fieldset></form>')
     return pagina("Entrar", corpo)
 
 

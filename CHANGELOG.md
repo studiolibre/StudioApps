@@ -2,6 +2,10 @@
 
 Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recurso novo ganha um bloco "## AAAA-MM-DD - título" com itens iniciados por hífen, acima dos anteriores. As páginas do site são geradas deste arquivo.
 
+## 2026-12-02
+
+- Learn e News: formulários de criação, importação, agenda, resposta, exercícios e entrada passaram a ter grupo com legenda, anunciado pelo leitor de tela, e id para o foco voltar ao mesmo formulário.
+
 ## 2026-12-01
 
 - Hub: campo Buscar no topo, entre o menu Conta e o botão Ajustes, que pesquisa documentos e notas (Option+Shift+B; Alt+Shift+B no Windows e no Linux), e botão fixo Nova anotação, embaixo, que abre o campo de digitação (Option+Shift+A; Esc fecha), para todas as pessoas. A IA analisa a anotação e sugere ideia, contato, endereço, lembrete, evento, ligação ou mensagem, sempre com aceite; para convidados as sugestões aparecem sem envio automático. Componentes novos no design: `design.busca_topo` e `design.nota_rapida`.
