@@ -326,7 +326,7 @@ confere("outras rotas continuam exigindo sessão", req("GET", "/nuvem")[0] == 30
 tk = hc.nova_sessao()[0]
 s, h, _ = req("GET", "/nuvem", cookie=tk)
 csrf = re.search(r'data-csrf="([^"]+)"', h).group(1)
-confere("tela Nuvem: seções por provedor, botões POST e foco no Studio Design", s == 200 and "<h2>Dropbox</h2>" in h and "<h2>OneDrive</h2>" in h and "Conectar OneDrive" in h
+confere("tela Nuvem: seções por provedor, botões POST e foco no Studio Design", s == 200 and "<legend>Dropbox</legend>" in h and "<legend>OneDrive</legend>" in h and "Conectar OneDrive" in h
         and "Sincronizar agora" in h and "Desconectar Dropbox" in h and 'for="pasta-dropbox"' in h and "Nuvem" in h, h[:300])
 s, _, r = req("POST", "/nuvem/conectar", {"csrf": "errado", "provedor": "onedrive"}, tk)
 confere("conectar sem CSRF: 403", s == 403)
@@ -349,7 +349,7 @@ s, _, r = req("POST", "/nuvem/desconectar", {"csrf": csrf, "provedor": "onedrive
 confere("desconectar pela tela", s == 303 and not [x for x in nv.situacao() if x["chave"] == "onedrive"][0]["conectado"])
 tg = hc.nova_sessao("memory", CONV)[0]
 s, h, _ = req("GET", "/nuvem", cookie=tg)
-confere("a tela do convidado mostra a conexão dele (Dropbox conectado, OneDrive não)", s == 200 and "Dropbox conectado" in h and "OneDrive não conectado" in h)
+confere("a tela do convidado mostra a conexão dele (Dropbox conectado, OneDrive não)", s == 200 and "<legend>Dropbox</legend>" in h and "Não conectado." in h and "Conectado" in h)
 tg2 = hc.nova_sessao("memory", CONV2)[0]
 s, h, _ = req("GET", "/nuvem", cookie=tg2)
 csrf2 = re.search(r'data-csrf="([^"]+)"', h).group(1)

@@ -223,7 +223,7 @@ confere("/apps exige sessão", req("GET", "/apps")[0] == 303)
 tk = hc.nova_sessao()[0]
 s, h, _ = req("GET", "/apps", cookie=tk)
 csrf = re.search(r'data-csrf="([^"]+)"', h).group(1)
-confere("tela Apps: seção Microsoft, caixas por serviço com rótulo e botão de conectar", s == 200 and "<h2>Microsoft</h2>" in h and 'name="srv_notas"' in h and 'for="srv-microsoft-notas"' in h
+confere("tela Apps: seção Microsoft, caixas por serviço com rótulo e botão de conectar", s == 200 and "<legend>Microsoft</legend>" in h and 'name="srv_notas"' in h and 'for="srv-microsoft-notas"' in h
         and "OneNote" in h and "Microsoft To Do" in h and "Conectar Microsoft" in h and "<legend>" in h, h[:300])
 s, _, r = req("POST", "/apps/conectar", {"csrf": "errado", "provedor": "microsoft", "srv_notas": "1"}, tk)
 confere("conectar sem CSRF: 403", s == 403)
@@ -236,7 +236,7 @@ state = urllib.parse.parse_qs(urllib.parse.urlparse(loc).query)["state"][0]
 s, h, _ = req("GET", f"/nuvem/retorno?state={state}&code=codigo-bom")
 confere("retorno sem cookie conclui a conexão com os serviços escolhidos", s == 200 and "OneNote" in h and "Voltar ao Hub" in h, h[-300:])
 s, h, _ = req("GET", "/apps", cookie=tk)
-confere("depois de conectar: serviços, Sincronizar agora, Desconectar e Alterar serviços", "Microsoft conectado: OneNote, Microsoft To Do" in h and "Sincronizar agora" in h and "Desconectar Microsoft" in h and "Alterar serviços" in h, h[:400])
+confere("depois de conectar: serviços, Sincronizar agora, Desconectar e Alterar serviços", "Conectado: OneNote, Microsoft To Do" in h and "Sincronizar agora" in h and "Desconectar Microsoft" in h and "Alterar serviços" in h, h[:400])
 s, _, r = req("POST", "/apps/sincronizar", {"csrf": csrf, "provedor": "microsoft"}, tk)
 confere("sincronizar pela tela", s == 303 and r.getheader("Location") == "/apps")
 s, _, r = req("POST", "/apps/desconectar", {"csrf": csrf, "provedor": "microsoft"}, tk)

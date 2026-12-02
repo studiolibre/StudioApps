@@ -249,7 +249,7 @@ confere("segunda rodada do Trello não repete", r["novos"] == 0 and r["atualizad
 tk = hc.nova_sessao()[0]
 s, h, _ = req("GET", "/apps", cookie=tk)
 confere("tela Apps mostra as seções Microsoft, Todoist e Trello; o Planner avisa que exige conta de trabalho ou escola",
-        all(f"<h2>{n}</h2>" in h for n in ("Microsoft", "Todoist", "Trello")) and "Microsoft Planner (só conta de trabalho ou escola)" in h and "Cartões do Trello" in h and "Tarefas do Todoist" in h, h[:300])
+        all(f"<legend>{n}</legend>" in h for n in ("Microsoft", "Todoist", "Trello")) and "Microsoft Planner (só conta de trabalho ou escola)" in h and "Cartões do Trello" in h and "Tarefas do Todoist" in h, h[:300])
 confere("a rodada de fundo percorre os três provedores", cx.sincronizar_todos()["pessoas"] >= 1)
 srv.shutdown()
 fake.shutdown()

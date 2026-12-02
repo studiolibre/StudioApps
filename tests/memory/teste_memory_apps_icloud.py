@@ -175,11 +175,11 @@ def req(metodo, rota, corpo=None, cookie=""):
 tk = hc.nova_sessao()[0]
 s, h, _ = req("GET", "/apps", cookie=tk)
 csrf = re.search(r'data-csrf="([^"]+)"', h).group(1)
-confere("tela: iCloud conectado com Apple ID; campos com rótulo; senha nunca reaparece", s == 200 and "<h2>iCloud</h2>" in h and "iCloud conectado como maria@icloud.com" in h and 'for="icl-senha"' in h and 'type="password"' in h and SENHA not in h
+confere("tela: iCloud conectado com Apple ID; campos com rótulo; senha nunca reaparece", s == 200 and "<legend>iCloud</legend>" in h and "Conectado como maria@icloud.com" in h and 'for="icl-senha"' in h and 'type="password"' in h and SENHA not in h
         and "abcd-efgh" not in h and 'for="icl-usuario"' in h, h[:200])
 cx.desconectar("icloud")
 s, h, _ = req("GET", "/apps", cookie=tk)
-confere("desconectado: mostra o passo a passo da senha de aplicativo e o formulário", "account.apple.com" in h and "iCloud não conectado" in h and "Nunca use a senha do Apple ID" in h, h[:200])
+confere("desconectado: mostra o passo a passo da senha de aplicativo e o formulário", "account.apple.com" in h and "Não conectado." in h and "Nunca use a senha do Apple ID" in h, h[:200])
 s, _, _ = req("POST", "/apps/senha", {"csrf": "errado", "provedor": "icloud", "usuario": "maria@icloud.com", "senha": SENHA, "srv_agenda": "1"}, tk)
 confere("conectar sem CSRF: 403", s == 403)
 s, h, _ = req("POST", "/apps/senha", {"csrf": csrf, "provedor": "icloud", "usuario": "maria@icloud.com", "senha": "errada-errada-1234", "srv_agenda": "1"}, tk)

@@ -100,30 +100,50 @@ def pg_enviar(ctx):
     return "Enviar arquivo", form
 
 
+def _conexao(nome: str, status: str, erro: str, corpo: str) -> str:
+    """Uma conexão da lista, igual para e-mail, nuvem e apps: grupo com o nome, a situação em uma linha, o erro (se houver) e as ações."""
+    return design.forms.group(nome, f'<p role="status">{e(status)}</p>' + (f'<p class="erro" role="alert">{e(erro)}</p>' if erro else "") + corpo)
+
+
+def _ultima(x: dict) -> str:
+    return f'Última sincronização {x["ultimo"]}: {x["resumo"]}.' if x["ultimo"] else "Ainda não sincronizado."
+
+
+def _desconectar(ctx, rota: str, x: dict) -> str:
+    return design.botao_post(rota, f"Desconectar {x['nome']}", ctx.csrf, {"provedor": x["chave"]},
+                             confirmar=f"Desconectar {x['nome']}? A sincronização para; o que já foi importado é mantido.")
+
+
 def pg_entrada(ctx):
     ent = dados.pasta_entrada()
     n = len([p for p in ent.iterdir() if p.is_file() and not p.name.startswith(".")]) if ent.is_dir() else 0
-    corpo = (f'<p role="status">Pasta de entrada: {e(str(ent))}. {_plural(n, "arquivo aguardando", "arquivos aguardando")}.</p>'
-             '<p>Arquivos colocados nesta pasta são importados ao tocar em Importar agora. Os importados vão para a subpasta done e os recusados para refused.</p>'
+    corpo = (f'<p role="status">{_plural(n, "arquivo aguardando", "arquivos aguardando")} na pasta de entrada do Hub.</p>'
+             '<p>Os arquivos colocados na pasta de entrada são importados ao tocar em Importar agora. Os importados vão para a subpasta done e os recusados para refused.</p>'
              + design.botao_post("/entrada/processar", "Importar agora", ctx.csrf))
     return "Pasta de entrada", corpo
 
 
 def pg_email(ctx):
     if dados.motor() != "paperless":
-        return "E-mail", '<p role="status">O envio por e-mail usa o motor Paperless-ngx (STUDIO_HUB_MOTOR=paperless).</p>'
+        return "E-mail", '<p role="status">O envio de documentos por e-mail não está disponível nesta instalação.</p>'
     import studio_memory_paperless as pl
     est = pl.email_estado()
-    situacao = ("Conta: " + ", ".join(est["contas"]) + ". " + "; ".join(f'regra {r["nome"]} na pasta {r["pasta"]}' + ("" if r["ativa"] else " (desligada)") for r in est["regras"]) + ".") if est["contas"] else "Nenhuma conta de e-mail configurada."
-    form = (f'<form method="post" action="/email/salvar"><input type="hidden" name="csrf" value="{e(ctx.csrf)}">'
-            '<label for="usuario">Endereço de e-mail</label><input id="usuario" name="usuario" type="email" maxlength="120" required autocomplete="off">'
-            '<label for="servidor">Servidor IMAP (deixe vazio para Gmail, Outlook, iCloud, Yahoo, UOL ou Zoho; outros, como imap.exemplo.com)</label><input id="servidor" name="servidor" type="text" maxlength="100">'
-            '<label for="pasta">Pasta ou marcador a ler</label><input id="pasta" name="pasta" type="text" value="StudioLibre" maxlength="60" required>'
-            + ('<label for="senha">Senha de aplicativo (opcional: se ficar em branco, vale a senha configurada pelo administrador)</label>' if pl.senha_do_env() else '<label for="senha">Senha de aplicativo do e-mail (gerada no provedor; não use a senha principal)</label>')
-            + '<input id="senha" name="senha" type="password" maxlength="200" autocomplete="off"' + ("" if pl.senha_do_env() else " required") + '>'
-            '<label for="remetente">Só de quem (opcional)</label><input id="remetente" name="remetente" type="text" maxlength="100">'
-            '<button type="submit">Salvar</button></form>')
-    return "E-mail", f'<p role="status">{e(situacao)}</p>{form}'
+    f = design.forms
+    senha_env = pl.senha_do_env()
+    form = f.form("/email/salvar", ctx.csrf,
+                  '<label for="usuario">Endereço de e-mail</label><input id="usuario" name="usuario" type="email" maxlength="120" required autocomplete="off">'
+                  '<label for="servidor">Servidor IMAP (deixe vazio para Gmail, Outlook, iCloud, Yahoo, UOL ou Zoho; outros, como imap.exemplo.com)</label><input id="servidor" name="servidor" type="text" maxlength="100">'
+                  '<label for="pasta">Pasta ou marcador a ler</label><input id="pasta" name="pasta" type="text" value="StudioLibre" maxlength="60" required>'
+                  + ('<label for="senha">Senha de aplicativo (opcional: em branco vale a senha configurada pelo administrador)</label>' if senha_env else '<label for="senha">Senha de aplicativo do e-mail</label>')
+                  + '<input id="senha" name="senha" type="password" maxlength="200" autocomplete="off"' + ("" if senha_env else " required") + '>'
+                  '<label for="remetente">Só de quem (opcional)</label><input id="remetente" name="remetente" type="text" maxlength="100">',
+                  button="Salvar conta", legend="Conectar conta de e-mail")
+    if est["contas"]:
+        regras = "; ".join(f'regra {r["nome"]} na pasta {r["pasta"]}' + ("" if r["ativa"] else " (desligada)") for r in est["regras"])
+        situacao = "Conectado: " + ", ".join(est["contas"]) + (". " + regras if regras else "") + "."
+    else:
+        situacao = "Nenhuma conta de e-mail conectada."
+    return "E-mail", _conexao("Conta de e-mail", situacao, "", form)
 
 
 def pg_nuvem(ctx):
@@ -133,27 +153,24 @@ def pg_nuvem(ctx):
         return "Nuvem", '<p role="status">Nenhum serviço de nuvem está disponível. O administrador precisa configurar o Dropbox ou o OneDrive.</p>'
     blocos = []
     for x in itens:
-        n = e(x["nome"])
+        k = x["chave"]
         if not x["conectado"]:
-            corpo = (f'<p role="status">{n} não conectado. Na conexão padrão o Hub só lê: não altera nem apaga nada na sua nuvem. A conexão com organização também pede '
-                     'a permissão de escrita, para mover os arquivos já importados para uma pasta de importados. O Hub nunca apaga arquivos.</p>'
-                     + (f'<p class="erro" role="alert">{e(x["erro"])}</p>' if x["erro"] else "")
-                     + design.botao_post("/nuvem/conectar", f"Conectar {x['nome']}", ctx.csrf, {"provedor": x["chave"]})
-                     + design.botao_post("/nuvem/conectar", f"Conectar {x['nome']} com organização", ctx.csrf, {"provedor": x["chave"], "escrita": "1"}))
+            corpo = ('<p>O Hub só lê: não altera nem apaga nada na sua nuvem. Com organização, também move os arquivos já importados para uma pasta de importados.</p>'
+                     + design.botao_post("/nuvem/conectar", f"Conectar {x['nome']}", ctx.csrf, {"provedor": k})
+                     + design.botao_post("/nuvem/conectar", f"Conectar {x['nome']} com organização", ctx.csrf, {"provedor": k, "escrita": "1"}))
+            status = "Não conectado."
         else:
-            k = e(x["chave"])
-            corpo = (f'<p role="status">{n} conectado ' + ("com organização" if x["escrita"] else "somente para leitura") + f'. Pasta vigiada: {e(x["pasta"] or "raiz")}. '
-                     + (f'Última sincronização {e(x["ultimo"])}: {e(x["resumo"])}.' if x["ultimo"] else "Ainda não sincronizado.") + "</p>"
-                     + (f'<p class="erro" role="alert">{e(x["erro"])}</p>' if x["erro"] else "")
-                     + f'<form method="post" action="/nuvem/pasta"><input type="hidden" name="csrf" value="{e(ctx.csrf)}"><input type="hidden" name="provedor" value="{e(x["chave"])}">'
-                       f'<label for="pasta-{e(x["chave"])}">{e(x["dica"])}</label><input id="pasta-{e(x["chave"])}" name="pasta" type="text" maxlength="200" value="{e(x["pasta"])}">'
-                       f'<p><input id="sub-{k}" name="subpastas" type="checkbox" value="1"{" checked" if x["subpastas"] else ""}><label for="sub-{k}">Incluir subpastas (até {nv.MAX_PROFUNDIDADE} níveis)</label></p>'
-                       + (f'<p><input id="mov-{k}" name="mover" type="checkbox" value="1"{" checked" if x["mover"] else ""}><label for="mov-{k}">Depois de importar, mover o arquivo para a pasta {e(nv.PASTA_IMPORTADOS)}</label></p>' if x["escrita"] else "")
-                       + '<button type="submit">Salvar pasta</button></form>'
-                     + design.botao_post("/nuvem/sincronizar", "Sincronizar agora", ctx.csrf, {"provedor": x["chave"]})
-                     + ("" if x["escrita"] else design.botao_post("/nuvem/conectar", "Permitir organização (pede nova autorização)", ctx.csrf, {"provedor": x["chave"], "escrita": "1"}))
-                     + design.botao_post("/nuvem/desconectar", f"Desconectar {x['nome']}", ctx.csrf, {"provedor": x["chave"]}, confirmar=f"Desconectar {x['nome']}? A sincronização para; o que já foi importado é mantido."))
-        blocos.append(f"<section><h2>{n}</h2>{corpo}</section>")
+            status = ("Conectado com organização" if x["escrita"] else "Conectado somente para leitura") + f'. Pasta vigiada: {x["pasta"] or "raiz"}. ' + _ultima(x)
+            marcas = (f'<p><input id="sub-{k}" name="subpastas" type="checkbox" value="1"{" checked" if x["subpastas"] else ""}><label for="sub-{k}">Incluir subpastas (até {nv.MAX_PROFUNDIDADE} níveis)</label></p>')
+            if x["escrita"]:
+                marcas += (f'<p><input id="mov-{k}" name="mover" type="checkbox" value="1"{" checked" if x["mover"] else ""}><label for="mov-{k}">Depois de importar, mover o arquivo para a pasta {e(nv.PASTA_IMPORTADOS)}</label></p>')
+            corpo = (design.forms.form("/nuvem/pasta", ctx.csrf,
+                                       design.forms.hidden(provedor=k) + f'<label for="pasta-{k}">{e(x["dica"])}</label><input id="pasta-{k}" name="pasta" type="text" maxlength="200" value="{e(x["pasta"])}">' + marcas,
+                                       button="Salvar pasta", legend=f"Pasta vigiada no {x['nome']}")
+                     + design.botao_post("/nuvem/sincronizar", "Sincronizar agora", ctx.csrf, {"provedor": k})
+                     + ("" if x["escrita"] else design.botao_post("/nuvem/conectar", "Permitir organização (pede nova autorização)", ctx.csrf, {"provedor": k, "escrita": "1"}))
+                     + _desconectar(ctx, "/nuvem/desconectar", x))
+        blocos.append(_conexao(x["nome"], status, x["erro"], corpo))
     return "Nuvem", "".join(blocos)
 
 
@@ -164,43 +181,31 @@ def pg_apps(ctx):
         return "Apps", '<p role="status">Nenhum app está disponível. O administrador precisa configurar o aplicativo de pelo menos um provedor (Microsoft, Google, Notion, Todoist, Trello ou iCloud).</p>'
     blocos = []
     for x in itens:
-        n, k = e(x["nome"]), e(x["chave"])
-        marcas = "".join(f'<p><input id="srv-{k}-{e(s)}" name="srv_{e(s)}" type="checkbox" value="1"{" checked" if s in x["servicos"] or not x["servicos"] else ""}>'
-                         f'<label for="srv-{k}-{e(s)}">{e(nome)}</label></p>' for s, nome in x["disponiveis"])
+        n, k = x["nome"], x["chave"]
+        marcas = "".join(f'<p><input id="srv-{e(k)}-{e(s)}" name="srv_{e(s)}" type="checkbox" value="1"{" checked" if s in x["servicos"] or not x["servicos"] else ""}>'
+                         f'<label for="srv-{e(k)}-{e(s)}">{e(nome)}</label></p>' for s, nome in x["disponiveis"])
+        servicos = f'<fieldset><legend>Serviços que o Hub pode ler</legend>{marcas}</fieldset>'
+        sincronizar = design.botao_post("/apps/sincronizar", "Sincronizar agora", ctx.csrf, {"provedor": k}) + _desconectar(ctx, "/apps/desconectar", x)
         if x.get("fluxo") == "senha":   # iCloud: Apple ID e senha de aplicativo, sem autorização no site do provedor
-            marcas_s = "".join(f'<p><input id="srv-{k}-{e(sv)}" name="srv_{e(sv)}" type="checkbox" value="1"{" checked" if sv in x["servicos"] or not x["servicos"] else ""}>'
-                               f'<label for="srv-{k}-{e(sv)}">{e(nm)}</label></p>' for sv, nm in x["disponiveis"])
-            guia = ("<p>O iCloud não tem autorização por site: você cria uma senha de aplicativo em account.apple.com, em Entrada e segurança, Senhas de aplicativo (exige a verificação em duas etapas; "
-                    "funciona pelo navegador em qualquer sistema) e informa aqui o Apple ID e essa senha. Nunca use a senha do Apple ID. A senha fica cifrada e é usada só para ler; o Hub não altera nada. "
-                    "Os Lembretes no formato novo do iCloud não têm acesso externo.</p>")
-            form = (f'<form method="post" action="/apps/senha"><input type="hidden" name="csrf" value="{e(ctx.csrf)}"><input type="hidden" name="provedor" value="{k}">'
-                    f'<p><label for="icl-usuario">Apple ID (e-mail)</label><br><input id="icl-usuario" name="usuario" type="email" autocomplete="off" required value="{e(x["usuario"] or _icloud_conhecido())}"></p>'
-                    f'<p><label for="icl-senha">Senha de aplicativo</label><br><input id="icl-senha" name="senha" type="password" autocomplete="off" required></p>'
-                    f'<fieldset><legend>Serviços que o Hub pode ler</legend>{marcas_s}</fieldset>'
-                    f'<button type="submit">{"Atualizar conexão" if x["conectado"] else f"Conectar {n}"}</button></form>')
+            guia = ("<p>O iCloud pede uma senha de aplicativo, criada em account.apple.com, em Entrada e segurança, Senhas de aplicativo (exige a verificação em duas etapas). "
+                    "Nunca use a senha do Apple ID. A senha fica cifrada e é usada só para ler; o Hub não altera nada. Os Lembretes no formato novo do iCloud não têm acesso externo.</p>")
+            form = design.forms.form("/apps/senha", ctx.csrf,
+                                     design.forms.hidden(provedor=k)
+                                     + f'<p><label for="icl-usuario">Apple ID (e-mail)</label><br><input id="icl-usuario" name="usuario" type="email" autocomplete="off" required value="{e(x["usuario"] or _icloud_conhecido())}"></p>'
+                                     '<p><label for="icl-senha">Senha de aplicativo</label><br><input id="icl-senha" name="senha" type="password" autocomplete="off" required></p>' + servicos,
+                                     button="Atualizar conexão" if x["conectado"] else f"Conectar {n}", legend=f"Conexão com o {n}")
             if x["conectado"]:
-                corpo = (f'<p role="status">{n} conectado como {e(x["usuario"])}: {e(", ".join(x["nomes"]))}. '
-                         + (f'Última sincronização {e(x["ultimo"])}: {e(x["resumo"])}.' if x["ultimo"] else "Ainda não sincronizado.") + "</p>"
-                         + (f'<p class="erro" role="alert">{e(x["erro"])}</p>' if x["erro"] else "") + form
-                         + design.botao_post("/apps/sincronizar", "Sincronizar agora", ctx.csrf, {"provedor": x["chave"]})
-                         + design.botao_post("/apps/desconectar", f"Desconectar {x['nome']}", ctx.csrf, {"provedor": x["chave"]}, confirmar=f"Desconectar {x['nome']}? A sincronização para; o que já foi importado é mantido."))
+                blocos.append(_conexao(n, f'Conectado como {x["usuario"]}: {", ".join(x["nomes"])}. ' + _ultima(x), x["erro"], form + sincronizar))
             else:
-                corpo = f'<p role="status">{n} não conectado.</p>' + (f'<p class="erro" role="alert">{e(x["erro"])}</p>' if x["erro"] else "") + guia + form
-            blocos.append(f"<section><h2>{n}</h2>{corpo}</section>")
+                blocos.append(_conexao(n, "Não conectado.", x["erro"], guia + form))
             continue
-        escolha = (f'<form method="post" action="/apps/conectar"><input type="hidden" name="csrf" value="{e(ctx.csrf)}"><input type="hidden" name="provedor" value="{k}">'
-                   f'<fieldset><legend>Serviços que o Hub pode ler</legend>{marcas}</fieldset>'
-                   f'<button type="submit">{"Alterar serviços" if x["conectado"] else f"Conectar {n}"}</button></form>')
+        escolha = design.forms.form("/apps/conectar", ctx.csrf, design.forms.hidden(provedor=k) + servicos,
+                                    button="Alterar serviços" if x["conectado"] else f"Conectar {n}", legend=f"Serviços do {n}")
         if not x["conectado"]:
-            corpo = (f'<p role="status">{n} não conectado. O Hub só lê: não altera nem apaga nada no app. Notas, tarefas, eventos e contatos viram documentos de texto no seu acervo, '
-                     'atualizados sozinhos a cada 15 minutos.</p>' + (f'<p class="erro" role="alert">{e(x["erro"])}</p>' if x["erro"] else "") + escolha)
+            blocos.append(_conexao(n, "Não conectado.", x["erro"],
+                                   "<p>O Hub só lê: não altera nem apaga nada no app. Notas, tarefas, eventos e contatos viram documentos de texto no seu acervo, atualizados sozinhos a cada 15 minutos.</p>" + escolha))
         else:
-            corpo = (f'<p role="status">{n} conectado: {e(", ".join(x["nomes"]))}. '
-                     + (f'Última sincronização {e(x["ultimo"])}: {e(x["resumo"])}.' if x["ultimo"] else "Ainda não sincronizado.") + "</p>"
-                     + (f'<p class="erro" role="alert">{e(x["erro"])}</p>' if x["erro"] else "") + escolha
-                     + design.botao_post("/apps/sincronizar", "Sincronizar agora", ctx.csrf, {"provedor": x["chave"]})
-                     + design.botao_post("/apps/desconectar", f"Desconectar {x['nome']}", ctx.csrf, {"provedor": x["chave"]}, confirmar=f"Desconectar {x['nome']}? A sincronização para; o que já foi importado é mantido."))
-        blocos.append(f"<section><h2>{n}</h2>{corpo}</section>")
+            blocos.append(_conexao(n, f'Conectado: {", ".join(x["nomes"])}. ' + _ultima(x), x["erro"], escolha + sincronizar))
     return "Apps", "".join(blocos)
 
 

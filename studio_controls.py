@@ -463,6 +463,10 @@ CATEGORIAS = {"CLOUD": "Lab", "LAB": "Lab", "CONTROLS": "Controls", "NOTAS": "Hu
               "TRIAGEM": "Triagem", "EMAIL": "Vigia de e-mails", "EMAILS": "Vigia de e-mails", "LITELLM": "LiteLLM", "OLLAMA": "Ollama", "GERAL": "Gerais", "ALERT": "Alertas", "EXAMES": "Exames", "GITOPS": "GitOps", "MONITOR": "Monitoramento", "PERGUNTAR": "Perguntar", "VOZ": "Voz", "ACCOUNT": "Account", "SUBIR": "Subida dos serviços"}
 
 
+# Nome do grupo na tela: os produtos levam o nome que o usuário vê (Studio Health etc.); infraestrutura fica por assunto.
+NOME_PRODUTO = {"Lab": "Studio Lab", "Health": "Studio Health", "Finance": "Studio Finance", "Games": "Studio Games", "News": "Studio News", "Hub": "Studio Hub"}
+
+
 def pg_configuracoes(q: dict, sess: dict) -> tuple:
     """Tudo o que o .env guarda, em grupos que abrem e fecham (um por serviço), mais as opções que o código aceita e o .env ainda não define."""
     definidas = [d for d in config.ler() if d["nome"] not in config.OBSOLETAS]
@@ -471,7 +475,8 @@ def pg_configuracoes(q: dict, sess: dict) -> tuple:
     faltam = sorted(n for n in codigo if n not in nomes)
     def rotulo(n: str) -> str:  # chaves diferentes com o mesmo rótulo (R2 e BACKUP) viram um grupo só
         g = config.grupo(n)
-        return DESTINO.get(n.removeprefix("STUDIO_").removeprefix("HEIMDALL_")) or CATEGORIAS.get(g, g.title())
+        r = DESTINO.get(n.removeprefix("STUDIO_").removeprefix("HEIMDALL_")) or CATEGORIAS.get(g, g.title())
+        return NOME_PRODUTO.get(r, r)
     contagem: dict = {}
     for n in [d["nome"] for d in definidas] + faltam:
         contagem[rotulo(n)] = contagem.get(rotulo(n), 0) + 1
@@ -479,20 +484,21 @@ def pg_configuracoes(q: dict, sess: dict) -> tuple:
     def cat(n: str) -> str:  # grupo de um item só vai para "Outras"
         g, r = config.grupo(n), rotulo(n)
         return r if contagem.get(r, 0) > 1 or g in CATEGORIAS or n.removeprefix("STUDIO_").removeprefix("HEIMDALL_") in DESTINO else "Outras"
+    def ordem(x: str) -> tuple:  # produtos primeiro, depois a infraestrutura por assunto, e por último Gerais e Outras
+        return (2 if x == "Outras" else 1 if x == "Gerais" else 0 if x.startswith("Studio ") else 0.5, x.lower())
     grupos: dict = {}
     for i, d in enumerate(definidas):
         grupos.setdefault(cat(d["nome"]), {"def": [], "falta": []})["def"].append(_linha_config(i, d["nome"], d["valor"]))
     for i, n in enumerate(faltam):
         grupos.setdefault(cat(n), {"def": [], "falta": []})["falta"].append(_linha_config(10000 + i, n, "", codigo[n], False))
     blocos = []
-    for nome in sorted(grupos, key=lambda x: (x == "Outras", x.lower())):
+    for nome in sorted(grupos, key=ordem):
         d, f = grupos[nome]["def"], grupos[nome]["falta"]
-        resumo = f"{nome}: {len(d)} no .env" + (f", {len(f)} opções sem valor" if f else "")
-        interno = ((f"<h3>No .env</h3><ul class=\"chaves\">{''.join(d)}</ul>") if d else "") + ((f"<h3>Opções ainda sem valor</h3><ul class=\"chaves\">{''.join(f)}</ul>") if f else "")
+        resumo = f"{nome}: " + (f"{len(d)} definidas" if d else "nenhuma definida") + (f", {len(f)} sem valor" if f else "")
+        interno = ((f"<h3>Definidas</h3><ul class=\"chaves\">{''.join(d)}</ul>") if d else "") + ((f"<h3>Sem valor</h3><ul class=\"chaves\">{''.join(f)}</ul>") if f else "")
         blocos.append(f'<details class="grupo"><summary>{e(resumo)}</summary>{interno}</details>')
-    corpo = ("<p>Aqui ficam todas as configurações do StudioLibre, as que estão no arquivo .env e as outras opções que o código aceita, em grupos por serviço: abra o grupo para ver as variáveis. "
-             "Os valores aparecem por inteiro, inclusive senhas e chaves: só quem entrou neste painel vê. Salvar grava na hora, mas cada serviço só lê o valor novo quando for reiniciado "
-             "(aba Serviços) ou quando você reiniciar tudo (aba Manutenção). Antes de cada mudança o arquivo é copiado para .env.bak. "
+    corpo = ("<p>Configurações agrupadas por produto e por assunto: abra um grupo para ver as variáveis. Os valores aparecem por inteiro, inclusive senhas e chaves. "
+             "Salvar grava na hora, mas cada serviço só lê o valor novo quando for reiniciado (aba Serviços). Antes de cada mudança o arquivo é copiado para .env.bak. "
              "Cuidado com STUDIO_ACESSO_SENHA_HASH e STUDIO_ACESSO_TOTP_SEGREDO: se errar, você perde o acesso a este painel.</p>"
              '<p><label for="filtro-cfg">Filtrar pelo nome (abre os grupos que têm o que você procura)</label> <input type="search" id="filtro-cfg" autocomplete="off"></p>'
              + '<p id="resultado-config" role="status"></p>'

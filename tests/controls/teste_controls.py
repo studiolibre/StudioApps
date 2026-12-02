@@ -285,7 +285,7 @@ hcf.ARQUIVO = Path(_tf.mkdtemp()) / ".env"
 hcf.ARQUIVO.write_text("STUDIO_TESTE='um'\n", encoding="utf-8")
 s, corpo, _ = req("GET", "/ajustes", cookie=token)
 confere("configurações: lista o que está no .env, com o valor inteiro, e as opções do código", s == 200 and "STUDIO_TESTE" in corpo and 'value="um"' in corpo
-        and "<details" in corpo and "No .env" in corpo and "Opções ainda sem valor" in corpo and "Controls: " in corpo and corpo.count("<h1") == 1 and 'type="search"' in corpo, corpo[:200])
+        and "<details" in corpo and "Definidas" in corpo and "Sem valor" in corpo and "Controls: " in corpo and corpo.count("<h1") == 1 and 'type="search"' in corpo, corpo[:200])
 import re as _re
 _tit = _re.findall(r"<summary>([^<]*)</summary>", corpo)
 _nom = [t.split(":")[0] for t in _tit]
@@ -385,4 +385,5 @@ confere("sair encerra a sessão", s == 303 and "Max-Age=0" in (r.getheader("Set-
 hcx.obter_shell().encerrar()
 print("\n" + ("TUDO OK" if not falhas else f"{falhas} FALHA(S)"))
 sys.exit(1 if falhas else 0)
+
 
