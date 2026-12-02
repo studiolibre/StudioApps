@@ -19,6 +19,8 @@ import urllib.request
 from datetime import datetime
 from pathlib import Path
 
+import studiolibre_design as design
+
 AQUI = Path(__file__).resolve().parent
 e = html.escape
 EMAIL_SUPORTE = "suporte@studiolibre.io"
@@ -362,14 +364,14 @@ def texto_documento(qual: str) -> str:
 def pagina_termos_de_uso() -> tuple:
     p = termos_de_uso()
     corpo = (_cabecalho_doc("Termos de Uso") + _indice("pu", p) + _secoes("pu", p)
-             + '<p><a href="/politica-de-privacidade">Política de Privacidade</a> · <a href="/ajuda">Ajuda e suporte</a></p>')
+             + '<p><a href="/politica-de-privacidade">Política de Privacidade</a></p><p><a href="/ajuda">Voltar para Ajuda e suporte</a></p>')
     return "Termos de Uso - StudioLibre", corpo
 
 
 def pagina_privacidade() -> tuple:
     p = politica_privacidade()
     corpo = (_cabecalho_doc("Política de Privacidade") + _indice("pp", p) + _secoes("pp", p)
-             + '<p><a href="/termos-de-uso">Termos de Uso</a> · <a href="/ajuda">Ajuda e suporte</a></p>')
+             + '<p><a href="/termos-de-uso">Termos de Uso</a></p><p><a href="/ajuda">Voltar para Ajuda e suporte</a></p>')
     return "Política de Privacidade - StudioLibre", corpo
 
 
@@ -453,23 +455,25 @@ def _comandos_html() -> str:
             'No iPhone, o botão Atualizar dados agora, no Health, abre o app Atalhos.</p></section>')
 
 
+def _aviso(erro: str = "", aviso: str = "") -> str:
+    """Aviso de resultado no padrão do Studio Design (id aviso-pagina, classe erro ou ok)."""
+    return design.aviso_flash("erro", e(erro)) if erro else (design.aviso_flash("ok", e(aviso)) if aviso else "")
+
+
 def formulario_suporte(csrf: str, servico: str = "", valores: dict = None) -> str:
     v = valores or {}
-    ops_a = "".join(f'<option value="{k}"{" selected" if v.get("assunto") == k else ""}>{e(t)}</option>' for k, t in ASSUNTOS.items())
-    ops_s = "".join(f'<option value="{k}"{" selected" if (v.get("servico") or servico or "geral") == k else ""}>{e(t)}</option>' for k, t in SERVICOS.items())
+    f = design.forms
+    campos = (f.select("s-servico", "Serviço", "servico", list(SERVICOS.items()), v.get("servico") or servico or "geral")
+              + f.select("s-assunto", "Assunto", "assunto", list(ASSUNTOS.items()), v.get("assunto", ""))
+              + f.textarea("s-msg", f"Mensagem (de {MIN_MENSAGEM} a {MAX_MENSAGEM} caracteres)", "mensagem", v.get("mensagem", ""), rows=8, maxlength=MAX_MENSAGEM, required=True))
     return ('<section aria-labelledby="suporte-t"><h2 id="suporte-t">Falar com o suporte</h2>'
-            f'<p>Descreva sua dúvida ou problema. Você recebe um número de protocolo ao enviar. Não inclua senhas, chaves nem números de cartão. O suporte responde para o e-mail da sua conta.</p>'
-            f'<form method="post" action="/suporte"><input type="hidden" name="csrf" value="{e(csrf)}">'
-            f'<p><label for="s-servico">Serviço</label><br><select id="s-servico" name="servico">{ops_s}</select></p>'
-            f'<p><label for="s-assunto">Assunto</label><br><select id="s-assunto" name="assunto">{ops_a}</select></p>'
-            f'<p><label for="s-msg">Mensagem (de {MIN_MENSAGEM} a {MAX_MENSAGEM} caracteres)</label><br>'
-            f'<textarea id="s-msg" name="mensagem" rows="8" cols="60" maxlength="{MAX_MENSAGEM}" required>{e(v.get("mensagem", ""))}</textarea></p>'
-            '<p><button type="submit">Enviar mensagem</button></p></form></section>')
+            '<p>Descreva sua dúvida ou problema. Você recebe um número de protocolo ao enviar. Não inclua senhas, chaves nem números de cartão. O suporte responde para o e-mail da sua conta.</p>'
+            + f.form("/suporte", csrf, campos, button="Enviar mensagem", legend="Mensagem ao suporte") + '</section>')
 
 
 def pagina_ajuda(csrf: str, servico: str = "", aviso: str = "", erro: str = "", valores: dict = None, dono: bool = False) -> tuple:
     servico = servico_valido(servico)
-    topo = f'<p role="alert">{e(erro)}</p>' if erro else (f'<p role="status">{e(aviso)}</p>' if aviso else "")
+    topo = _aviso(erro, aviso)
     nome = f" do {SERVICOS[servico]}" if servico else ""
     corpo = (f"<h1>Ajuda e suporte{e(nome)}</h1>{topo}"
              '<p>Encontre abaixo as perguntas frequentes, o guia de comandos por sistema operacional e, no fim da página, o formulário para falar com o suporte. '
@@ -645,17 +649,16 @@ def responder(protocolo: str, texto: str, para: str = "") -> tuple:
 
 def pagina_mensagens(csrf: str, aviso: str = "", erro: str = "") -> tuple:
     """Lista as mensagens recebidas, com formulário de resposta (somente dono)."""
-    topo = f'<p role="alert">{e(erro)}</p>' if erro else (f'<p role="status">{e(aviso)}</p>' if aviso else "")
+    topo = _aviso(erro, aviso)
     regs = list(reversed(_ler_registros()))[:50]
     blocos = []
     for r in regs:
         resp = "".join(f'<p>Resposta de {e(x["data"])}: {e(x["texto"])}</p>' for x in r.get("respostas", []))
         mot = f'<p>Motivo da falha de envio: {e(r["motivo"])}</p>' if r.get("motivo") else ""
         pode = _email_valido(r.get("email", ""))
-        form = (f'<form method="post" action="/suporte/responder"><input type="hidden" name="csrf" value="{e(csrf)}"><input type="hidden" name="protocolo" value="{e(r["protocolo"])}">'
-                f'<p><label for="r-{e(r["protocolo"])}">Resposta para {e(r["email"])}</label><br>'
-                f'<textarea id="r-{e(r["protocolo"])}" name="texto" rows="5" cols="60" maxlength="{MAX_MENSAGEM}" required></textarea></p>'
-                '<p><button type="submit">Enviar resposta</button></p></form>') if pode else "<p>Sem e-mail gravado para responder (mensagem enviada pela porta local).</p>"
+        form = design.forms.form("/suporte/responder", csrf, design.forms.hidden(protocolo=r["protocolo"])
+                                     + design.forms.textarea(f'r-{r["protocolo"]}', f'Resposta para {r["email"]}', "texto", rows=5, maxlength=MAX_MENSAGEM, required=True),
+                                     button="Enviar resposta", legend=f'Responder a {r["protocolo"]}') if pode else "<p>Sem e-mail gravado para responder (mensagem enviada pela porta local).</p>"
         blocos.append(f'<section aria-labelledby="m-{e(r["protocolo"])}"><h2 id="m-{e(r["protocolo"])}">{e(r["protocolo"])}</h2>'
                       f'<p>{e(r["data"])}. De {e(r.get("nome") or "-")} ({e(r["email"])}). {e(SERVICOS.get(r["servico"], r["servico"]))}, {e(ASSUNTOS.get(r["assunto"], r["assunto"]))}. Estado: {e(r["estado"])}.</p>'
                       f'<p>{e(r["mensagem"])}</p>{mot}{resp}{form}</section>')

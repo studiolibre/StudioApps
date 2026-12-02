@@ -150,10 +150,14 @@ for caminho in ("/ajuda", "/termos-de-uso", "/politica-de-privacidade"):
     s, b = pedir(caminho)
     confere(f"{caminho} sem Access: 403", s == 403)
     s, b = pedir(caminho, jwt="tokana")
-    confere(f"{caminho} para convidado: 200, lang pt-BR, um só h1, pular para o conteúdo e sem script", s == 200 and 'lang="pt-BR"' in b and b.count("<h1>") == 1 and 'class="pular"' in b and "<script" not in b)
+    confere(f"{caminho} para convidado: 200, lang pt-BR, um só h1, pular para o conteúdo e só o script do design", s == 200 and 'lang="pt-BR"' in b and b.count("<h1>") == 1 and 'class="pular"' in b and b.count("<script") == 1)
 s, b = pedir("/ajuda?servico=finance", jwt="tokdono")
 confere("/ajuda?servico=finance abre com as perguntas do Finance primeiro", s == 200 and "Ajuda e suporte do Finance" in b and b.index("Perguntas frequentes: Finance") < b.index("Perguntas frequentes: Geral"))
 confere("o menu do Account tem o link Ajuda e suporte", 'href="/ajuda"' in b)
+confere("formulário de suporte em fieldset com legenda e aviso no padrão do design", '<legend>Mensagem ao suporte</legend>' in b and 'id="s-msg"' in b)
+for caminho in ("/termos-de-uso", "/politica-de-privacidade"):
+    s, b = pedir(caminho, jwt="tokana")
+    confere(f"{caminho} termina com Voltar para Ajuda e suporte", "Voltar para Ajuda e suporte</a>" in b)
 
 tok = integ.csrf({"email": "ana@x.com"})
 corpo = urllib.parse.urlencode({"csrf": tok, "servico": "news", "assunto": "duvida", "mensagem": "Como assino o feed no iPhone?"})

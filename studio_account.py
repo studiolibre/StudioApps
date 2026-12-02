@@ -8,7 +8,7 @@ Segurança:
   2. No endereço público só atende quem trouxe o documento assinado do Access, conferido aqui (studio_cfaccess); sem ele, 403. Pela porta local (localhost)
      atende o dono do Mac: a página só tem nomes e links de serviços, nada guardado.
   3. /quem.json só devolve CORS (com cookies) para os sites listados em STUDIO_ACCOUNT_ORIGENS; para os outros, nada.
-  4. Só atende os nomes de site permitidos (STUDIO_ACCOUNT_HOSTS) e manda cabeçalhos de segurança; a página não usa script.
+  4. Só atende os nomes de site permitidos (STUDIO_ACCOUNT_HOSTS) e manda cabeçalhos de segurança; o único script é o do Studio Design (abas, confirmação, espera), liberado só pelo nonce da página.
 
 Variáveis opcionais no .env: STUDIO_ACCOUNT_PORT (8018), STUDIO_ACCOUNT_HOST (127.0.0.1),
 STUDIO_ACCOUNT_HOSTS (account.studiolibre.io,localhost,127.0.0.1), STUDIO_ACCOUNT_ORIGENS (https://studiolibre.io,https://www.studiolibre.io).
@@ -97,16 +97,18 @@ def pagina_tour(p: dict, nonce: str) -> bytes:
     saudacao = e(p.get("nome") or p.get("email") or "Dono")
     corpo = (f'<h1>Seus serviços do StudioLibre</h1><p>Olá, {saudacao}. Aqui estão os serviços do StudioLibre a que você tem acesso, com um link para cada um, o que ele faz '
              f'e como configurar. O menu Conta, no alto de qualquer página, leva a todos eles.</p>' + ("".join(blocos) or "<p>Nenhum serviço liberado ainda. Fale com o dono.</p>"))
-    return _documento("Seus serviços - Account", corpo, nonce)
+    return _documento("Seus serviços - Account", corpo, nonce, "/")
 
 
-NAV = '<nav aria-label="Principal"><ul><li><a href="/">Serviços</a></li><li><a href="/integracoes">Integrações</a></li><li><a href="/ajuda">Ajuda e suporte</a></li></ul></nav>'
+TABS = [("/", "Serviços"), ("/integracoes", "Integrações"), ("/ajuda", "Ajuda")]   # nome de aba com uma palavra; Termos, Privacidade e Mensagens pertencem a Ajuda
 
 
-def _documento(titulo: str, corpo: str, nonce: str) -> bytes:
+def _documento(titulo: str, corpo: str, nonce: str, atual: str = "/ajuda") -> bytes:
+    nav = design.nav_abas(TABS, atual, "Seções do Account")
+    painel = design.com_abas(TABS, atual, corpo)
     return (f'<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
             f'<meta name="robots" content="noindex,nofollow"><title>{e(titulo)}</title>{nuvem.ICONE}<style nonce="{nonce}">{design.CSS}</style></head><body><div id="topo" tabindex="-1" role="group" aria-label="Início da página"></div>'
-            f'<a class="pular" href="#principal">Pular para o conteúdo</a>{nuvem.cabecalho("Account", NAV)}<main id="principal">{corpo}</main>{design.rodape(servico="account")}</body></html>').encode("utf-8")
+            f'<a class="pular" href="#principal">Pular para o conteúdo</a>{nuvem.cabecalho("Account", nav)}<main id="principal">{painel}</main>{design.rodape(servico="account")}{design.script()}</body></html>').encode("utf-8")
 
 
 def _passos_hae(url: str) -> str:
@@ -124,11 +126,7 @@ def pagina_integracoes(p: dict, nonce: str, token: str = "", aviso: str = "", er
     st = integ.estado(p)
     tok = integ.csrf(p)
     url = integ.url_hae()
-    topo = ""
-    if erro:
-        topo = f'<p role="alert">{e(erro)}</p>'
-    elif aviso:
-        topo = f'<p role="status">{e(aviso)}</p>'
+    topo = design.aviso_flash("erro", e(erro)) if erro else (design.aviso_flash("ok", e(aviso)) if aviso else "")
     s = st["itens"]["saude"]
     if token:
         saude = (f'<section aria-labelledby="i-saude"><h2 id="i-saude">Saúde</h2><p>Integração ativada. Copie o token agora: ele não aparece de novo, e ativar outra vez gera um token novo e invalida este.</p>'
@@ -145,9 +143,11 @@ def pagina_integracoes(p: dict, nonce: str, token: str = "", aviso: str = "", er
             estado_txt = "Ainda não ativada."
         acoes = ""
         if st["pode"] and st["caixa"]:
-            acoes = design.botao_post("/integracoes/saude/ativar", "Trocar o token da Saúde" if s["ativa"] else "Ativar a Saúde", tok, None, "Gerar o token da integração de Saúde")
+            acoes = design.botao_post("/integracoes/saude/ativar", "Trocar o token da Saúde" if s["ativa"] else "Ativar a Saúde", tok, None, "Gerar o token da integração de Saúde",
+                                      confirmar="Trocar o token da Saúde? O token atual deixa de funcionar e a automação no iPhone precisa ser atualizada." if s["ativa"] else "")
             if s["ativa"]:
-                acoes += design.botao_post("/integracoes/saude/desativar", "Desativar a Saúde", tok, None, "Desativar a integração de Saúde e invalidar o token")
+                acoes += design.botao_post("/integracoes/saude/desativar", "Desativar a Saúde", tok, None, "Desativar a integração de Saúde e invalidar o token",
+                                           confirmar="Desativar a Saúde? O token é invalidado e o iPhone deixa de enviar dados. Os dados já recebidos são mantidos.")
         saude = (f'<section aria-labelledby="i-saude"><h2 id="i-saude">Saúde</h2><p>Envia os dados do app Saúde do iPhone para o StudioLibre, pelo app Health Auto Export, '
                  f'passando pela caixa de correio da Cloudflare. Não é criptografia de ponta a ponta: a Cloudflare consegue ler o que está na caixa em trânsito, e o que sobra some em 7 dias.</p>'
                  f'<p>Estado: {estado_txt}</p>{acoes}</section>')
@@ -161,7 +161,7 @@ def pagina_integracoes(p: dict, nonce: str, token: str = "", aviso: str = "", er
     corpo = (f'<h1>Integrações da sua conta</h1>{topo}<p>Aqui você liga o StudioLibre aos apps e contas que usa. Cada integração mostra o estado e o que fazer. '
              f'Android: por enquanto só Calendário e Tarefas, pela conta Google, quando essa integração ficar pronta; a Saúde do Android precisa de um app próprio, que ainda não existe.</p>'
              + saude + "".join(prep))
-    return _documento("Integrações - Account", corpo, nonce)
+    return _documento("Integrações - Account", corpo, nonce, "/integracoes")
 
 
 class Account(nuvem.ManipuladorBase):
@@ -228,9 +228,14 @@ class Account(nuvem.ManipuladorBase):
             if not p or (host not in LOCAIS and not p.get("access")):
                 return self._responder(401, json.dumps({"logado": False}).encode(), "application/json", cors=True)
             return self._responder(200, json.dumps(dados_quem(p), ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8", cors=True)
+        autorizado = bool(p) and (host in LOCAIS or bool(p.get("access")))
         if caminho not in ("/", "/integracoes", "/ajuda", "/termos-de-uso", "/politica-de-privacidade", "/suporte/mensagens"):
-            return self._responder(404, "Não encontrado.".encode(), "text/plain; charset=utf-8")
-        if not p or (host not in LOCAIS and not p.get("access")):
+            if not autorizado:
+                return self._responder(404, "Não encontrado.".encode(), "text/plain; charset=utf-8")
+            nonce = secrets.token_urlsafe(12)
+            titulo, corpo = design.erro_pagina(404, "/", "Ir para Serviços")
+            return self._html(_documento(titulo, f"<h1>{e(titulo)}</h1>{corpo}", nonce, ""), nonce, 404)
+        if not autorizado:
             return self._responder(403, "Entre pelo Cloudflare Access.".encode(), "text/plain; charset=utf-8")
         nonce = secrets.token_urlsafe(12)
         if caminho == "/suporte/mensagens":
@@ -249,7 +254,8 @@ class Account(nuvem.ManipuladorBase):
         self._html(pagina, nonce)
 
     def _html(self, pagina: bytes, nonce: str, status: int = 200) -> None:
-        self._responder(status, pagina, "text/html; charset=utf-8", csp=f"default-src 'none'; img-src data:; style-src 'nonce-{nonce}'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+        base = f"default-src 'none'; img-src data:; style-src 'nonce-{nonce}'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+        self._responder(status, pagina, "text/html; charset=utf-8", csp=design.csp(base, pagina))
 
     def do_POST(self):
         """Ações das Integrações. Exigem quem entrou (Access ou porta local), origem do próprio site e o token csrf do formulário."""
