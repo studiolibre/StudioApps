@@ -4,6 +4,7 @@ Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recur
 
 ## 2026-12-02
 
+- Lab: todos os formulários (entrar, buckets, arquivos, funções, banco, crawler, job, tabela, consulta e console) são grupos com legenda, anunciados pelo leitor de tela, e a lista de serviços em uso vazia diz o que fazer a seguir.
 - Health: os formulários de perfil, de sugestões e de entrada são grupos com legenda e id para o foco voltar a eles; as telas vazias (diário, documentos, sugestões) e os relatórios de treino e ECG dizem o que fazer a seguir, sem comando de terminal.
 - Games: a entrada é um formulário com grupo e legenda, as páginas inexistentes usam a página de erro padrão e Voltar para a categoria é botão.
 - News: o estado das fontes deixou de mostrar comando de terminal e a lista de fontes lidas vazia diz o que fazer a seguir.

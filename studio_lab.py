@@ -542,11 +542,11 @@ def csrf(sess: dict) -> str:
 
 def pg_entrar(erro: str = "") -> bytes:
     msg = f'<p class="erro" role="alert">{e(erro)}</p>' if erro else ""
-    corpo = (f'{msg}<form method="post" action="/entrar"><label for="senha">Senha</label>'
+    corpo = (f'{msg}<form id="f-entrar" method="post" action="/entrar"><fieldset><legend>Entrar</legend><label for="senha">Senha</label>'
              '<input id="senha" name="senha" type="password" autocomplete="current-password" required>'
              '<label for="codigo">Código de verificação de 6 dígitos</label>'
              '<input id="codigo" name="codigo" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required>'
-             '<button type="submit">Entrar</button></form>')
+             '<button type="submit">Entrar</button></fieldset></form>')
     return pagina("Entrar", corpo, None, logado=False)
 
 
@@ -561,7 +561,7 @@ def pg_inicio() -> str:
         extra = f" Versão {e(s['versao'])}." if s["versao"] else ""
         estado = f'<p class="ok">O emulador está respondendo.{extra} {e(s["edicao"])}</p>'
         if s["servicos"]:
-            linhas = "".join(f"<tr><td>{e(k)}</td><td>em uso</td></tr>" for k in rodando) or '<tr><td colspan="2">Nenhum serviço em uso ainda.</td></tr>'
+            linhas = "".join(f"<tr><td>{e(k)}</td><td>em uso</td></tr>" for k in rodando) or '<tr><td colspan="2">Nenhum serviço em uso ainda. Os serviços aparecem aqui depois que você criar o primeiro recurso.</td></tr>'
             tabela = (f'<table><caption>Serviços em uso agora</caption><thead><tr><th scope="col">Serviço</th><th scope="col">Situação</th></tr></thead>'
                       f'<tbody>{linhas}</tbody></table><p class="nota">Outros {disp} serviços sobem sozinhos na primeira vez que você os usa.</p>')
         else:
@@ -595,8 +595,8 @@ def pg_s3(sess: dict) -> str:
                    f'<button type="submit">Apagar bucket {e(n)}</button></form></td></tr>')
     tabela = (f'<table><caption>Buckets ({len(buckets)})</caption><thead><tr><th scope="col">Nome</th><th scope="col">Criado em</th><th scope="col">Ações</th></tr></thead>'
               f'<tbody>{linhas or "<tr><td colspan=3>Nenhum bucket. Use o formulário desta tela.</td></tr>"}</tbody></table>')
-    form = (f'<h2>Criar bucket</h2><form method="post" action="/s3/criar">{csrf(sess)}<label for="nb">Nome (letras minúsculas, números, ponto e hífen; 3 a 63 caracteres)</label>'
-            '<input id="nb" name="bucket" type="text" required><button type="submit">Criar bucket</button></form>')
+    form = (f'<form id="f-criar-bucket" method="post" action="/s3/criar"><fieldset><legend>Criar bucket</legend>{csrf(sess)}<label for="nb">Nome (letras minúsculas, números, ponto e hífen; 3 a 63 caracteres)</label>'
+            '<input id="nb" name="bucket" type="text" required><button type="submit">Criar bucket</button></fieldset></form>')
     return tabela + form
 
 
@@ -620,11 +620,11 @@ def pg_s3_bucket(sess: dict, bucket: str, prefixo: str) -> str:
     tabela = (f'<p><a href="/s3">Voltar aos buckets</a></p>{subir}<table><caption>Conteúdo de {e(bucket)}/{e(prefixo)}</caption>'
               '<thead><tr><th scope="col">Nome</th><th scope="col">Tamanho em bytes</th><th scope="col">Modificado em</th><th scope="col">Ações</th></tr></thead>'
               f'<tbody>{linhas or "<tr><td colspan=4>Vazio.</td></tr>"}</tbody></table>{corte}')
-    form = (f'<h2>Enviar arquivo</h2><form method="post" action="/s3/enviar" enctype="multipart/form-data">{csrf(sess)}'
+    form = (f'<form id="f-enviar-arquivo" method="post" action="/s3/enviar" enctype="multipart/form-data"><fieldset><legend>Enviar arquivo</legend>{csrf(sess)}'
             f'<input type="hidden" name="bucket" value="{e(bucket)}"><input type="hidden" name="prefixo" value="{e(prefixo)}">'
             f'<label for="arq">Arquivo (até {MAX_ENVIO // (1024 * 1024)} MB)</label><input id="arq" name="arquivo" type="file" required>'
             '<label for="nome">Nome no bucket (deixe vazio para usar o nome do arquivo)</label><input id="nome" name="nome" type="text">'
-            '<button type="submit">Enviar</button></form>')
+            '<button type="submit">Enviar</button></fieldset></form>')
     return tabela + form
 
 
@@ -655,14 +655,14 @@ def pg_lambda(sess: dict, resultado: str = "") -> str:
             'o que pode demorar. Para desligar a execução: STUDIO_LOCALSTACK_DOCKER=0 no .env.</p>')
     opcoes = "".join(f'<option value="{e(f["FunctionName"])}">{e(f["FunctionName"])}</option>' for f in fns)
     res = f'<h2>Resultado da execução</h2><pre>{e(resultado)}</pre>' if resultado else ""
-    invocar = (f'<h2>Executar função</h2><form method="post" action="/lambda/invocar">{csrf(sess)}<label for="fn">Função</label>'
+    invocar = (f'<form id="f-executar-funcao" method="post" action="/lambda/invocar"><fieldset><legend>Executar função</legend>{csrf(sess)}<label for="fn">Função</label>'
                f'<select id="fn" name="nome" required>{opcoes}</select><label for="pl">Evento em JSON</label><textarea id="pl" name="payload">{{}}</textarea>'
-               '<button type="submit">Executar</button></form>') if fns else ""
-    criar = (f'<h2>Criar função</h2><form method="post" action="/lambda/criar">{csrf(sess)}<label for="n">Nome</label><input id="n" name="nome" type="text" required>'
+               '<button type="submit">Executar</button></fieldset></form>') if fns else ""
+    criar = (f'<form id="f-criar-funcao" method="post" action="/lambda/criar"><fieldset><legend>Criar função</legend>{csrf(sess)}<label for="n">Nome</label><input id="n" name="nome" type="text" required>'
              '<label for="rt">Runtime</label><select id="rt" name="runtime"><option>python3.12</option><option>python3.13</option></select>'
              '<label for="h">Handler (arquivo.função)</label><input id="h" name="handler" type="text" value="app.handler" required>'
              f'<label for="c">Código Python (vira o arquivo do handler)</label><textarea id="c" name="codigo">{e(CODIGO_PADRAO)}</textarea>'
-             '<button type="submit">Criar função</button></form>')
+             '<button type="submit">Criar função</button></fieldset></form>')
     return nota + tabela + res + invocar + criar
 
 
@@ -739,9 +739,9 @@ def pg_glue(sess: dict) -> str:
         f'{_botao(sess, "/glue/banco/apagar", {"nome": b["Name"]}, "Apagar banco " + b["Name"])}</td></tr>' for b in bancos)
     t_bancos = (f'<table><caption>Bancos de dados ({len(bancos)})</caption><thead><tr><th scope="col">Nome (abre as tabelas)</th><th scope="col">Ações</th></tr></thead>'
                 f'<tbody>{linhas or "<tr><td colspan=2>Nenhum banco. Use o formulário desta tela.</td></tr>"}</tbody></table>')
-    f_banco = (f'<h2>Criar banco de dados</h2><form method="post" action="/glue/banco/criar">{csrf(sess)}'
+    f_banco = (f'<form id="f-criar-banco-de-dados" method="post" action="/glue/banco/criar"><fieldset><legend>Criar banco de dados</legend>{csrf(sess)}'
                '<label for="gb">Nome (minúsculas, números e sublinhado)</label><input id="gb" name="nome" type="text" required>'
-               '<button type="submit">Criar banco</button></form>')
+               '<button type="submit">Criar banco</button></fieldset></form>')
     crawlers = g.get_crawlers().get("Crawlers", [])
     lc = ""
     for c in crawlers:
@@ -754,10 +754,10 @@ def pg_glue(sess: dict) -> str:
                   f'<th scope="col">Pasta no S3</th><th scope="col">Situação</th><th scope="col">Ações</th></tr></thead>'
                   f'<tbody>{lc or "<tr><td colspan=5>Nenhum crawler. Use o formulário desta tela.</td></tr>"}</tbody></table>')
     opcoes = "".join(f'<option value="{e(b["Name"])}">{e(b["Name"])}</option>' for b in bancos)
-    f_crawler = (f'<h3>Criar crawler</h3><form method="post" action="/glue/crawler/criar">{csrf(sess)}<label for="cn">Nome</label><input id="cn" name="nome" type="text" required>'
+    f_crawler = (f'<form id="f-criar-crawler" method="post" action="/glue/crawler/criar"><fieldset><legend>Criar crawler</legend>{csrf(sess)}<label for="cn">Nome</label><input id="cn" name="nome" type="text" required>'
                  f'<label for="cb">Banco onde as tabelas serão criadas</label><select id="cb" name="banco" required>{opcoes}</select>'
                  '<label for="cl">Pasta no S3 (como s3://meu-bucket/dados/)</label><input id="cl" name="local" type="text" required>'
-                 '<button type="submit">Criar crawler</button></form>') if bancos else '<p class="nota">Crie um banco de dados para poder criar um crawler.</p>'
+                 '<button type="submit">Criar crawler</button></fieldset></form>') if bancos else '<p class="nota">Crie um banco de dados para poder criar um crawler.</p>'
     jobs = g.get_jobs().get("Jobs", [])
     lj = ""
     for j in jobs:
@@ -771,10 +771,10 @@ def pg_glue(sess: dict) -> str:
                f'{_botao(sess, "/glue/job/iniciar", {"nome": n}, "Executar " + n)} {_botao(sess, "/glue/job/apagar", {"nome": n}, "Apagar " + n)}</td></tr>')
     t_jobs = (f'<h2>Jobs</h2><table><caption>Jobs ({len(jobs)})</caption><thead><tr><th scope="col">Nome</th><th scope="col">Versão do Glue</th>'
               f'<th scope="col">Última execução</th><th scope="col">Ações</th></tr></thead><tbody>{lj or "<tr><td colspan=4>Nenhum job. Use o formulário desta tela.</td></tr>"}</tbody></table>')
-    f_job = (f'<h3>Criar job</h3><form method="post" action="/glue/job/criar">{csrf(sess)}<label for="jn">Nome</label><input id="jn" name="nome" type="text" required>'
+    f_job = (f'<form id="f-criar-job" method="post" action="/glue/job/criar"><fieldset><legend>Criar job</legend>{csrf(sess)}<label for="jn">Nome</label><input id="jn" name="nome" type="text" required>'
              '<label for="jv">Versão do Glue</label><select id="jv" name="versao"><option>4.0</option><option>5.0</option></select>'
              f'<label for="jc">Script Python (é guardado no bucket {BUCKET_SCRIPTS}, criado se faltar)</label><textarea id="jc" name="codigo">{e(SCRIPT_GLUE_PADRAO)}</textarea>'
-             '<button type="submit">Criar job</button></form>')
+             '<button type="submit">Criar job</button></fieldset></form>')
     return t_bancos + f_banco + t_crawlers + f_crawler + t_jobs + f_job
 
 
@@ -789,13 +789,13 @@ def pg_glue_tabelas(sess: dict, banco: str) -> str:
     tabela = (f'<p><a href="/glue">Voltar ao Glue</a></p><table><caption>Tabelas de {e(banco)} ({len(tabelas)})</caption><thead><tr><th scope="col">Nome</th>'
               f'<th scope="col">Colunas</th><th scope="col">Local no S3</th><th scope="col">Formato</th><th scope="col">Ações</th></tr></thead>'
               f'<tbody>{linhas or "<tr><td colspan=5>Nenhuma tabela. Use o formulário desta tela.</td></tr>"}</tbody></table>')
-    form = (f'<h2>Criar tabela</h2><form method="post" action="/glue/tabela/criar">{csrf(sess)}<input type="hidden" name="banco" value="{e(banco)}">'
+    form = (f'<form id="f-criar-tabela" method="post" action="/glue/tabela/criar"><fieldset><legend>Criar tabela</legend>{csrf(sess)}<input type="hidden" name="banco" value="{e(banco)}">'
             '<label for="tn">Nome da tabela (minúsculas, números e sublinhado)</label><input id="tn" name="nome" type="text" required>'
             '<label for="tl">Pasta no S3 onde estão os arquivos (como s3://meu-bucket/clientes/)</label><input id="tl" name="local" type="text" required>'
             '<label for="tf">Formato dos arquivos</label><select id="tf" name="formato"><option>csv</option><option>json</option><option>parquet</option></select>'
             '<label><input type="checkbox" name="cabecalho" value="1" checked> O CSV tem linha de cabeçalho (ela é ignorada)</label>'
             '<label for="tc">Colunas, uma por linha, com nome e tipo (por exemplo: id int, nome string, valor double)</label>'
-            '<textarea id="tc" name="colunas">id int\nnome string</textarea><button type="submit">Criar tabela</button></form>')
+            '<textarea id="tc" name="colunas">id int\nnome string</textarea><button type="submit">Criar tabela</button></fieldset></form>')
     return tabela + form
 
 
@@ -822,8 +822,8 @@ def pg_athena(sess: dict, sql: str = "SHOW DATABASES", banco: str = "default", q
     except Exception:  # noqa: BLE001
         pass
     opcoes = "".join(f'<option value="{e(n)}"{" selected" if n == banco else ""}>{e(n)}</option>' for n in sorted(nomes))
-    form = (f'<form method="post" action="/athena/executar">{csrf(sess)}<label for="ab">Banco de dados</label><select id="ab" name="banco">{opcoes}</select>'
-            f'<label for="aq">Consulta SQL</label><textarea id="aq" name="sql">{e(sql)}</textarea><button type="submit">Executar consulta</button></form>'
+    form = (f'<form id="f-executar-consulta" method="post" action="/athena/executar"><fieldset><legend>Executar consulta</legend>{csrf(sess)}<label for="ab">Banco de dados</label><select id="ab" name="banco">{opcoes}</select>'
+            f'<label for="aq">Consulta SQL</label><textarea id="aq" name="sql">{e(sql)}</textarea><button type="submit">Executar consulta</button></fieldset></form>'
             f'<p class="nota">Os resultados ficam no bucket {BUCKET_ATHENA}. Exemplos de consulta: {e("; ".join(EXEMPLOS_ATHENA))}.</p>')
     res = ""
     if qid:
@@ -897,11 +897,11 @@ def pg_console(sess: dict, servico: str = "s3", operacao: str = "", parametros: 
     elif resultado:
         res = f'<h2>Resultado</h2><pre>{e(resultado)}</pre>'
     return (f'<p>Chama qualquer operação da API de um serviço. Use o nome do boto3 (minúsculas com sublinhado, como list_tables) e os parâmetros em JSON.</p>'
-            f'<form method="get" action="/console"><label for="sv0">Ver as operações de um serviço</label><select id="sv0" name="servico">{opts}</select>'
-            f'<button type="submit">Ver operações</button></form>{ops}'
-            f'<h2>Executar</h2><form method="post" action="/console">{csrf(sess)}<label for="sv">Serviço</label><select id="sv" name="servico">{opts}</select>'
+            f'<form id="f-ver-operacoes" method="get" action="/console"><fieldset><legend>Ver operações</legend><label for="sv0">Ver as operações de um serviço</label><select id="sv0" name="servico">{opts}</select>'
+            f'<button type="submit">Ver operações</button></fieldset></form>{ops}'
+            f'<form id="f-executar" method="post" action="/console"><fieldset><legend>Executar</legend>{csrf(sess)}<label for="sv">Serviço</label><select id="sv" name="servico">{opts}</select>'
             f'<label for="op">Operação</label><input id="op" name="operacao" type="text" value="{e(operacao)}" required autocapitalize="none" autocomplete="off">'
-            f'<label for="pa">Parâmetros em JSON</label><textarea id="pa" name="parametros">{e(parametros)}</textarea><button type="submit">Executar</button></form>'
+            f'<label for="pa">Parâmetros em JSON</label><textarea id="pa" name="parametros">{e(parametros)}</textarea><button type="submit">Executar</button></fieldset></form>'
             f'{res}<h2>Exemplos para começar</h2><ol>{ex}</ol>')
 
 
