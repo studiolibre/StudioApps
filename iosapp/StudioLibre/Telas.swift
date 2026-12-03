@@ -56,6 +56,13 @@ struct ResumoView: View {
             }
         }
         .navigationTitle("Resumo")
+        // O aviso de resultado some sozinho depois de alguns segundos; o horário do último envio fica na tela.
+        .task(id: estado.mensagem) {
+            guard estado.mensagem != nil else { return }
+            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            estado.mensagem = nil
+        }
+        .onDisappear { estado.mensagem = nil }
         .toolbar { ToolbarItem(placement: .navigationBarTrailing) { BotaoAjustes() } }
     }
 }

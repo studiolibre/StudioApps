@@ -20,7 +20,7 @@ enum Envio {
         guard tentarIniciar() else { return }
         defer { terminar() }
         let estado = await Estado.compartilhado
-        await MainActor.run { estado.enviando = true; estado.erro = nil }
+        await MainActor.run { estado.enviando = true; estado.erro = nil; estado.mensagem = nil }
         do {
             guard let token = await estado.token else { throw ErroStudio.semToken }
             let endereco = await estado.endereco
