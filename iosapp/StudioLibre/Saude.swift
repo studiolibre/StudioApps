@@ -21,6 +21,14 @@ final class Saude {
         (.respiratoryRate, "respiratory_rate", HKUnit.count().unitDivided(by: .minute()), "count/min", 1),
         (.oxygenSaturation, "blood_oxygen_saturation", .percent(), "%", 100),
     ]
+    // Medidas pontuais (glicose, temperatura): enviadas por hora para o servidor ver a menor leitura do dia.
+    private let pontuais: [(HKQuantityTypeIdentifier, String, HKUnit, String)] = [
+        (.bloodGlucose, "blood_glucose", HKUnit.gramUnit(with: .milli).unitDivided(by: HKUnit.literUnit(with: .deci)), "mg/dL"),
+        (.bodyTemperature, "body_temperature", .degreeCelsius(), "degC"),
+    ]
+    private let pressao: [(HKQuantityTypeIdentifier, String)] = [
+        (.bloodPressureSystolic, "systolic"), (.bloodPressureDiastolic, "diastolic"),
+    ]
     private let freqCardiaca = HKQuantityType.quantityType(forIdentifier: .heartRate)!
     private let sono = HKCategoryType.categoryType(forIdentifier: .sleepAnalysis)!
 
@@ -28,8 +36,11 @@ final class Saude {
         var s = Set<HKObjectType>()
         for (id, _, _, _) in acumulados { s.insert(HKQuantityType.quantityType(forIdentifier: id)!) }
         for (id, _, _, _, _) in medios { s.insert(HKQuantityType.quantityType(forIdentifier: id)!) }
+        for (id, _, _, _) in pontuais { s.insert(HKQuantityType.quantityType(forIdentifier: id)!) }
+        for (id, _) in pressao { s.insert(HKQuantityType.quantityType(forIdentifier: id)!) }
         s.insert(freqCardiaca)
         s.insert(sono)
+        s.insert(HKObjectType.workoutType())
         return s
     }
 
@@ -96,6 +107,31 @@ final class Saude {
             }
         }
 
+        for (id, nome, unidade, rotulo) in pontuais {
+            let tipo = HKQuantityType.quantityType(forIdentifier: id)!
+            let pontos = try await colecao(tipo, inicio: inicio, intervalo: DateComponents(hour: 1), opcoes: .discreteAverage) { est in
+                est.averageQuantity()?.doubleValue(for: unidade)
+            }
+            if !pontos.isEmpty {
+                saida.append(["name": nome, "units": rotulo, "data": pontos.map { ["date": Formato.data($0.0), "qty": arredondar($0.1)] }])
+            }
+        }
+
+        let mmHg = HKUnit.millimeterOfMercury()
+        var porDia: [Date: [String: Double]] = [:]
+        for (id, campo) in pressao {
+            let tipo = HKQuantityType.quantityType(forIdentifier: id)!
+            let pontos = try await colecao(tipo, inicio: inicio, intervalo: DateComponents(day: 1), opcoes: .discreteAverage) { est in
+                est.averageQuantity()?.doubleValue(for: mmHg)
+            }
+            for (dia, v) in pontos { porDia[dia, default: [:]][campo] = arredondar(v) }
+        }
+        let leituras: [[String: Any]] = porDia.keys.sorted().compactMap { dia in
+            guard let sis = porDia[dia]?["systolic"], let dia2 = porDia[dia]?["diastolic"] else { return nil }
+            return ["date": Formato.data(dia), "systolic": sis, "diastolic": dia2]
+        }
+        if !leituras.isEmpty { saida.append(["name": "blood_pressure", "units": "mmHg", "data": leituras]) }
+
         let bpm = HKUnit.count().unitDivided(by: .minute())
         let fc = try await colecaoFC(inicio: inicio, unidade: bpm)
         if !fc.isEmpty { saida.append(["name": "heart_rate", "units": "count/min", "data": fc]) }
@@ -104,6 +140,63 @@ final class Saude {
         if !noites.isEmpty { saida.append(["name": "sleep_analysis", "units": "hr", "data": noites]) }
 
         return saida
+    }
+
+    /// Treinos dos últimos `dias` dias no formato do Health Auto Export (nome, início, fim, duração, distância, energia, frequência).
+    func treinos(dias: Int) async throws -> [[String: Any]] {
+        let cal = Calendar.current
+        let inicio = cal.date(byAdding: .day, value: -(dias - 1), to: cal.startOfDay(for: Date()))!
+        let lista: [HKWorkout] = try await withCheckedThrowingContinuation { cont in
+            let p = HKQuery.predicateForSamples(withStart: inicio, end: Date(), options: [])
+            let q = HKSampleQuery(sampleType: HKObjectType.workoutType(), predicate: p, limit: HKObjectQueryNoLimit, sortDescriptors: nil) { _, res, erro in
+                if let erro = erro { cont.resume(throwing: erro); return }
+                cont.resume(returning: (res as? [HKWorkout]) ?? [])
+            }
+            loja.execute(q)
+        }
+        let bpm = HKUnit.count().unitDivided(by: .minute())
+        return lista.map { t in
+            var o: [String: Any] = [
+                "name": Saude.nomeDoTreino(t.workoutActivityType),
+                "start": Formato.data(t.startDate), "end": Formato.data(t.endDate),
+                "duration": t.duration.rounded(),
+            ]
+            if let e = t.statistics(for: HKQuantityType.quantityType(forIdentifier: .activeEnergyBurned)!)?.sumQuantity()?.doubleValue(for: .kilocalorie()) {
+                o["activeEnergyBurned"] = ["qty": arredondar(e), "units": "kcal"]
+            }
+            let distancias: [HKQuantityTypeIdentifier] = [.distanceWalkingRunning, .distanceCycling, .distanceSwimming]
+            for id in distancias {
+                if let m = t.statistics(for: HKQuantityType.quantityType(forIdentifier: id)!)?.sumQuantity()?.doubleValue(for: .meterUnit(with: .kilo)), m > 0 {
+                    o["distance"] = ["qty": arredondar(m), "units": "km"]
+                    break
+                }
+            }
+            if let est = t.statistics(for: freqCardiaca), let media = est.averageQuantity()?.doubleValue(for: bpm) {
+                o["heartRate"] = [
+                    "avg": ["qty": media.rounded(), "units": "count/min"],
+                    "min": ["qty": (est.minimumQuantity()?.doubleValue(for: bpm) ?? media).rounded(), "units": "count/min"],
+                    "max": ["qty": (est.maximumQuantity()?.doubleValue(for: bpm) ?? media).rounded(), "units": "count/min"],
+                ]
+            }
+            return o
+        }
+    }
+
+    private static func nomeDoTreino(_ t: HKWorkoutActivityType) -> String {
+        switch t {
+        case .running: return "Running"
+        case .walking: return "Walking"
+        case .cycling: return "Cycling"
+        case .swimming: return "Swimming"
+        case .hiking: return "Hiking"
+        case .yoga: return "Yoga"
+        case .functionalStrengthTraining, .traditionalStrengthTraining: return "Strength Training"
+        case .highIntensityIntervalTraining: return "HIIT"
+        case .elliptical: return "Elliptical"
+        case .rowing: return "Rowing"
+        case .dance, .socialDance: return "Dance"
+        default: return "Workout"
+        }
     }
 
     private func arredondar(_ v: Double) -> Double { (v * 100).rounded() / 100 }
@@ -201,6 +294,13 @@ final class Saude {
         if let v = soma("active_energy") { linhas.append(("Energia ativa", "\(Int(v)) kcal")) }
         if let v = ultimo("resting_heart_rate") { linhas.append(("Frequência em repouso", "\(Int(v)) bpm")) }
         if let v = ultimo("heart_rate_variability") { linhas.append(("Variabilidade", "\(Int(v)) ms")) }
+        if let v = ultimo("blood_glucose") { linhas.append(("Glicose", "\(Int(v)) mg/dL")) }
+        if let v = ultimo("body_temperature") { linhas.append(("Temperatura", String(format: "%.1f °C", v))) }
+        if let m = met.first(where: { ($0["name"] as? String) == "blood_pressure" }),
+           let d = m["data"] as? [[String: Any]], let sis = d.last?["systolic"] as? Double, let dia = d.last?["diastolic"] as? Double {
+            linhas.append(("Pressão arterial", "\(Int(sis)) por \(Int(dia)) mmHg"))
+        }
+        if let n = try? await treinos(dias: 1).count, n > 0 { linhas.append(("Treinos", String(n))) }
         if let m = met.first(where: { ($0["name"] as? String) == "sleep_analysis" }),
            let d = m["data"] as? [[String: Any]], let h = d.last?["totalSleep"] as? Double {
             linhas.append(("Sono da última noite", String(format: "%.1f h", h)))

@@ -4,6 +4,7 @@ Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recur
 
 ## 2026-12-03
 
+- App do iPhone: passa a ler também glicose, pressão arterial, temperatura corporal e treinos do app Saúde (a permissão dos novos dados é pedida ao abrir o app) e a mostrar os valores de hoje na aba Saúde. O envio ao TestFlight passa a usar um número de compilação novo a cada envio.
 - App do iPhone, primeira versão em Swift nativo (pasta iosapp): lê passos, energia, frequência cardíaca, variabilidade, respiração, oxigênio e sono do app Saúde e envia ao StudioLibre, na hora e em segundo plano, no mesmo formato do Health Auto Export. Abas embaixo, Ajustes como botão no topo, token guardado no Keychain, remoção com confirmação. Compila no Mac com `scripts/construir_app_iphone.sh`.
 - App do iPhone: Ajustes passa a avisar o resultado ao salvar (também falado pelo leitor de tela), Salvar endereço só fica ativo quando há o que salvar, e há avisos locais opcionais quando o envio falha em segundo plano ou fica parado por mais de 24 horas.
 - Repositório e pasta padrão do projeto passam a se chamar StudioPublic (antes StudioApps). O comando `studio`, o app do Mac e as ferramentas procuram a pasta ~/StudioPublic; STUDIO_DIR continua valendo para outro local.

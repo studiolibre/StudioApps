@@ -112,7 +112,11 @@ struct SaudeView: View {
         }
         .navigationTitle("Saúde")
         .toolbar { ToolbarItem(placement: .navigationBarTrailing) { BotaoAjustes() } }
-        .task { await recarregar() }
+        .task {
+            // Tipos de dado acrescentados em versões novas: o iOS só mostra a folha de permissão para o que ainda não foi pedido.
+            if estado.permissaoPedida { try? await Saude.compartilhado.pedirPermissao() }
+            await recarregar()
+        }
         .refreshable { await recarregar() }
     }
 

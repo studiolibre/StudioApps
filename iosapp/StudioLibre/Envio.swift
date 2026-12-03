@@ -28,7 +28,8 @@ enum Envio {
             // Os 3 últimos dias: o envio repete o que já foi mandado e o servidor não duplica.
             let metricas = try await Saude.compartilhado.metricas(dias: 3)
             guard !metricas.isEmpty else { throw ErroStudio.semDados }
-            let corpo = try JSONSerialization.data(withJSONObject: ["data": ["metrics": metricas, "workouts": []]])
+            let treinos = (try? await Saude.compartilhado.treinos(dias: 3)) ?? []
+            let corpo = try JSONSerialization.data(withJSONObject: ["data": ["metrics": metricas, "workouts": treinos]])
             var pedido = URLRequest(url: url, timeoutInterval: 30)
             pedido.httpMethod = "POST"
             pedido.setValue("application/json", forHTTPHeaderField: "Content-Type")

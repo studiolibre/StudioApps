@@ -7,7 +7,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.9"
-    MARKETING_VERSION: "0.1"
+    MARKETING_VERSION: "1.0"
     CURRENT_PROJECT_VERSION: "1"
 targets:
   StudioLibre:
@@ -19,13 +19,15 @@ targets:
       path: StudioLibre/Info.plist
       properties:
         CFBundleDisplayName: StudioLibre
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleDevelopmentRegion: pt-BR
         UILaunchScreen: {}
         ITSAppUsesNonExemptEncryption: false
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         NSHealthUpdateUsageDescription: O StudioLibre não grava dados no app Saúde. Este texto é exigido pela Apple para apps que usam o Saúde.
-        NSHealthShareUsageDescription: O StudioLibre lê passos, energia, frequência cardíaca, variabilidade, respiração, oxigênio e sono para enviar ao seu StudioLibre e montar o seu painel de saúde.
+        NSHealthShareUsageDescription: O StudioLibre lê passos, energia, frequência cardíaca, variabilidade, respiração, oxigênio, glicose, pressão, temperatura, treinos e sono para enviar ao seu StudioLibre e montar o seu painel de saúde.
     entitlements:
       path: StudioLibre/StudioLibre.entitlements
       properties:

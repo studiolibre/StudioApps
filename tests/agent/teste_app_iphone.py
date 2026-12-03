@@ -60,5 +60,10 @@ confere("TestFlight: ícone 1024 e criptografia declarada", (APP / "StudioLibre/
 r2 = subprocess.run(["bash", "-n", str(RAIZ / "scripts" / "enviar_testflight_iphone.sh")], capture_output=True, text=True)
 confere("sintaxe do script do TestFlight", r2.returncode == 0, r2.stderr)
 
+confere("projeto: número de compilação vem da variável (TestFlight)", "$(CURRENT_PROJECT_VERSION)" in yml and "CFBundleVersion" in yml)
+confere("leitura de glicose, pressão e temperatura", all(x in todo for x in ('"blood_glucose"', '"blood_pressure"', '"body_temperature"', "bloodPressureSystolic")))
+confere("treinos enviados no formato do Health Auto Export", "HKWorkout" in todo and '"workouts": treinos' in todo and "workoutType()" in todo)
+confere("novos tipos de dado pedem permissão ao abrir", "pedirPermissao()" in fontes["Telas.swift"] and ".task {" in fontes["Telas.swift"])
+
 print("falhas:", falhas)
 sys.exit(1 if falhas else 0)
