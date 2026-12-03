@@ -18,11 +18,12 @@ struct RelatorioView: View {
                 // Cada linha do relatório é um item próprio: respiro visual para quem enxerga e um elemento por vez para o leitor de tela.
                 // O título da seção não se repete aqui: o seletor do topo já diz qual é.
                 Section {
-                    ForEach(Array(paragrafos(r.texto).enumerated()), id: \.offset) { i, p in
+                    let linhas = paragrafos(r.texto)
+                    ForEach(Array(linhas.enumerated()), id: \.offset) { i, p in
                         Text(p)
                             .fontWeight(i == 0 ? .semibold : .regular)
                             .textSelection(.enabled)
-                            .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
+                            .listRowInsets(EdgeInsets(top: i == 0 ? 14 : 5, leading: 16, bottom: i == linhas.count - 1 ? 14 : 5, trailing: 16))
                             .listRowSeparator(.hidden)
                     }
                 }
