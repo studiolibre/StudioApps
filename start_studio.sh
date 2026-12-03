@@ -22,15 +22,17 @@
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$PROJECT_DIR" || exit 1
 
-# Todos os logs ficam em logs/. A cada subida, o log anterior de cada serviço vai para logs/historico/ (os 5 mais recentes).
+# Todos os logs ficam em logs/. A cada subida, o log anterior de cada serviço vai para logs/historico/ (guardado por 7 dias, STUDIO_LOGS_DIAS muda; a revisão de segurança lê o atual e o histórico).
 LOGS_DIR="$PROJECT_DIR/logs"
 mkdir -p "$LOGS_DIR/historico"
 nova_log() {  # uso: nova_log nome  -> devolve o caminho de logs/nome.log, já guardando o anterior no histórico
     local alvo="$LOGS_DIR/$1.log"
     if [ -s "$alvo" ]; then
         mv "$alvo" "$LOGS_DIR/historico/$1-$(date -r "$alvo" +%Y%m%d-%H%M%S 2>/dev/null || date +%Y%m%d-%H%M%S).log" 2>/dev/null
-        ls -1t "$LOGS_DIR/historico/$1"-*.log 2>/dev/null | tail -n +6 | while read -r velho; do rm -f "$velho"; done
     fi
+    # histórico por idade, não por quantidade: reiniciar várias vezes no mesmo dia não apaga nada (só some o que passou de STUDIO_LOGS_DIAS dias)
+    find "$LOGS_DIR/historico" -name '*.log' -mtime +"${STUDIO_LOGS_DIAS:-7}" -delete 2>/dev/null
+    find "$LOGS_DIR" -maxdepth 1 -name 'studio-*.log' -mtime +"${STUDIO_LOGS_DIAS:-7}" -delete 2>/dev/null
     : > "$alvo"
     echo "$alvo"
 }

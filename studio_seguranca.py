@@ -330,7 +330,8 @@ def _linhas_arquivo(caminho: Path, max_bytes=2_000_000):
 def coletar_logs() -> dict:
     limite = datetime.now().timestamp() - 86400
     fontes = []
-    for p in sorted((PROJECT_DIR / "logs").glob("*.log")):
+    # o log atual de cada serviço recomeça a cada subida; o anterior vai para logs/historico/ (7 dias), que também entra na revisão
+    for p in sorted((PROJECT_DIR / "logs").glob("*.log")) + sorted((PROJECT_DIR / "logs" / "historico").glob("*.log")):
         try:
             if p.stat().st_mtime >= limite:
                 fontes.append((p.name, _linhas_arquivo(p)))

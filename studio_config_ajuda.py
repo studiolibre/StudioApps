@@ -28,6 +28,7 @@ DESCRICOES = {
     "STUDIO_ACESSO_SENHA_HASH": "Senha de entrada do Lab e do Controls, guardada como hash. Se errar, perde o acesso ao painel.",
     "STUDIO_ACESSO_SESSAO_HORAS": "Horas que uma sessão aberta continua valendo.",
     "STUDIO_ACESSO_TOTP_SEGREDO": "Segredo do código de seis dígitos (TOTP) da entrada. Se errar, perde o acesso ao painel.",
+    "STUDIO_LOGS_DIAS": "Dias que o histórico de logs dos serviços fica guardado (padrão 7). A revisão diária de segurança lê o log atual e o histórico.",
     "STUDIO_CODE_MODEL": "Modelo usado para escrever código e fluxos.",
     "STUDIO_CF_ALERTA_EMAIL": "E-mail que recebe os alertas de gasto da Cloudflare criados pelo script de limites.",
     "STUDIO_CF_LEITURA_TOKEN": "Token da Cloudflare só de leitura (Conta, Faturamento, Leitura e Conta, Notificações, Leitura) para mostrar o consumo do mês e os avisos no Controls e na página da nuvem. O mesmo valor vai ao Worker pelo studio continuity --secrets.",
