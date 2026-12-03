@@ -4,6 +4,8 @@ Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recur
 
 ## 2026-12-03
 
+- App do iPhone: as seções agora são abas no topo de cada tela (Resumo, Medidas e Acompanhamento, com subabas no topo), como no painel; o menu Conta mostra quem está conectado e os serviços liberados e permite sair do aparelho com confirmação; Ajustes ganha subabas (Acesso, Dados, Avisos e Ajuda).
+- App do iPhone: o token pode ser colado ou digitado, e a colagem aceita o texto com "Bearer", aspas ou quebra de linha.
 - App do iPhone: novas abas Medidas e Alertas mostram, em telas nativas, os mesmos relatórios do Studio Health (hoje, semana, tendências, sono, atividade, recuperação, coração, treinos e alertas), lidos do servidor com um token de consulta próprio de cada pessoa. O servidor ganhou uma API de leitura, desligada por padrão.
 - App do iPhone: passa a ler também glicose, pressão arterial, temperatura corporal e treinos do app Saúde (a permissão dos novos dados é pedida ao abrir o app) e a mostrar os valores de hoje na aba Saúde. O envio ao TestFlight passa a usar um número de compilação novo a cada envio.
 - App do iPhone, primeira versão em Swift nativo (pasta iosapp): lê passos, energia, frequência cardíaca, variabilidade, respiração, oxigênio e sono do app Saúde e envia ao StudioLibre, na hora e em segundo plano, no mesmo formato do Health Auto Export. Abas embaixo, Ajustes como botão no topo, token guardado no Keychain, remoção com confirmação. Compila no Mac com `scripts/construir_app_iphone.sh`.

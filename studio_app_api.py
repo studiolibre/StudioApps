@@ -7,7 +7,7 @@ exibi-lo em telas nativas. Somente leitura.
 Acesso: token de app por pessoa (cabeçalho Authorization: Bearer ...). O servidor guarda só o hash (SHA-256) do token; o token
 aparece uma vez, ao ser criado. Cada pessoa lê só o banco dela. Desligada por padrão: só responde com STUDIO_APP_API=1 no .env.
 
-Uso:  python3 studio_app_api.py --criar [pessoa]   cria um token (padrão: o dono) e o mostra uma única vez
+Uso:  python3 studio_app_api.py --criar [pessoa [nome [e-mail]]]   cria um token (padrão: o dono) e o mostra uma única vez
       python3 studio_app_api.py --listar           mostra quem tem token (sem os tokens)
       python3 studio_app_api.py --revogar <início do hash>
 """
@@ -52,11 +52,11 @@ def _hash(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
-def criar(pessoa: str = "dono", nome: str = "iPhone") -> str:
-    """Cria um token novo e devolve o texto dele (só aqui; o arquivo guarda o hash)."""
+def criar(pessoa: str = "dono", nome: str = "iPhone", quem: str = "", email: str = "") -> str:
+    """Cria um token novo e devolve o texto dele (só aqui; o arquivo guarda o hash). `quem` e `email` aparecem no menu Conta do app."""
     token = "sa_" + secrets.token_urlsafe(32)
     d = _ler()
-    d[_hash(token)] = {"pessoa": pessoa, "nome": nome[:40], "criado": int(time.time())}
+    d[_hash(token)] = {"pessoa": pessoa, "nome": nome[:40], "quem": quem[:80], "email": email[:120], "criado": int(time.time())}
     _gravar(d)
     return token
 
@@ -68,6 +68,20 @@ def validar(token: str):
         return None
     reg = _ler().get(_hash(token))
     return reg.get("pessoa") if reg else None
+
+
+def conta(token: str) -> dict:
+    """Dados do menu Conta do app: quem é a pessoa, o papel e os serviços a que ela tem acesso (nome real de cada um)."""
+    reg = _ler().get(_hash((token or "").strip())) or {}
+    dono = reg.get("pessoa") == "dono"
+    nome = reg.get("quem") or (os.environ.get("STUDIO_DONO_NOME", "").strip()[:80] if dono else "") or ("Dono" if dono else "")
+    p = {"papel": "dono" if dono else "convidado", "email": reg.get("email", "")}
+    try:
+        import studio_conta
+        servicos = [{"chave": k, "nome": n} for k, n, _ in studio_conta.servicos_da(p)]
+    except Exception:  # noqa: BLE001
+        servicos = []
+    return {"nome": nome, "email": reg.get("email", ""), "papel": p["papel"], "servicos": servicos}
 
 
 def revogar(inicio_hash: str) -> int:
@@ -121,8 +135,10 @@ def relatorio(chave: str, dias: int = 30):
 def main(argv: list) -> int:
     if len(argv) >= 2 and argv[1] == "--criar":
         pessoa = argv[2] if len(argv) > 2 else "dono"
+        quem = argv[3] if len(argv) > 3 else ""
+        email = argv[4] if len(argv) > 4 else ""
         print("Token do app (aparece só agora; cole no app em Ajustes):")
-        print(criar(pessoa))
+        print(criar(pessoa, quem=quem, email=email))
         return 0
     if len(argv) >= 2 and argv[1] == "--listar":
         for h, r in _ler().items():

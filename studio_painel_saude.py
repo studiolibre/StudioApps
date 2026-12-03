@@ -832,6 +832,9 @@ class Painel(nuvem.ManipuladorBase):
                 if chave == "":
                     self._json(200, {"ok": True, **app_api.indice()})
                     return
+                if chave == "conta":
+                    self._json(200, {"ok": True, **app_api.conta(app_api.token_do_cabecalho(self.headers))})
+                    return
                 dias = int((q.get("dias") or ["30"])[0]) if (q.get("dias") or ["30"])[0].isdigit() else 30
                 r = app_api.relatorio(chave, dias)
         except Exception as ex:  # noqa: BLE001

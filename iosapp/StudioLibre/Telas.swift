@@ -1,317 +1,155 @@
 import SwiftUI
 import UIKit
 
-/// Abas principais embaixo (no máximo 5). Ajustes é um botão no topo, nunca uma aba.
+/// Abas principais embaixo (no máximo 5, uma palavra cada), como as abas do painel web. As subabas ficam no topo de cada aba.
+/// Conta fica no topo à esquerda e Ajustes no topo à direita; Ajustes nunca é aba.
 struct RaizView: View {
     var body: some View {
         TabView {
-            NavigationStack { ResumoView() }
+            NavigationStack { GrupoView(titulo: "Resumo", secoes: Painel.resumo) }
                 .tabItem { Label("Resumo", systemImage: "house") }
-            NavigationStack { SaudeView() }
-                .tabItem { Label("Saúde", systemImage: "heart") }
-            NavigationStack { MedidasView() }
+            NavigationStack { GrupoView(titulo: "Medidas", secoes: Painel.medidas) }
                 .tabItem { Label("Medidas", systemImage: "chart.line.uptrend.xyaxis") }
-            NavigationStack { RelatorioView(chave: "alertas", titulo: "Alertas") }
-                .tabItem { Label("Alertas", systemImage: "bell") }
+            NavigationStack { GrupoView(titulo: "Acompanhamento", secoes: Painel.acompanhamento) }
+                .tabItem { Label("Acompanhamento", systemImage: "bell") }
+        }
+    }
+}
+
+/// Barra de subabas no topo: botões em uma faixa rolável. O leitor de tela ouve o nome, a posição e qual está selecionada.
+struct SubabasView<Conteudo: View>: View {
+    let titulos: [String]
+    @Binding var atual: Int
+    let conteudo: (Int) -> Conteudo
+
+    init(titulos: [String], atual: Binding<Int>, @ViewBuilder conteudo: @escaping (Int) -> Conteudo) {
+        self.titulos = titulos
+        self._atual = atual
+        self.conteudo = conteudo
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if titulos.count > 1 {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(titulos.indices, id: \.self) { i in
+                            Button { atual = i } label: {
+                                Text(titulos[i])
+                                    .fontWeight(i == atual ? .bold : .regular)
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 8)
+                                    .background(i == atual ? Color.accentColor.opacity(0.2) : Color.clear)
+                                    .clipShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("\(titulos[i]), aba \(i + 1) de \(titulos.count)")
+                            .accessibilityAddTraits(i == atual ? [.isSelected] : [])
+                        }
+                    }
+                    .padding(.horizontal)
+                    .padding(.vertical, 6)
+                }
+                Divider()
+            }
+            conteudo(atual)
+        }
+    }
+}
+
+/// Uma aba principal: subabas no topo e o relatório da subaba escolhida.
+struct GrupoView: View {
+    let titulo: String
+    let secoes: [Painel.Secao]
+    @State private var atual = 0
+
+    var body: some View {
+        SubabasView(titulos: secoes.map { $0.titulo }, atual: $atual) { i in
+            RelatorioView(chave: secoes[i].chave, titulo: secoes[i].titulo).id(secoes[i].chave)
+        }
+        .navigationTitle(titulo)
+        .navigationBarTitleDisplayMode(.inline)
+        .topoPadrao()
+    }
+}
+
+extension View {
+    /// Conta à esquerda e Ajustes à direita, no topo de toda tela principal.
+    func topoPadrao() -> some View {
+        toolbar {
+            ToolbarItem(placement: .navigationBarLeading) { BotaoConta() }
+            ToolbarItem(placement: .navigationBarTrailing) { BotaoAjustes() }
         }
     }
 }
 
 struct BotaoAjustes: View {
     var body: some View {
-        NavigationLink(destination: AjustesView()) {
-            Image(systemName: "gearshape")
-        }
-        .accessibilityLabel("Ajustes")
+        NavigationLink(destination: AjustesView()) { Image(systemName: "gearshape") }
+            .accessibilityLabel("Ajustes")
     }
 }
 
-/// Lista dos relatórios do Studio Health; cada item abre o texto do relatório.
-struct MedidasView: View {
+struct BotaoConta: View {
     var body: some View {
-        List(Painel.medidas, id: \.chave) { item in
-            NavigationLink(item.titulo) { RelatorioView(chave: item.chave, titulo: item.titulo) }
-        }
-        .navigationTitle("Medidas")
-        .toolbar { ToolbarItem(placement: .navigationBarTrailing) { BotaoAjustes() } }
+        NavigationLink(destination: ContaView()) { Image(systemName: "person.crop.circle") }
+            .accessibilityLabel("Conta")
     }
 }
 
-/// Um relatório do painel, em parágrafos que o leitor de tela percorre um a um.
-struct RelatorioView: View {
+/// Anuncia um resultado ao leitor de tela.
+func anunciar(_ texto: String) {
+    UIAccessibility.post(notification: .announcement, argument: texto)
+}
+
+/// Menu Conta: quem está conectado, os serviços a que tem acesso e a saída.
+struct ContaView: View {
     @EnvironmentObject private var estado: Estado
-    let chave: String
-    let titulo: String
-    @State private var relatorio: RelatorioApp?
+    @State private var conta: ContaApp?
     @State private var erro: String?
-    @State private var carregando = false
+    @State private var confirmarSaida = false
 
     var body: some View {
-        List {
+        Form {
             if let erro = erro {
                 Section("Alerta") { Text(erro).foregroundColor(.red) }
             }
-            if let r = relatorio {
-                ForEach(Array(paragrafos(r.texto).enumerated()), id: \.offset) { _, p in
-                    Text(p).textSelection(.enabled)
+            if let c = conta {
+                Section("Conectado como") {
+                    Text(c.nome.isEmpty ? "Sem nome" : c.nome)
+                    if !c.email.isEmpty { Text(c.email) }
+                    Text(c.papel == "dono" ? "Dono" : "Convidado")
                 }
-                Text("O StudioLibre não substitui um profissional de saúde.").font(.footnote)
+                Section("Serviços do StudioLibre") {
+                    ForEach(c.servicos, id: \.chave) { s in
+                        LabeledContent(s.nome, value: s.chave == "saude" ? "Neste app" : "Na web")
+                    }
+                }
             } else if erro == nil {
-                Text(carregando ? "Carregando." : "Puxe para atualizar.")
-            }
-        }
-        .navigationTitle(titulo)
-        .toolbar { ToolbarItem(placement: .navigationBarTrailing) { BotaoAjustes() } }
-        .task { await carregar() }
-        .refreshable { await carregar() }
-    }
-
-    private func paragrafos(_ texto: String) -> [String] {
-        texto.components(separatedBy: "\n\n").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
-    }
-
-    private func carregar() async {
-        carregando = true
-        defer { carregando = false }
-        do {
-            relatorio = try await Painel.buscar(chave)
-            erro = nil
-        } catch {
-            let texto = (error as? LocalizedError)?.errorDescription ?? "Sem conexão com o servidor. Confira a internet e tente de novo."
-            erro = texto
-            UIAccessibility.post(notification: .announcement, argument: texto)
-        }
-    }
-}
-
-struct ResumoView: View {
-    @EnvironmentObject private var estado: Estado
-
-    var body: some View {
-        Form {
-            Section("Conexão") {
-                Text(estado.conectado ? "Conectado" : "Não conectado")
-                if let data = estado.ultimoEnvio {
-                    Text("Último envio: \(data.formatted(date: .abbreviated, time: .shortened))")
-                } else {
-                    Text("Nenhum envio feito ainda.")
-                }
-                if !estado.conectado {
-                    Text("Informe o token de acesso em Ajustes para começar.")
-                }
-            }
-            if let erro = estado.erro {
-                Section("Alerta") {
-                    Text(erro).foregroundColor(.red)
-                }
-            }
-            if let mensagem = estado.mensagem {
-                Section {
-                    Text(mensagem)
-                }
-            }
-            Section("Enviar dados") {
-                Button(estado.enviando ? "Enviando, aguarde" : "Enviar agora") {
-                    Task { await Envio.sincronizar(origem: .manual) }
-                }
-                .disabled(estado.enviando || !estado.conectado)
-            }
-        }
-        .navigationTitle("Resumo")
-        // O aviso de resultado some sozinho depois de alguns segundos; o horário do último envio fica na tela.
-        .task(id: estado.mensagem) {
-            guard estado.mensagem != nil else { return }
-            try? await Task.sleep(nanoseconds: 5_000_000_000)
-            estado.mensagem = nil
-        }
-        .onDisappear { estado.mensagem = nil }
-        .toolbar { ToolbarItem(placement: .navigationBarTrailing) { BotaoAjustes() } }
-    }
-}
-
-struct SaudeView: View {
-    @EnvironmentObject private var estado: Estado
-    @State private var linhas: [(String, String)] = []
-    @State private var aviso: String?
-
-    var body: some View {
-        Form {
-            Section("Acesso ao app Saúde") {
-                Button(estado.permissaoPedida ? "Rever permissões" : "Permitir leitura dos dados") {
-                    Task {
-                        do {
-                            try await Saude.compartilhado.pedirPermissao()
-                            estado.permissaoPedida = true
-                            aviso = nil
-                            await recarregar()
-                        } catch {
-                            aviso = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
-                        }
-                    }
-                }
-                Toggle("Enviar automaticamente em segundo plano", isOn: Binding(
-                    get: { estado.envioAutomatico },
-                    set: { ligar in
-                        estado.envioAutomatico = ligar
-                        if ligar { Saude.compartilhado.iniciarObservadores() } else { Saude.compartilhado.pararObservadores() }
-                    }))
-                    .disabled(!estado.conectado || !estado.permissaoPedida)
-            }
-            if let aviso = aviso {
-                Section("Alerta") { Text(aviso).foregroundColor(.red) }
-            }
-            Section("Hoje") {
-                if linhas.isEmpty {
-                    Text("Sem dados para mostrar. Permita a leitura do app Saúde e use o relógio ou o iPhone por algumas horas.")
-                } else {
-                    ForEach(linhas, id: \.0) { rotulo, valor in
-                        LabeledContent(rotulo, value: valor)
-                    }
-                }
-            }
-            Text("O StudioLibre não substitui um profissional de saúde.")
-                .font(.footnote)
-        }
-        .navigationTitle("Saúde")
-        .toolbar { ToolbarItem(placement: .navigationBarTrailing) { BotaoAjustes() } }
-        .task {
-            // Tipos de dado acrescentados em versões novas: o iOS só mostra a folha de permissão para o que ainda não foi pedido.
-            if estado.permissaoPedida { try? await Saude.compartilhado.pedirPermissao() }
-            await recarregar()
-        }
-        .refreshable { await recarregar() }
-    }
-
-    private func recarregar() async {
-        guard estado.permissaoPedida else { return }
-        linhas = await Saude.compartilhado.resumoDeHoje()
-    }
-}
-
-struct AjustesView: View {
-    @EnvironmentObject private var estado: Estado
-    @State private var confirmarRemocao = false
-    @State private var avisoToken: String?
-    @State private var avisoEndereco: String?
-    @State private var avisoAvisos: String?
-    @State private var avisoPainel: String?
-    @State private var confirmarRemocaoPainel = false
-    @State private var rascunhoEndereco = ""
-
-    private var rascunhoLimpo: String { rascunhoEndereco.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var enderecoValido: Bool { URL(string: rascunhoLimpo)?.scheme == "https" }
-    private var enderecoMudou: Bool { rascunhoLimpo != estado.endereco }
-
-    var body: some View {
-        Form {
-            Section("Acesso") {
-                Text(estado.temToken ? "Token salvo neste aparelho." : "Nenhum token salvo.")
-                Button("Usar o token da área de transferência") {
-                    let texto = UIPasteboard.general.string ?? ""
-                    if estado.salvarToken(texto) {
-                        dizer(&avisoToken, "Token salvo.")
-                    } else {
-                        dizer(&avisoToken, "O conteúdo copiado não parece um token. Copie o token de novo e tente outra vez.")
-                    }
-                }
-                if estado.temToken {
-                    Button("Remover token", role: .destructive) { confirmarRemocao = true }
-                }
-                if let avisoToken = avisoToken { Text(avisoToken) }
-            }
-            Section("Relatórios") {
-                Text(estado.temTokenPainel ? "Token do painel salvo neste aparelho." : "Nenhum token do painel salvo.")
-                Button("Usar o token do painel da área de transferência") {
-                    if estado.salvarTokenPainel(UIPasteboard.general.string ?? "") {
-                        dizer(&avisoPainel, "Token do painel salvo.")
-                    } else {
-                        dizer(&avisoPainel, "O conteúdo copiado não parece um token. Copie o token de novo e tente outra vez.")
-                    }
-                }
-                if estado.temTokenPainel {
-                    Button("Remover token do painel", role: .destructive) { confirmarRemocaoPainel = true }
-                        .confirmationDialog("Remover o token do painel deste aparelho? As telas de Medidas e Alertas deixam de mostrar os relatórios.",
-                                            isPresented: $confirmarRemocaoPainel, titleVisibility: .visible) {
-                            Button("Remover token do painel", role: .destructive) {
-                                estado.removerTokenPainel()
-                                dizer(&avisoPainel, "Token do painel removido.")
-                            }
-                            Button("Cancelar", role: .cancel) {}
-                        }
-                }
-                if let avisoPainel = avisoPainel { Text(avisoPainel) }
-            }
-            Section("Servidor") {
-                TextField("Endereço de envio", text: $rascunhoEndereco)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled(true)
-                    .keyboardType(.URL)
-                Button("Salvar endereço") {
-                    estado.endereco = rascunhoLimpo
-                    dizer(&avisoEndereco, "Endereço salvo.")
-                }
-                .disabled(!enderecoMudou || !enderecoValido)
-                Button("Restaurar o endereço padrão") {
-                    estado.endereco = Estado.enderecoPadrao
-                    rascunhoEndereco = Estado.enderecoPadrao
-                    dizer(&avisoEndereco, "Endereço padrão restaurado.")
-                }
-                .disabled(estado.endereco == Estado.enderecoPadrao && rascunhoLimpo == Estado.enderecoPadrao)
-                if !rascunhoLimpo.isEmpty && !enderecoValido {
-                    Text("O endereço precisa começar com https://.")
-                }
-                if let avisoEndereco = avisoEndereco { Text(avisoEndereco) }
-            }
-            Section("Avisos") {
-                Toggle("Avisar se o envio falhar ou parar", isOn: Binding(
-                    get: { estado.avisos },
-                    set: { ligar in
-                        if ligar {
-                            Task {
-                                if await Avisos.pedirPermissao() {
-                                    estado.avisos = true
-                                    await Avisos.agendarParado()
-                                    dizer(&avisoAvisos, "Avisos ligados.")
-                                } else {
-                                    estado.avisos = false
-                                    dizer(&avisoAvisos, "O iPhone não permitiu notificações. Libere em Ajustes do iPhone, Notificações, StudioLibre.")
-                                }
-                            }
-                        } else {
-                            estado.avisos = false
-                            Avisos.cancelarTodos()
-                            dizer(&avisoAvisos, "Avisos desligados.")
-                        }
-                    }))
-                if let avisoAvisos = avisoAvisos { Text(avisoAvisos) }
-            }
-            Section("Ajuda") {
-                Text("O app lê os dados do app Saúde deste aparelho e os envia ao seu StudioLibre. A leitura é só de consulta: nada é gravado no app Saúde.")
-                Text("Para tirar o acesso, remova o token ou retire a permissão em Ajustes do iPhone, Saúde, Acesso a Dados e Aparelhos.")
+                Text("Carregando.")
             }
             Section {
-                Text("© \(Calendar.current.component(.year, from: Date())) StudioLibre. Todos os direitos reservados.")
-                    .font(.footnote)
+                Button("Sair deste aparelho", role: .destructive) { confirmarSaida = true }
+                    .confirmationDialog("Sair deste aparelho? Os tokens saem do aparelho e o envio e os relatórios param até você informar os tokens de novo.",
+                                        isPresented: $confirmarSaida, titleVisibility: .visible) {
+                        Button("Sair", role: .destructive) {
+                            estado.removerToken()
+                            estado.removerTokenPainel()
+                            Saude.compartilhado.pararObservadores()
+                            Avisos.cancelarTodos()
+                            conta = nil
+                            erro = "Você saiu. Informe os tokens em Ajustes para voltar."
+                            anunciar("Você saiu.")
+                        }
+                        Button("Cancelar", role: .cancel) {}
+                    }
             }
         }
-        .navigationTitle("Ajustes")
-        .onAppear { rascunhoEndereco = estado.endereco }
-        .toolbar(.hidden, for: .tabBar)
-        .confirmationDialog("Remover o token deste aparelho? O envio dos dados para até você informar um token de novo.",
-                            isPresented: $confirmarRemocao, titleVisibility: .visible) {
-            Button("Remover token", role: .destructive) {
-                estado.removerToken()
-                Saude.compartilhado.pararObservadores()
-                Avisos.cancelarTodos()
-                dizer(&avisoToken, "Token removido.")
+        .navigationTitle("Conta")
+        .task {
+            do { conta = try await Painel.conta(); erro = nil } catch {
+                erro = (error as? LocalizedError)?.errorDescription ?? "Sem conexão com o servidor. Tente de novo."
             }
-            Button("Cancelar", role: .cancel) {}
         }
-    }
-
-    /// Mostra o resultado na tela e o anuncia ao leitor de tela.
-    private func dizer(_ destino: inout String?, _ texto: String) {
-        destino = texto
-        UIAccessibility.post(notification: .announcement, argument: texto)
     }
 }

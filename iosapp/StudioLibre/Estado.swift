@@ -77,8 +77,17 @@ final class Estado: ObservableObject {
     var tokenPainel: String? { Cofre.ler(Cofre.contaPainel) }
 
     /// Token de leitura do painel (os relatórios do Studio Health no app). É outro token, só de consulta.
+    /// Aceita o que vem da área de transferência ou digitado: ignora "Bearer", aspas, quebras de linha e texto em volta.
+    static func extrairToken(_ bruto: String) -> String {
+        let separadores = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "\"'`“”‘’<>(),;"))
+        let partes = bruto.components(separatedBy: separadores).filter { !$0.isEmpty && $0.lowercased() != "bearer" }
+        if let sa = partes.first(where: { $0.hasPrefix("sa_") && $0.count >= 16 }) { return sa }
+        if partes.count == 1 { return partes[0] }
+        return partes.first(where: { $0.count >= 16 }) ?? ""
+    }
+
     func salvarTokenPainel(_ bruto: String) -> Bool {
-        let t = bruto.trimmingCharacters(in: .whitespacesAndNewlines)
+        let t = Estado.extrairToken(bruto)
         guard t.count >= 16, t.count <= 256, t.rangeOfCharacter(from: .whitespacesAndNewlines) == nil else { return false }
         guard Cofre.gravar(t, Cofre.contaPainel) else { return false }
         temTokenPainel = true
@@ -94,7 +103,7 @@ final class Estado: ObservableObject {
 
     /// Aceita só o que parece um token: sem espaços nem quebras de linha e com tamanho razoável.
     func salvarToken(_ bruto: String) -> Bool {
-        let t = bruto.trimmingCharacters(in: .whitespacesAndNewlines)
+        let t = Estado.extrairToken(bruto)
         guard t.count >= 16, t.count <= 256, t.rangeOfCharacter(from: .whitespacesAndNewlines) == nil else { return false }
         guard Cofre.gravar(t) else { return false }
         temToken = true
