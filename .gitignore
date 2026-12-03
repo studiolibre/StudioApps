@@ -62,3 +62,7 @@ amostras_bancos/
 
 # Instalador do app do Mac e certificados gerados localmente
 dist/
+iosapp/build/
+iosapp/*.xcodeproj/
+iosapp/StudioLibre/Info.plist
+iosapp/StudioLibre/StudioLibre.entitlements

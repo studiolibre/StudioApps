@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""Confere o app do iPhone (Swift nativo) sem compilar (aqui não há Swift): arquivos, regras de projeto e segurança.
+
+    python3 tests/agent/teste_app_iphone.py
+A compilação de verdade acontece no Mac: bash scripts/construir_app_iphone.sh.
+"""
+import sys as _sys
+from pathlib import Path as _Path
+RAIZ = next(p for p in _Path(__file__).resolve().parents if (p / "studio_config.py").exists())
+_sys.path.insert(0, str(RAIZ))
+import re
+import subprocess
+import sys
+
+falhas = 0
+
+
+def confere(nome, ok, extra=""):
+    global falhas
+    print(("ok   " if ok else "FALHOU ") + nome + ("" if ok else f" ({extra})"))
+    if not ok:
+        falhas += 1
+
+
+APP = RAIZ / "iosapp"
+fontes = {p.name: p.read_text(encoding="utf-8") for p in (APP / "StudioLibre").glob("*.swift")}
+todo = "\n".join(fontes.values())
+yml = (APP / "project.yml").read_text(encoding="utf-8")
+sh = (RAIZ / "scripts" / "construir_app_iphone.sh").read_text(encoding="utf-8")
+
+confere("arquivos do app", {"StudioApp.swift", "Estado.swift", "Saude.swift", "Envio.swift", "Telas.swift"} <= set(fontes), sorted(fontes))
+for nome, texto in fontes.items():
+    ab, fe = texto.count("{"), texto.count("}")
+    confere(f"chaves balanceadas em {nome}", ab == fe, f"{ab} x {fe}")
+    confere(f"parênteses balanceados em {nome}", texto.count("(") == texto.count(")"))
+confere("Swift nativo, sem web", not re.search(r"WKWebView|SFSafariViewController|WebView|UIWebView", todo))
+confere("sem link de pular nem de voltar ao início", "Pular para o conteúdo" not in todo and "Voltar ao início" not in todo)
+confere("abas embaixo, no máximo 5", todo.count(".tabItem") <= 5 and "TabView" in todo)
+confere("Ajustes é botão no topo, não aba", "BotaoAjustes" in todo and not re.search(r"Label\(\"Ajustes\", systemImage", todo))
+confere("token no Keychain, nunca em UserDefaults", "kSecClassGenericPassword" in todo and not re.search(r'set\(.*token', todo, re.I))
+confere("envio só por https", 'scheme == "https"' in todo)
+confere("cabeçalho do token de saúde", "X-Studio-Saude" in todo)
+confere("remoção do token pede confirmação", "confirmationDialog" in todo and "Cancelar" in todo)
+confere("app só lê o Saúde (sem escrita)", "toShare: []" in todo and "HKQuantitySample(" not in todo)
+confere("entrega em segundo plano", "enableBackgroundDelivery" in todo and "HKObserverQuery" in todo)
+confere("observadores já na abertura do app", "didFinishLaunchingWithOptions" in todo)
+confere("formato Health Auto Export v2", '"metrics"' in todo and '"step_count"' in todo and '"sleep_analysis"' in todo)
+confere("rodapé de direitos reservados", "Todos os direitos reservados" in todo)
+confere("sem comando de terminal nas telas", not re.search(r"studio update|pbcopy|\.env\b|STUDIO_", fontes["Telas.swift"]))
+confere("projeto: entitlements do Saúde", "com.apple.developer.healthkit" in yml and "background-delivery" in yml)
+confere("projeto: texto de uso do Saúde", "NSHealthShareUsageDescription" in yml)
+confere("script de construção", sh.startswith("#!/bin/bash") and "xcodegen" in sh and "xcodebuild" in sh and "STUDIO_APPLE_TEAM" in sh)
+r = subprocess.run(["bash", "-n", str(RAIZ / "scripts" / "construir_app_iphone.sh")], capture_output=True, text=True)
+confere("sintaxe do script", r.returncode == 0, r.stderr)
+
+print("falhas:", falhas)
+sys.exit(1 if falhas else 0)

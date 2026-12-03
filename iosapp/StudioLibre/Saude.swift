@@ -1,0 +1,235 @@
+import Foundation
+import HealthKit
+
+/// Leitura do app Saúde. Só lê; nunca grava no app Saúde.
+final class Saude {
+    static let compartilhado = Saude()
+
+    private let loja = HKHealthStore()
+    private var observadores: [HKObserverQuery] = []
+
+    var disponivel: Bool { HKHealthStore.isHealthDataAvailable() }
+
+    // Tipos quantitativos lidos, no mesmo vocabulário do Health Auto Export, que o StudioLibre já entende.
+    private let acumulados: [(HKQuantityTypeIdentifier, String, HKUnit, String)] = [
+        (.stepCount, "step_count", .count(), "count"),
+        (.activeEnergyBurned, "active_energy", .kilocalorie(), "kcal"),
+    ]
+    private let medios: [(HKQuantityTypeIdentifier, String, HKUnit, String, Double)] = [
+        (.restingHeartRate, "resting_heart_rate", HKUnit.count().unitDivided(by: .minute()), "count/min", 1),
+        (.heartRateVariabilitySDNN, "heart_rate_variability", .secondUnit(with: .milli), "ms", 1),
+        (.respiratoryRate, "respiratory_rate", HKUnit.count().unitDivided(by: .minute()), "count/min", 1),
+        (.oxygenSaturation, "blood_oxygen_saturation", .percent(), "%", 100),
+    ]
+    private let freqCardiaca = HKQuantityType.quantityType(forIdentifier: .heartRate)!
+    private let sono = HKCategoryType.categoryType(forIdentifier: .sleepAnalysis)!
+
+    private var tiposLeitura: Set<HKObjectType> {
+        var s = Set<HKObjectType>()
+        for (id, _, _, _) in acumulados { s.insert(HKQuantityType.quantityType(forIdentifier: id)!) }
+        for (id, _, _, _, _) in medios { s.insert(HKQuantityType.quantityType(forIdentifier: id)!) }
+        s.insert(freqCardiaca)
+        s.insert(sono)
+        return s
+    }
+
+    func pedirPermissao() async throws {
+        guard disponivel else { throw ErroStudio.semSaude }
+        try await loja.requestAuthorization(toShare: [], read: tiposLeitura)
+    }
+
+    // MARK: Segundo plano
+
+    /// Avisa o iOS para acordar o app quando chegarem dados novos e, a cada aviso, envia o que mudou.
+    func iniciarObservadores() {
+        guard disponivel, observadores.isEmpty else { return }
+        for tipo in tiposLeitura {
+            guard let amostra = tipo as? HKSampleType else { continue }
+            let consulta = HKObserverQuery(sampleType: amostra, predicate: nil) { _, concluir, erro in
+                guard erro == nil else { concluir(); return }
+                Task {
+                    await Envio.sincronizar(origem: .automatica)
+                    concluir()
+                }
+            }
+            loja.execute(consulta)
+            observadores.append(consulta)
+            loja.enableBackgroundDelivery(for: amostra, frequency: .hourly) { _, _ in }
+        }
+    }
+
+    func pararObservadores() {
+        for q in observadores { loja.stop(q) }
+        observadores.removeAll()
+        for tipo in tiposLeitura {
+            if let amostra = tipo as? HKSampleType {
+                loja.disableBackgroundDelivery(for: amostra) { _, _ in }
+            }
+        }
+    }
+
+    // MARK: Leitura
+
+    /// Monta as métricas dos últimos `dias` dias, no formato JSON do Health Auto Export (versão 2).
+    func metricas(dias: Int) async throws -> [[String: Any]] {
+        let cal = Calendar.current
+        let inicio = cal.date(byAdding: .day, value: -(dias - 1), to: cal.startOfDay(for: Date()))!
+        var saida: [[String: Any]] = []
+
+        for (id, nome, unidade, rotulo) in acumulados {
+            let tipo = HKQuantityType.quantityType(forIdentifier: id)!
+            let pontos = try await colecao(tipo, inicio: inicio, intervalo: DateComponents(hour: 1), opcoes: .cumulativeSum) { est in
+                est.sumQuantity()?.doubleValue(for: unidade)
+            }
+            if !pontos.isEmpty {
+                saida.append(["name": nome, "units": rotulo, "data": pontos.map { ["date": Formato.data($0.0), "qty": arredondar($0.1)] }])
+            }
+        }
+
+        for (id, nome, unidade, rotulo, fator) in medios {
+            let tipo = HKQuantityType.quantityType(forIdentifier: id)!
+            let pontos = try await colecao(tipo, inicio: inicio, intervalo: DateComponents(day: 1), opcoes: .discreteAverage) { est in
+                est.averageQuantity()?.doubleValue(for: unidade)
+            }
+            if !pontos.isEmpty {
+                saida.append(["name": nome, "units": rotulo, "data": pontos.map { ["date": Formato.data($0.0), "qty": arredondar($0.1 * fator)] }])
+            }
+        }
+
+        let bpm = HKUnit.count().unitDivided(by: .minute())
+        let fc = try await colecaoFC(inicio: inicio, unidade: bpm)
+        if !fc.isEmpty { saida.append(["name": "heart_rate", "units": "count/min", "data": fc]) }
+
+        let noites = try await noitesDeSono(inicio: cal.date(byAdding: .day, value: -1, to: inicio)!)
+        if !noites.isEmpty { saida.append(["name": "sleep_analysis", "units": "hr", "data": noites]) }
+
+        return saida
+    }
+
+    private func arredondar(_ v: Double) -> Double { (v * 100).rounded() / 100 }
+
+    private func colecao(_ tipo: HKQuantityType, inicio: Date, intervalo: DateComponents, opcoes: HKStatisticsOptions,
+                         valor: @escaping (HKStatistics) -> Double?) async throws -> [(Date, Double)] {
+        try await withCheckedThrowingContinuation { cont in
+            let q = HKStatisticsCollectionQuery(quantityType: tipo, quantitySamplePredicate: nil, options: opcoes,
+                                                anchorDate: inicio, intervalComponents: intervalo)
+            q.initialResultsHandler = { _, resultado, erro in
+                if let erro = erro { cont.resume(throwing: erro); return }
+                var itens: [(Date, Double)] = []
+                resultado?.enumerateStatistics(from: inicio, to: Date()) { est, _ in
+                    if let v = valor(est) { itens.append((est.startDate, v)) }
+                }
+                cont.resume(returning: itens)
+            }
+            loja.execute(q)
+        }
+    }
+
+    private func colecaoFC(inicio: Date, unidade: HKUnit) async throws -> [[String: Any]] {
+        try await withCheckedThrowingContinuation { cont in
+            let q = HKStatisticsCollectionQuery(quantityType: freqCardiaca, quantitySamplePredicate: nil,
+                                                options: [.discreteAverage, .discreteMin, .discreteMax],
+                                                anchorDate: inicio, intervalComponents: DateComponents(hour: 1))
+            q.initialResultsHandler = { _, resultado, erro in
+                if let erro = erro { cont.resume(throwing: erro); return }
+                var itens: [[String: Any]] = []
+                resultado?.enumerateStatistics(from: inicio, to: Date()) { est, _ in
+                    guard let media = est.averageQuantity()?.doubleValue(for: unidade) else { return }
+                    let minimo = est.minimumQuantity()?.doubleValue(for: unidade) ?? media
+                    let maximo = est.maximumQuantity()?.doubleValue(for: unidade) ?? media
+                    itens.append(["date": Formato.data(est.startDate), "Min": minimo.rounded(), "Avg": media.rounded(), "Max": maximo.rounded()])
+                }
+                cont.resume(returning: itens)
+            }
+            loja.execute(q)
+        }
+    }
+
+    /// Soma o sono por noite (a noite pertence ao dia em que termina), em horas.
+    private func noitesDeSono(inicio: Date) async throws -> [[String: Any]] {
+        let amostras: [HKCategorySample] = try await withCheckedThrowingContinuation { cont in
+            let p = HKQuery.predicateForSamples(withStart: inicio, end: Date(), options: [])
+            let q = HKSampleQuery(sampleType: sono, predicate: p, limit: HKObjectQueryNoLimit, sortDescriptors: nil) { _, res, erro in
+                if let erro = erro { cont.resume(throwing: erro); return }
+                cont.resume(returning: (res as? [HKCategorySample]) ?? [])
+            }
+            loja.execute(q)
+        }
+        struct Noite { var inicio = Date.distantFuture; var fim = Date.distantPast; var dormiu = 0.0; var profundo = 0.0; var rem = 0.0; var leve = 0.0; var cama = 0.0 }
+        var noites: [Date: Noite] = [:]
+        let cal = Calendar.current
+        for a in amostras {
+            let horas = a.endDate.timeIntervalSince(a.startDate) / 3600
+            let dia = cal.startOfDay(for: a.endDate)
+            var n = noites[dia] ?? Noite()
+            n.inicio = min(n.inicio, a.startDate)
+            n.fim = max(n.fim, a.endDate)
+            switch HKCategoryValueSleepAnalysis(rawValue: a.value) {
+            case .inBed: n.cama += horas
+            case .asleepDeep: n.profundo += horas; n.dormiu += horas
+            case .asleepREM: n.rem += horas; n.dormiu += horas
+            case .asleepCore: n.leve += horas; n.dormiu += horas
+            case .asleepUnspecified: n.dormiu += horas
+            default: break
+            }
+            noites[dia] = n
+        }
+        return noites.keys.sorted().compactMap { dia in
+            let n = noites[dia]!
+            guard n.dormiu > 0 || n.cama > 0 else { return nil }
+            return [
+                "date": Formato.data(dia), "sleepStart": Formato.data(n.inicio), "sleepEnd": Formato.data(n.fim),
+                "totalSleep": arredondar(n.dormiu), "deep": arredondar(n.profundo), "rem": arredondar(n.rem),
+                "core": arredondar(n.leve), "inBed": arredondar(n.cama),
+            ]
+        }
+    }
+
+    /// Resumo de hoje para a tela Saúde.
+    func resumoDeHoje() async -> [(String, String)] {
+        var linhas: [(String, String)] = []
+        guard let met = try? await metricas(dias: 1) else { return linhas }
+        func soma(_ nome: String) -> Double? {
+            guard let m = met.first(where: { ($0["name"] as? String) == nome }), let d = m["data"] as? [[String: Any]] else { return nil }
+            return d.compactMap { $0["qty"] as? Double }.reduce(0, +)
+        }
+        func ultimo(_ nome: String) -> Double? {
+            guard let m = met.first(where: { ($0["name"] as? String) == nome }), let d = m["data"] as? [[String: Any]] else { return nil }
+            return d.last?["qty"] as? Double
+        }
+        if let v = soma("step_count") { linhas.append(("Passos", String(Int(v)))) }
+        if let v = soma("active_energy") { linhas.append(("Energia ativa", "\(Int(v)) kcal")) }
+        if let v = ultimo("resting_heart_rate") { linhas.append(("Frequência em repouso", "\(Int(v)) bpm")) }
+        if let v = ultimo("heart_rate_variability") { linhas.append(("Variabilidade", "\(Int(v)) ms")) }
+        if let m = met.first(where: { ($0["name"] as? String) == "sleep_analysis" }),
+           let d = m["data"] as? [[String: Any]], let h = d.last?["totalSleep"] as? Double {
+            linhas.append(("Sono da última noite", String(format: "%.1f h", h)))
+        }
+        return linhas
+    }
+}
+
+enum Formato {
+    private static let formatador: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd HH:mm:ss Z"
+        return f
+    }()
+    static func data(_ d: Date) -> String { formatador.string(from: d) }
+}
+
+enum ErroStudio: LocalizedError {
+    case semSaude, semToken, enderecoInvalido, recusado(Int), tokenRecusado(String), semDados
+
+    var errorDescription: String? {
+        switch self {
+        case .semSaude: return "Este aparelho não oferece o app Saúde."
+        case .semToken: return "Falta o token de acesso. Informe-o em Ajustes."
+        case .enderecoInvalido: return "O endereço de envio não é válido. Confira em Ajustes."
+        case .recusado(let c): return "O servidor recusou o envio (código \(c)). Tente de novo mais tarde."
+        case .tokenRecusado(let m): return "O servidor não aceitou o envio: \(m). Confira o token em Ajustes."
+        case .semDados: return "Não há dados de saúde para enviar. Confira a permissão do app Saúde."
+        }
+    }
+}
