@@ -4,6 +4,7 @@ Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recur
 
 ## 2026-12-03
 
+- Studio Health: ao descartar um documento, a leitura dele é mantida. No app, em Documentos › Conferir, a seção Descartados permite reabrir o documento e devolvê-lo à conferência.
 - Studio Health: o resumo diário de saúde passa a sair às 7h, para todas as pessoas.
 - Notificações pelo app: quem instala o app do iPhone passa a receber os avisos do Studio Health por ele, com toque que abre o aviso. Ajustes › Avisos tem a opção de ligar e desligar neste aparelho, e sair da conta remove o aparelho. Sem o app, a conta principal segue recebendo como antes; convidados sem o app veem os avisos no painel.
 - Studio Health: convidados passam a ter, como a conta principal, os avisos de anomalias, de pulso na madrugada e de ECG depois de cada coleta, e o resumo diário de saúde às 7h (sono, passos e o que saiu do normal de cada pessoa).

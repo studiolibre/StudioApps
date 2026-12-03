@@ -271,6 +271,19 @@ confere("sem o item descartado", not sql("SELECT 1 FROM exames_resultados WHERE 
 
 doc3 = ex.registrar(pdf_com_texto(["Exame de sangue", "Data da coleta: 01/01/2026", "Ferritina 10 ng/mL 30 a 400"]), "x.pdf", "pasta")
 confere("descartar", ex.descartar(doc3["id"])["estado"] == "descartado" and not sql("SELECT 1 FROM exames_resultados WHERE documento_id=?", doc3["id"]))
+confere("descartar mantém a leitura e o documento aparece em descartados", json.loads(ex._doc(doc3["id"])["extraido"]).get("dia") == "2026-01-01" and any(d["id"] == doc3["id"] for d in ex.descartados()))
+confere("reabrir devolve à conferência", ex.reabrir(doc3["id"])["estado"] == "pendente" and any(d["id"] == doc3["id"] for d in ex.pendentes()))
+ex.descartar(doc3["id"])
+# descarte antigo (leitura apagada): reabrir lê de novo o arquivo guardado
+ex._escrever(lambda con: con.execute("UPDATE documentos_saude SET extraido='{}' WHERE id=?", (doc3["id"],)))
+confere("reabrir relê o arquivo quando a leitura foi apagada", ex.reabrir(doc3["id"])["estado"] == "pendente" and json.loads(ex._doc(doc3["id"])["extraido"]).get("dia") == "2026-01-01")
+try:
+    ex.reabrir(doc3["id"])
+    recusou_reabrir = False
+except ex.ErroExames:
+    recusou_reabrir = True
+confere("reabrir recusa documento que não está descartado", recusou_reabrir)
+ex.descartar(doc3["id"])
 try:
     ex.descartar(d1)
     recusou = False

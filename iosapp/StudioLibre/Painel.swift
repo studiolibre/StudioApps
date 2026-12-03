@@ -136,7 +136,10 @@ enum Painel {
     }
 
     /// Documentos lidos que aguardam a conferência da pessoa.
-    static func aConferir() async throws -> [DocumentoAConferir] {
+    static func aConferir() async throws -> [DocumentoAConferir] { try await conferencia().documentos }
+
+    /// Documentos a conferir e documentos descartados (que podem ser reabertos).
+    static func conferencia() async throws -> RespostaConferir {
         guard let token = await Estado.compartilhado.tokenPainel else { throw ErroPainel.semToken }
         guard let url = URL(string: Estado.enderecoPainelPadrao + "/api/app/v1/conferir") else { throw ErroPainel.formato }
         var pedido = URLRequest(url: url, timeoutInterval: 30)
@@ -146,10 +149,10 @@ enum Painel {
         if c == 401 { throw ErroPainel.tokenRecusado }
         guard (200..<300).contains(c) else { throw ErroPainel.servidor(c) }
         guard let r = try? JSONDecoder().decode(RespostaConferir.self, from: dados) else { throw ErroPainel.formato }
-        return r.documentos
+        return r
     }
 
-    /// Guarda nos registros (acao "confirmar", com itens de fora e data opcionais) ou descarta (acao "descartar") um documento lido.
+    /// Guarda nos registros (acao "confirmar", com itens de fora e data opcionais) descarta (acao "descartar") ou reabre um descartado (acao "reabrir").
     static func decidir(_ id: Int, acao: String, dia: String = "", sem: [Int] = []) async throws {
         guard let token = await Estado.compartilhado.tokenPainel else { throw ErroPainel.semToken }
         guard let url = URL(string: Estado.enderecoPainelPadrao + "/api/app/v1/conferir") else { throw ErroPainel.formato }
@@ -233,6 +236,14 @@ struct DocumentoAConferir: Decodable, Identifiable {
     let resumo: String
 }
 
+struct DocumentoDescartado: Decodable, Identifiable {
+    let id: Int
+    let tipo: String
+    let dia: String
+    let arquivo: String
+}
+
 struct RespostaConferir: Decodable {
     let documentos: [DocumentoAConferir]
+    let descartados: [DocumentoDescartado]?
 }

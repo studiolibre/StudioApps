@@ -198,6 +198,7 @@ _studio_labs() {  # studio health --labs: exames, receitas, encaminhamentos, ate
     read) _studio_py studio_exames.py --ler "${_HA[@]}" ;;
     confirm) _studio_py studio_exames.py --confirmar "${_HA[@]}" ;;
     discard) _studio_py studio_exames.py --descartar "${_HA[@]}" ;;
+    reopen) _studio_py studio_exames.py --reabrir "${_HA[@]}" ;;
     folder) _studio_py studio_exames.py --pasta ;;
     import) _studio_py studio_exames.py --importar "${_HA[@]}" ;;
     result) _studio_py studio_exames.py --exame "${_HA[@]}" ;;
@@ -240,7 +241,7 @@ _studio_labs() {  # studio health --labs: exames, receitas, encaminhamentos, ate
     documents) _studio_py studio_exames.py --documentos ;;
     token) _studio_py studio_exames.py --gerar-token ;;
     --open) _studio_web "Painel de saúde" SAUDE_PAINEL 8013 health /exames ;;
-    *) echo "Use: studio health --labs [summary|pending|read ID|confirm ID [--without 2,5] [--date AAAA-MM-DD]|discard ID|folder|import FILE...|result NAME|analysis [NAME]|prescriptions|referrals|certificates|reports|requests|suggestions|profile|appointments|appointment --date AAAA-MM-DD [--time HH:MM] [--doctor NAME] [--specialty NAME] [--place PLACE]|calendar|documents|token|--open]"; return 1 ;;
+    *) echo "Use: studio health --labs [summary|pending|read ID|confirm ID [--without 2,5] [--date AAAA-MM-DD]|discard ID|reopen ID|folder|import FILE...|result NAME|analysis [NAME]|prescriptions|referrals|certificates|reports|requests|suggestions|profile|appointments|appointment --date AAAA-MM-DD [--time HH:MM] [--doctor NAME] [--specialty NAME] [--place PLACE]|calendar|documents|token|--open]"; return 1 ;;
   esac
 }
 
@@ -592,7 +593,7 @@ if [ -n "$ZSH_VERSION" ] && whence compdef > /dev/null 2>&1; then
       news) compadd -- --local --token --urls --copy --opml --sources --queue --now ;;
       health)
         if [[ ${words[CURRENT-1]} == --open ]]; then compadd -- anomalies today week sleep activity recovery heart workouts events diary labs documents data notices
-        elif [[ ${words[CURRENT-1]} == --labs ]]; then compadd -- summary pending read confirm discard folder import result analysis prescriptions referrals requests suggestions profile certificates reports appointments appointment calendar documents token --open
+        elif [[ ${words[CURRENT-1]} == --labs ]]; then compadd -- summary pending read confirm discard reopen folder import result analysis prescriptions referrals requests suggestions profile certificates reports appointments appointment calendar documents token --open
         elif (( ${words[(Ie)--labs]} )); then compadd -- --without --date --time --doctor --specialty --place
         else compadd -- --local --labs --open --today --now --weekly --anomalies --analysis --report --sleep --activity --recovery --trends --workouts --ecg --fc --import --import-n8n; fi ;;
       controls) if [[ ${words[CURRENT-1]} == --open ]]; then compadd -- terminal services maintenance; else compadd -- --open --local; fi ;;

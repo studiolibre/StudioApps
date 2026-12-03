@@ -873,7 +873,9 @@ class Painel(nuvem.ManipuladorBase):
                 if chave == "conferir":
                     self._json(200, {"ok": True, "documentos": [
                         {"id": d["id"], "tipo": exames._TIPO_PT.get(d["tipo"], d["tipo"]), "dia": d["dia"] or "", "resumo": exames.resumo_documento(d["id"], para_app=True)}
-                        for d in exames.pendentes()]})
+                        for d in exames.pendentes()],
+                        "descartados": [{"id": d["id"], "tipo": exames._TIPO_PT.get(d["tipo"], d["tipo"]), "dia": d["dia"] or "", "arquivo": d["arquivo"] or ""}
+                                        for d in exames.descartados()]})
                     return
                 dias = int((q.get("dias") or ["30"])[0]) if (q.get("dias") or ["30"])[0].isdigit() else 30
                 r = app_api.relatorio(chave, dias)
@@ -988,7 +990,7 @@ class Painel(nuvem.ManipuladorBase):
             self._json(400, {"ok": False, "motivo": "token de notificação inválido"})
 
     def _api_conferir(self) -> None:
-        """Conferência de um documento lido: guardar nos registros (com itens de fora, se houver) ou descartar. Corpo: {id, acao, dia?, sem?}."""
+        """Conferência de um documento lido: guardar nos registros (com itens de fora, se houver), descartar ou reabrir um descartado. Corpo: {id, acao, dia?, sem?}."""
         ip = self._ip()
         if nuvem.login_bloqueado(ip):
             self._json(429, {"ok": False, "motivo": "tentativas demais"})
@@ -1017,6 +1019,9 @@ class Painel(nuvem.ManipuladorBase):
                     self._json(200, {"ok": True, "guardados": r["guardados"], "sugestoes": r["sugestoes"]})
                 elif acao == "descartar":
                     exames.descartar(doc_id)
+                    self._json(200, {"ok": True})
+                elif acao == "reabrir":
+                    exames.reabrir(doc_id)
                     self._json(200, {"ok": True})
                 else:
                     self._json(400, {"ok": False, "motivo": "ação desconhecida"})

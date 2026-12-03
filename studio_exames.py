@@ -21,6 +21,7 @@ Uso:
     python3 studio_exames.py --ler ID                  o que foi lido, item por item (para ouvir antes de confirmar)
     python3 studio_exames.py --confirmar ID [--sem 3,5] [--data AAAA-MM-DD]
     python3 studio_exames.py --descartar ID
+    python3 studio_exames.py --reabrir ID
     python3 studio_exames.py --resumo [--dias 730]     últimos resultados de cada exame
     python3 studio_exames.py --exame vitamina d        histórico de um exame, com o que o relógio mostrou antes de cada coleta
     python3 studio_exames.py --analise [exame]         leitura cruzada com o relógio (o modelo local comenta, sem inventar números)
@@ -2143,11 +2144,37 @@ def confirmar(doc_id: int, dia: str = "", sem: list = None) -> dict:
 
 
 def descartar(doc_id: int) -> dict:
+    """Tira o documento da conferência sem apagar a leitura nem o arquivo: `reabrir` o devolve à conferência."""
     d = _doc(doc_id)
     if d["estado"] == "confirmado":
         raise ErroExames(f"O documento {doc_id} já foi confirmado; para apagar os dados dele use o banco diretamente.")
-    _escrever(lambda con: con.execute("UPDATE documentos_saude SET estado='descartado', extraido='{}', atualizado=? WHERE id=?", (_agora(), d["id"])))
+    _escrever(lambda con: con.execute("UPDATE documentos_saude SET estado='descartado', atualizado=? WHERE id=?", (_agora(), d["id"])))
     return {"id": d["id"], "estado": "descartado"}
+
+
+def descartados(limite: int = 30) -> list:
+    return _ler("SELECT id, tipo, arquivo, dia, atualizado FROM documentos_saude WHERE estado = 'descartado' ORDER BY id DESC LIMIT ?", (int(limite),))
+
+
+def reabrir(doc_id: int) -> dict:
+    """Devolve um documento descartado à conferência. Se a leitura foi apagada (descarte antigo), lê de novo o arquivo guardado."""
+    d = _doc(doc_id)
+    if d["estado"] != "descartado":
+        raise ErroExames(f"O documento {doc_id} não está descartado (situação: {d['estado']}).")
+    try:
+        ext = json.loads(d["extraido"] or "{}")
+    except ValueError:
+        ext = {}
+    if not ext.get("tipo"):
+        arq = next(iter(sorted(_pasta_archive().glob(f"{d['id']:05d}.*"))), None)
+        if not arq:
+            raise ErroExames(f"O arquivo do documento {doc_id} não está mais guardado; envie o documento de novo.")
+        texto, ocr = texto_do_arquivo(arq.read_bytes(), arq.name)
+        ext = extrair(texto, ocr)
+        _escrever(lambda con: con.execute("UPDATE documentos_saude SET tipo=?, dia=?, extraido=?, avisos=? WHERE id=?",
+                                          (ext["tipo"], ext["dia"], json.dumps(ext, ensure_ascii=False), json.dumps(ext["avisos"], ensure_ascii=False), d["id"])))
+    _escrever(lambda con: con.execute("UPDATE documentos_saude SET estado='pendente', atualizado=? WHERE id=?", (_agora(), d["id"])))
+    return {"id": d["id"], "estado": "pendente"}
 
 
 # --------------------------------------------------------------------------------------------
@@ -2468,6 +2495,7 @@ def main() -> int:
     ap.add_argument("--sem", default="", help="números dos itens a deixar de fora, separados por vírgula")
     ap.add_argument("--data", default="", help="AAAA-MM-DD, quando o documento não traz a data")
     ap.add_argument("--descartar", type=int, metavar="ID")
+    ap.add_argument("--reabrir", type=int, metavar="ID")
     ap.add_argument("--resumo", action="store_true")
     ap.add_argument("--exame", nargs="+", metavar="NOME")
     ap.add_argument("--analise", nargs="*", metavar="EXAME")
@@ -2524,7 +2552,9 @@ def main() -> int:
             if r.get("sugestoes"):
                 print(f"{r['sugestoes']} sugestão(ões) nova(s) de acompanhamento. Para ver: studio health --labs suggestions")
         elif a.descartar:
-            print(f"Documento {descartar(a.descartar)['id']} descartado.")
+            print(f"Documento {descartar(a.descartar)['id']} descartado. Para devolvê-lo à conferência: studio health --labs reopen {a.descartar}.")
+        elif a.reabrir:
+            print(f"Documento {reabrir(a.reabrir)['id']} devolvido à conferência.")
         elif a.exame:
             print(relatorio_exame(" ".join(a.exame), a.dias))
         elif a.analise is not None:

@@ -144,6 +144,7 @@ struct CameraDocumento: UIViewControllerRepresentable {
 /// Conferência: o StudioLibre leu o documento; a pessoa confere o que foi lido antes de ele entrar nos registros.
 struct ConferirView: View {
     @State private var docs: [DocumentoAConferir] = []
+    @State private var descartados: [DocumentoDescartado] = []
     @State private var carregou = false
     @State private var erro: String?
     @State private var aviso: String?
@@ -165,6 +166,13 @@ struct ConferirView: View {
                     anunciar(texto)
                 }
             }
+            if !descartados.isEmpty {
+                Section("Descartados") {
+                    ForEach(descartados) { d in
+                        Button("Reabrir \(d.tipo)" + (d.dia.isEmpty ? "" : " de \(d.dia)")) { Task { await reabrir(d.id) } }
+                    }
+                }
+            }
             Text("O StudioLibre não substitui um profissional de saúde.").font(.footnote)
         }
         .navigationTitle("Conferir")
@@ -174,10 +182,29 @@ struct ConferirView: View {
     }
 
     private func recarregar() async {
-        do { docs = try await Painel.aConferir(); erro = nil } catch {
+        do {
+            let r = try await Painel.conferencia()
+            docs = r.documentos
+            descartados = r.descartados ?? []
+            erro = nil
+        } catch {
             erro = (error as? LocalizedError)?.errorDescription ?? "Não consegui carregar os documentos."
         }
         carregou = true
+    }
+}
+
+extension ConferirView {
+    fileprivate func reabrir(_ id: Int) async {
+        do {
+            try await Painel.decidir(id, acao: "reabrir")
+            aviso = "Documento devolvido à conferência."
+            anunciar("Documento devolvido à conferência.")
+            await recarregar()
+        } catch {
+            erro = (error as? LocalizedError)?.errorDescription ?? "Não consegui reabrir o documento. Tente de novo."
+            anunciar(erro ?? "")
+        }
     }
 }
 
@@ -200,7 +227,7 @@ struct ConferirDocumento: View {
                 .keyboardType(.numbersAndPunctuation)
             Button("Guardar nos meus registros") { Task { await decidir("confirmar") } }.disabled(ocupado)
             Button("Descartar o documento", role: .destructive) { confirmarDescarte = true }.disabled(ocupado)
-                .confirmationDialog("Descartar este documento? Os dados lidos dele não serão guardados.", isPresented: $confirmarDescarte, titleVisibility: .visible) {
+                .confirmationDialog("Descartar este documento? Os dados lidos dele não serão guardados, mas você pode reabri-lo depois em Descartados.", isPresented: $confirmarDescarte, titleVisibility: .visible) {
                     Button("Descartar", role: .destructive) { Task { await decidir("descartar") } }
                     Button("Cancelar", role: .cancel) {}
                 }

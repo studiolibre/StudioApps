@@ -205,6 +205,8 @@ st, j = pedir("/api/app/v1/conferir", tok4, metodo="POST", corpo={"id": doc_c, "
 confere("convidado confirma o documento sem ir ao Calendário do Mac", st == 200 and j.get("ok") and j.get("guardados") == 1, (st, j))
 st, j = pedir("/api/app/v1/conferir", tok4, metodo="POST", corpo={"id": doc_c, "acao": "descartar"})
 confere("documento já confirmado não é descartado", st == 400 and "motivo" in j, (st, j))
+st, j = pedir("/api/app/v1/conferir", tok4, metodo="POST", corpo={"id": doc_c, "acao": "reabrir"})
+confere("documento confirmado não é reaberto", st == 400 and "motivo" in j, (st, j))
 st, j = pedir("/api/app/v1/conferir", tok4, metodo="POST", corpo={"id": doc_c, "acao": "voar"})
 confere("ação desconhecida: 400", st == 400, (st, j))
 st, j = pedir("/api/app/v1/conferir", None, metodo="POST", corpo={"id": 1, "acao": "descartar"})
