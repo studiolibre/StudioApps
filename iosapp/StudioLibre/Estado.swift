@@ -48,15 +48,12 @@ enum Cofre {
 @MainActor
 final class Estado: ObservableObject {
     static let compartilhado = Estado()
-    static let enderecoPadrao = "https://flows.studiolibre.io/webhook/studio-saude"
     static let enderecoPainelPadrao = "https://health.studiolibre.io"
 
     private let padroes = UserDefaults.standard
 
-    @Published var endereco: String { didSet { padroes.set(endereco, forKey: "endereco") } }
     @Published var envioAutomatico: Bool { didSet { padroes.set(envioAutomatico, forKey: "automatico") } }
     @Published var avisos: Bool { didSet { padroes.set(avisos, forKey: "avisos") } }
-    @Published private(set) var temToken: Bool
     @Published private(set) var temTokenPainel: Bool
     @Published var ultimoEnvio: Date? { didSet { padroes.set(ultimoEnvio, forKey: "ultimoEnvio") } }
     @Published var mensagem: String?
@@ -65,12 +62,11 @@ final class Estado: ObservableObject {
     @Published var permissaoPedida: Bool { didSet { padroes.set(permissaoPedida, forKey: "permissaoPedida") } }
 
     private init() {
-        endereco = padroes.string(forKey: "endereco") ?? Estado.enderecoPadrao
         envioAutomatico = padroes.bool(forKey: "automatico")
         avisos = padroes.bool(forKey: "avisos")
         permissaoPedida = padroes.bool(forKey: "permissaoPedida")
         ultimoEnvio = padroes.object(forKey: "ultimoEnvio") as? Date
-        temToken = Cofre.ler() != nil
+        Cofre.apagar()   // o token de envio digitado deixou de existir: a coleta usa o login
         temTokenPainel = Cofre.ler(Cofre.contaPainel) != nil
     }
 
@@ -99,23 +95,5 @@ final class Estado: ObservableObject {
         temTokenPainel = false
     }
 
-    var token: String? { Cofre.ler() }
-
-    /// Aceita só o que parece um token: sem espaços nem quebras de linha e com tamanho razoável.
-    func salvarToken(_ bruto: String) -> Bool {
-        let t = Estado.extrairToken(bruto)
-        guard t.count >= 16, t.count <= 256, t.rangeOfCharacter(from: .whitespacesAndNewlines) == nil else { return false }
-        guard Cofre.gravar(t) else { return false }
-        temToken = true
-        erro = nil
-        return true
-    }
-
-    func removerToken() {
-        Cofre.apagar()
-        temToken = false
-        envioAutomatico = false
-    }
-
-    var conectado: Bool { temToken && URL(string: endereco)?.scheme == "https" }
+    var conectado: Bool { temTokenPainel }
 }

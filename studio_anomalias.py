@@ -206,6 +206,9 @@ def _analisa_metrica(chave: str, hoje: str) -> dict:
         achado.update(nivel="forte" if v >= forte else "moderada", ruim=True, tipo="exposicao",
                       texto=(f"{nome}: média de {_fmt(chave, v, casas, un)} em {hs._br(dia)}, acima de {_fmt(chave, aviso, 0, un)}, o limite de referência para 24 horas de exposição "
                              "(OMS e EPA); ruído assim por muito tempo pode prejudicar a audição"))
+        hp = hs._serie("ruido_pico_hora", dia).get(dia) if chave == "x:environmental_audio_exposure" else None
+        if hp is not None:   # a hora mais barulhenta do dia, quando o envio traz uma média por hora
+            achado["texto"] += f"; a hora mais barulhenta começou às {int(hp) // 60:02d}h{int(hp) % 60:02d}"
         return achado
     grande = ruim and min_abs > 0 and abs(dif) >= 2 * min_abs and abs(z) >= 1.5   # mudança absoluta grande, mesmo com um normal bem variável
     if (abs(z) >= Z_ALERTA or grande) and abs(dif) >= min_abs and rel >= min_rel:

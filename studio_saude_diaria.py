@@ -135,6 +135,11 @@ def acumular(payload) -> dict:
                 if nome == "body_temperature" and "f" in un.lower() and "c" not in un.lower():
                     v = (v - 32) * 5 / 9
                 reg(dia, "x:" + nome, v, "soma" if SOMA.match(nome) else "media", p, "°C" if nome == "body_temperature" else un)
+                if nome == "environmental_audio_exposure" and _DIA.match(dia):   # hora do trecho mais barulhento do dia (o envio traz uma média por hora)
+                    hm = re.fullmatch(r"(\d\d):(\d\d)", str(p.get("date", ""))[11:16])
+                    ant = acc.get((dia, "ruido_pico_hora"))
+                    if hm and hm.group(0) != "00:00" and (ant is None or v > ant["min"]):
+                        acc[(dia, "ruido_pico_hora")] = {"modo": "ultimo", "soma": int(hm.group(1)) * 60 + int(hm.group(2)), "n": 1, "horas": {}, "pts": 0, "min": v, "un": ""}
     return acc
 
 

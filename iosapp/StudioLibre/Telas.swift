@@ -151,16 +151,16 @@ struct ContaView: View {
             }
             Section {
                 Button("Sair deste aparelho", role: .destructive) { confirmarSaida = true }
-                    .confirmationDialog("Sair deste aparelho? Os tokens saem do aparelho e o envio e os relatórios param até você informar os tokens de novo.",
+                    .confirmationDialog("Sair deste aparelho? A coleta de dados e os relatórios param até você entrar de novo.",
                                         isPresented: $confirmarSaida, titleVisibility: .visible) {
                         Button("Sair", role: .destructive) {
                             Task { await Painel.sair() }
-                            estado.removerToken()
+                            estado.envioAutomatico = false
                             estado.removerTokenPainel()
                             Saude.compartilhado.pararObservadores()
                             Avisos.cancelarTodos()
                             conta = nil
-                            erro = "Você saiu. Entre de novo com a senha e o código do autenticador."
+                            erro = "Você saiu. Entre de novo para continuar."
                             anunciar("Você saiu.")
                         }
                         Button("Cancelar", role: .cancel) {}

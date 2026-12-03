@@ -49,7 +49,7 @@ def carregar_env() -> None:
             continue
         chave, valor = linha.split("=", 1)
         chave, valor = chave.strip(), valor.strip()
-        if not (chave.startswith("STUDIO_SAUDE_PAINEL_") or chave in ("STUDIO_DB_DIR", "STUDIO_APP_API", "STUDIO_APPLE_TEAM_ID")):
+        if not (chave.startswith("STUDIO_SAUDE_PAINEL_") or chave in ("STUDIO_DB_DIR", "STUDIO_APP_API", "STUDIO_APPLE_TEAM_ID", "STUDIO_SAUDE_TOKEN", "STUDIO_N8N_URL")):
             continue
         if len(valor) >= 2 and valor[0] == valor[-1] and valor[0] in "'\"":
             valor = valor[1:-1]
@@ -837,6 +837,9 @@ class Painel(nuvem.ManipuladorBase):
             app_api.revogar_token(app_api.token_do_cabecalho(self.headers))
             self._json(200, {"ok": True})
             return
+        if app_api.ativa() and self.command == "POST" and chave0 == "coletar":
+            self._api_coletar()
+            return
         if not app_api.ativa() or self.command not in ("GET", "HEAD"):
             self._json(404, {"ok": False, "motivo": "indisponível"})
             return
@@ -865,6 +868,53 @@ class Painel(nuvem.ManipuladorBase):
             self._json(500, {"ok": False, "motivo": "erro interno"})
             return
         self._json(200 if r else 404, {"ok": True, **r} if r else {"ok": False, "motivo": "relatório desconhecido"})
+
+    def _api_coletar(self) -> None:
+        """Recebe os dados que o app leu do app Saúde do aparelho, com o token de app da pessoa (sem token digitado).
+        Dono: repassa ao fluxo de saúde do n8n, que já faz resumo e triagem. Convidado: grava no banco dele."""
+        ip = self._ip()
+        if nuvem.login_bloqueado(ip):
+            self._json(429, {"ok": False, "motivo": "tentativas demais"})
+            return
+        pessoa = app_api.validar(app_api.token_do_cabecalho(self.headers))
+        if not pessoa:
+            nuvem.registrar_falha(ip)
+            self._json(401, {"ok": False, "motivo": "token inválido"})
+            return
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            if n <= 0 or n > 8 * 1024 * 1024:
+                self._json(413, {"ok": False, "motivo": "corpo ausente ou grande demais"})
+                return
+            bruto = self.rfile.read(n)
+            dado = json.loads(bruto.decode("utf-8"))
+            if not isinstance(dado, dict):
+                raise ValueError("formato")
+        except ValueError:
+            self._json(400, {"ok": False, "motivo": "pedido inválido"})
+            return
+        try:
+            if pessoa == "dono":
+                import urllib.request
+                token = os.environ.get("STUDIO_SAUDE_TOKEN", "")
+                if not token:
+                    self._json(503, {"ok": False, "motivo": "coleta indisponível"})
+                    return
+                pedido = urllib.request.Request(os.environ.get("STUDIO_N8N_URL", "http://localhost:5678").rstrip("/") + "/webhook/studio-saude", data=bruto,
+                                                headers={"Content-Type": "application/json", "X-Studio-Saude": token}, method="POST")
+                with urllib.request.urlopen(pedido, timeout=25) as r:  # noqa: S310 - endereço fixo local
+                    ok = 200 <= r.status < 300
+                self._json(200 if ok else 502, {"ok": ok})
+                return
+            import studio_saude_diaria as diaria
+            with banco.da_pessoa(pessoa):
+                saude._garantir_banco()   # a pessoa pode ainda não ter banco
+                regs = diaria.gravar(dado)
+                res = saude.processar_hae(dado)
+            self._json(200, {"ok": True, "registros": regs, "treinos": res.get("treinos", 0)})
+        except Exception as ex:  # noqa: BLE001
+            sys.stderr.write(f"{time.strftime('%H:%M:%S')} erro na coleta do app: {type(ex).__name__}: {str(ex)[:200]}\n")
+            self._json(502, {"ok": False, "motivo": "erro ao gravar"})
 
     def _app_entrar(self) -> None:
         """Entrada do app pela aprovação no autenticador (Cloudflare Access, com o número mostrado na tela).

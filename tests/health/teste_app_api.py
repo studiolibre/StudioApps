@@ -142,5 +142,24 @@ confere("conta mostra o e-mail de quem aprovou", st == 200 and j["email"] == "do
 confere("revogar remove o acesso", api.revogar(api._hash(tok2)[:12]) == 1 and api.validar(tok2) is None)
 st, j = pedir("/api/app/v1/hoje", tok2)
 confere("token revogado: 401", st == 401, (st, j))
+# coleta de dados pelo login do aparelho (sem token digitado)
+hc._falhas_ip.clear()
+hc._falhas_todas.clear()
+corpo_hae = {"data": {"metrics": [{"name": "blood_oxygen_saturation", "units": "%", "data": [{"date": "2026-12-01 04:15:00 -0300", "qty": 89},
+                                                                                         {"date": "2026-12-01 05:20:00 -0300", "qty": 95}]}]}}
+st, j = pedir("/api/app/v1/coletar", None, metodo="POST", corpo=corpo_hae)
+confere("coleta sem token: 401", st == 401, (st, j))
+os.environ.pop("STUDIO_SAUDE_TOKEN", None)
+st, j = pedir("/api/app/v1/coletar", tok, metodo="POST", corpo=corpo_hae)
+confere("dono sem o fluxo configurado: 503, sem gravar errado", st == 503, (st, j))
+tok4 = api.criar("pessoa-c", "outra", "Pessoa C", "c@exemplo.test")
+st, j = pedir("/api/app/v1/coletar", tok4, metodo="POST", corpo=corpo_hae)
+confere("convidado: a coleta grava no banco dele", st == 200 and j.get("ok") and j.get("registros", 0) >= 2, (st, j))
+with banco.da_pessoa("pessoa-c"):
+    r = hs._ler("SELECT metrica, valor FROM saude_diaria WHERE dia = '2026-12-01' AND metrica IN ('spo2_min','spo2_min_hora')")
+vals = {x["metrica"]: x["valor"] for x in r}
+confere("grava a menor leitura de oxigênio e o horário dela (04h15)", vals.get("spo2_min") == 89 and vals.get("spo2_min_hora") == 4 * 60 + 15, vals)
+st, j = pedir("/api/app/v1/coletar", tok4, metodo="POST", corpo={"x": 1})
+confere("corpo sem dados não derruba", st in (200, 502), (st, j))
 print("Tudo certo." if not falhas else f"{falhas} falha(s).")
 sys.exit(1 if falhas else 0)

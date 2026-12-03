@@ -4,7 +4,7 @@ import UIKit
 enum Envio {
     enum Origem { case manual, automatica }
 
-    /// Evita dois envios ao mesmo tempo (o iOS pode acordar o app várias vezes seguidas).
+    /// Evita duas coletas ao mesmo tempo (o iOS pode acordar o app várias vezes seguidas).
     private static let trava = NSLock()
     private static var emAndamento = false
 
@@ -22,10 +22,9 @@ enum Envio {
         let estado = await Estado.compartilhado
         await MainActor.run { estado.enviando = true; estado.erro = nil; estado.mensagem = nil }
         do {
-            guard let token = await estado.token else { throw ErroStudio.semToken }
-            let endereco = await estado.endereco
-            guard let url = URL(string: endereco), url.scheme == "https" else { throw ErroStudio.enderecoInvalido }
-            // Os 3 últimos dias: o envio repete o que já foi mandado e o servidor não duplica.
+            guard let token = await estado.tokenPainel else { throw ErroStudio.semToken }
+            guard let url = URL(string: Estado.enderecoPainelPadrao + "/api/app/v1/coletar") else { throw ErroStudio.enderecoInvalido }
+            // Os 3 últimos dias: a coleta repete o que já foi lido e o servidor não duplica.
             let metricas = try await Saude.compartilhado.metricas(dias: 3)
             guard !metricas.isEmpty else { throw ErroStudio.semDados }
             let treinos = (try? await Saude.compartilhado.treinos(dias: 3)) ?? []
@@ -33,10 +32,15 @@ enum Envio {
             var pedido = URLRequest(url: url, timeoutInterval: 30)
             pedido.httpMethod = "POST"
             pedido.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            pedido.setValue(token, forHTTPHeaderField: "X-Studio-Saude")
+            pedido.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
             pedido.httpBody = corpo
             let (dados, resposta) = try await URLSession.shared.data(for: pedido)
             let codigo = (resposta as? HTTPURLResponse)?.statusCode ?? 0
+            if codigo == 401 {
+                // O login deste aparelho expirou ou foi revogado: volta para a tela de entrada, sem pedir token.
+                await MainActor.run { estado.removerTokenPainel() }
+                throw ErroStudio.sessaoExpirada
+            }
             guard (200..<300).contains(codigo) else { throw ErroStudio.recusado(codigo) }
             if let json = try? JSONSerialization.jsonObject(with: dados) as? [String: Any], (json["ok"] as? Bool) == false {
                 throw ErroStudio.tokenRecusado((json["motivo"] as? String) ?? "resposta negativa")
@@ -44,10 +48,10 @@ enum Envio {
             await MainActor.run {
                 estado.ultimoEnvio = Date()
                 estado.enviando = false
-                // Só o envio que o usuário pediu fala e mostra aviso; o automático (ao abrir o app, em segundo plano) é silencioso.
+                // Só a coleta que o usuário pediu fala e mostra aviso; o automático (ao abrir o app, em segundo plano) é silencioso.
                 if origem == .manual {
-                    estado.mensagem = "Dados enviados."
-                    UIAccessibility.post(notification: .announcement, argument: "Dados enviados.")
+                    estado.mensagem = "Dados coletados."
+                    UIAccessibility.post(notification: .announcement, argument: "Dados coletados.")
                 }
             }
             if await estado.avisos { await Avisos.agendarParado() }

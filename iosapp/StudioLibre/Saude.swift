@@ -14,17 +14,34 @@ final class Saude {
     private let acumulados: [(HKQuantityTypeIdentifier, String, HKUnit, String)] = [
         (.stepCount, "step_count", .count(), "count"),
         (.activeEnergyBurned, "active_energy", .kilocalorie(), "kcal"),
+        (HKQuantityTypeIdentifier(rawValue: "HKQuantityTypeIdentifierBasalEnergyBurned"), "basal_energy_burned", .kilocalorie(), "kcal"),
+        (HKQuantityTypeIdentifier(rawValue: "HKQuantityTypeIdentifierFlightsClimbed"), "flights_climbed", .count(), "count"),
+        (HKQuantityTypeIdentifier(rawValue: "HKQuantityTypeIdentifierDistanceWalkingRunning"), "walking_running_distance", .meterUnit(with: .kilo), "km"),
+        (HKQuantityTypeIdentifier(rawValue: "HKQuantityTypeIdentifierAppleExerciseTime"), "apple_exercise_time", .minute(), "min"),
+        (HKQuantityTypeIdentifier(rawValue: "HKQuantityTypeIdentifierTimeInDaylight"), "time_in_daylight", .minute(), "min"),
     ]
     private let medios: [(HKQuantityTypeIdentifier, String, HKUnit, String, Double)] = [
         (.restingHeartRate, "resting_heart_rate", HKUnit.count().unitDivided(by: .minute()), "count/min", 1),
         (.heartRateVariabilitySDNN, "heart_rate_variability", .secondUnit(with: .milli), "ms", 1),
         (.respiratoryRate, "respiratory_rate", HKUnit.count().unitDivided(by: .minute()), "count/min", 1),
         (.oxygenSaturation, "blood_oxygen_saturation", .percent(), "%", 100),
+        (HKQuantityTypeIdentifier(rawValue: "HKQuantityTypeIdentifierWalkingHeartRateAverage"), "walking_heart_rate_average", HKUnit.count().unitDivided(by: .minute()), "count/min", 1),
+        (HKQuantityTypeIdentifier(rawValue: "HKQuantityTypeIdentifierVO2Max"), "vo2_max", HKUnit.literUnit(with: .milli).unitDivided(by: HKUnit.gramUnit(with: .kilo).unitMultiplied(by: .minute())), "ml/(kg*min)", 1),
+        (HKQuantityTypeIdentifier(rawValue: "HKQuantityTypeIdentifierWalkingSpeed"), "walking_speed", HKUnit.meterUnit(with: .kilo).unitDivided(by: .hour()), "km/hr", 1),
+        (HKQuantityTypeIdentifier(rawValue: "HKQuantityTypeIdentifierWalkingStepLength"), "walking_step_length", .meterUnit(with: .centi), "cm", 1),
+        (HKQuantityTypeIdentifier(rawValue: "HKQuantityTypeIdentifierWalkingAsymmetryPercentage"), "walking_asymmetry_percentage", .percent(), "%", 100),
+        (HKQuantityTypeIdentifier(rawValue: "HKQuantityTypeIdentifierWalkingDoubleSupportPercentage"), "walking_double_support_percentage", .percent(), "%", 100),
+        (HKQuantityTypeIdentifier(rawValue: "HKQuantityTypeIdentifierAppleSleepingWristTemperature"), "apple_sleeping_wrist_temperature", .degreeCelsius(), "degC", 1),
+        (HKQuantityTypeIdentifier(rawValue: "HKQuantityTypeIdentifierAppleSleepingBreathingDisturbances"), "breathing_disturbances", .count(), "count", 1),
+        (HKQuantityTypeIdentifier(rawValue: "HKQuantityTypeIdentifierBodyMass"), "weight_body_mass", .gramUnit(with: .kilo), "kg", 1),
+        (HKQuantityTypeIdentifier(rawValue: "HKQuantityTypeIdentifierHeartRateRecoveryOneMinute"), "cardio_recovery", HKUnit.count().unitDivided(by: .minute()), "count/min", 1),
     ]
-    // Medidas pontuais (glicose, temperatura): enviadas por hora para o servidor ver a menor leitura do dia.
+    // Medidas pontuais (glicose, temperatura): lidas por hora para o servidor ver a menor leitura do dia.
     private let pontuais: [(HKQuantityTypeIdentifier, String, HKUnit, String)] = [
         (.bloodGlucose, "blood_glucose", HKUnit.gramUnit(with: .milli).unitDivided(by: HKUnit.literUnit(with: .deci)), "mg/dL"),
         (.bodyTemperature, "body_temperature", .degreeCelsius(), "degC"),
+        (HKQuantityTypeIdentifier(rawValue: "HKQuantityTypeIdentifierEnvironmentalAudioExposure"), "environmental_audio_exposure", .decibelAWeightedSoundPressureLevel(), "dBASPL"),
+        (HKQuantityTypeIdentifier(rawValue: "HKQuantityTypeIdentifierHeadphoneAudioExposure"), "headphone_audio_exposure", .decibelAWeightedSoundPressureLevel(), "dBASPL"),
     ]
     private let pressao: [(HKQuantityTypeIdentifier, String)] = [
         (.bloodPressureSystolic, "systolic"), (.bloodPressureDiastolic, "diastolic"),
@@ -34,9 +51,10 @@ final class Saude {
 
     private var tiposLeitura: Set<HKObjectType> {
         var s = Set<HKObjectType>()
-        for (id, _, _, _) in acumulados { s.insert(HKQuantityType.quantityType(forIdentifier: id)!) }
-        for (id, _, _, _, _) in medios { s.insert(HKQuantityType.quantityType(forIdentifier: id)!) }
-        for (id, _, _, _) in pontuais { s.insert(HKQuantityType.quantityType(forIdentifier: id)!) }
+        // Tipos que a versão do iOS não conhece (os mais novos) são pulados em vez de derrubar o app.
+        for (id, _, _, _) in acumulados { if let t = HKQuantityType.quantityType(forIdentifier: id) { s.insert(t) } }
+        for (id, _, _, _, _) in medios { if let t = HKQuantityType.quantityType(forIdentifier: id) { s.insert(t) } }
+        for (id, _, _, _) in pontuais { if let t = HKQuantityType.quantityType(forIdentifier: id) { s.insert(t) } }
         for (id, _) in pressao { s.insert(HKQuantityType.quantityType(forIdentifier: id)!) }
         s.insert(freqCardiaca)
         s.insert(sono)
@@ -88,7 +106,7 @@ final class Saude {
         var saida: [[String: Any]] = []
 
         for (id, nome, unidade, rotulo) in acumulados {
-            let tipo = HKQuantityType.quantityType(forIdentifier: id)!
+            guard let tipo = HKQuantityType.quantityType(forIdentifier: id) else { continue }
             let pontos = try await colecao(tipo, inicio: inicio, intervalo: DateComponents(hour: 1), opcoes: .cumulativeSum) { est in
                 est.sumQuantity()?.doubleValue(for: unidade)
             }
@@ -98,7 +116,7 @@ final class Saude {
         }
 
         for (id, nome, unidade, rotulo, fator) in medios {
-            let tipo = HKQuantityType.quantityType(forIdentifier: id)!
+            guard let tipo = HKQuantityType.quantityType(forIdentifier: id) else { continue }
             let pontos = try await colecao(tipo, inicio: inicio, intervalo: DateComponents(day: 1), opcoes: .discreteAverage) { est in
                 est.averageQuantity()?.doubleValue(for: unidade)
             }
@@ -108,7 +126,7 @@ final class Saude {
         }
 
         for (id, nome, unidade, rotulo) in pontuais {
-            let tipo = HKQuantityType.quantityType(forIdentifier: id)!
+            guard let tipo = HKQuantityType.quantityType(forIdentifier: id) else { continue }
             let pontos = try await colecao(tipo, inicio: inicio, intervalo: DateComponents(hour: 1), opcoes: .discreteAverage) { est in
                 est.averageQuantity()?.doubleValue(for: unidade)
             }
@@ -320,16 +338,17 @@ enum Formato {
 }
 
 enum ErroStudio: LocalizedError {
-    case semSaude, semToken, enderecoInvalido, recusado(Int), tokenRecusado(String), semDados
+    case semSaude, semToken, enderecoInvalido, recusado(Int), tokenRecusado(String), semDados, sessaoExpirada
 
     var errorDescription: String? {
         switch self {
         case .semSaude: return "Este aparelho não oferece o app Saúde."
-        case .semToken: return "Falta o token de acesso. Informe-o em Ajustes."
-        case .enderecoInvalido: return "O endereço de envio não é válido. Confira em Ajustes."
-        case .recusado(let c): return "O servidor recusou o envio (código \(c)). Tente de novo mais tarde."
-        case .tokenRecusado(let m): return "O servidor não aceitou o envio: \(m). Confira o token em Ajustes."
-        case .semDados: return "Não há dados de saúde para enviar. Confira a permissão do app Saúde."
+        case .semToken: return "Entre na sua conta, pelo menu Conta, para coletar os dados."
+        case .enderecoInvalido: return "O endereço do servidor não é válido. Atualize o app."
+        case .recusado(let c): return "O servidor recusou a coleta (código \(c)). Tente de novo mais tarde."
+        case .sessaoExpirada: return "Sua sessão neste aparelho terminou. Entre de novo para continuar coletando."
+        case .tokenRecusado(let m): return "O servidor não aceitou a coleta: \(m). Entre de novo na sua conta."
+        case .semDados: return "Não há dados de saúde para coletar. Confira a permissão do app Saúde."
         }
     }
 }
