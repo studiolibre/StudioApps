@@ -8,7 +8,7 @@ struct StudioApp: App {
     init() {
         // Nomes longos no seletor de subabas (como "Recuperação") encolhem um pouco em vez de ficar cortados com reticências.
         UILabel.appearance(whenContainedInInstancesOf: [UISegmentedControl.self]).adjustsFontSizeToFitWidth = true
-        UILabel.appearance(whenContainedInInstancesOf: [UISegmentedControl.self]).minimumScaleFactor = 0.7
+        UILabel.appearance(whenContainedInInstancesOf: [UISegmentedControl.self]).minimumScaleFactor = 0.5
     }
 
     var body: some Scene {

@@ -1436,7 +1436,7 @@ def relatorio_sono(dias: int = 90) -> str:
     boas = sum(1 for x in v if x >= 420)
     incompletas = [r for r in _ler("SELECT dia, valor FROM saude_diaria WHERE metrica = 'sono_total' AND dia >= ? AND valor < ? ORDER BY dia", (de, _SONO_MIN))]
     if incompletas:
-        out.append(f"Deixei de fora das médias {len(incompletas)} noite(s) com menos de 3 horas registradas ({', '.join(r['dia'] + ' ' + _dur(r['valor']) for r in incompletas[:4])}), provavelmente registro cortado ou relógio fora do pulso.")
+        out.append(f"Ficaram fora das médias {len(incompletas)} noite(s) com menos de 3 horas registradas ({'; '.join(r['dia'][8:10] + '/' + r['dia'][5:7] + ': ' + _dur(r['valor']) for r in incompletas[:4])}), provavelmente registro cortado ou relógio fora do pulso.")
     out.append(f"{curtas} noite(s) com menos de 6 horas ({100 * curtas / len(v):.0f} por cento) e {boas} com 7 horas ou mais ({100 * boas / len(v):.0f} por cento). A recomendação para adultos é de 7 a 9 horas.")
     pares = [(prof[d], tot[d]) for d in prof if d in tot and tot[d] > 0]
     if len(pares) >= 5:
@@ -1460,7 +1460,7 @@ def relatorio_sono(dias: int = 90) -> str:
         a, b = statistics.fmean(tot[d] for d in ordem[:t3]), statistics.fmean(tot[d] for d in ordem[-t3:])
         out.append(f"Tendência: o último terço do período teve média de {_dur(b)}, contra {_dur(a)} no primeiro terço ({'mais' if b > a + 10 else 'menos' if b < a - 10 else 'o mesmo'} sono).")
     pior = sorted(tot.items(), key=lambda x: x[1])[:3]
-    out.append("Noites mais curtas (de 3 horas ou mais): " + "; ".join(f"{d} ({_dur(x)})" for d, x in pior) + ".")
+    out.append("Noites mais curtas (de 3 horas ou mais): " + "; ".join(f"{d[8:10]}/{d[5:7]}: {_dur(x)}" for d, x in pior) + ".")
     return "\n".join(out)
 
 
