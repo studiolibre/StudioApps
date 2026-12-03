@@ -161,6 +161,9 @@ def _analisa_metrica(chave: str, hoje: str) -> dict:
     serie = hs._serie(chave, de)
     lim = LIMITES.get(chave)
     suspeito = None
+    if dia_todo:   # o total de hoje ainda está parcial: nunca entra na checagem de dado impossível nem no normal
+        ontem = (datetime.strptime(hoje, "%Y-%m-%d") - timedelta(days=1)).strftime("%Y-%m-%d")
+        serie = {d: v for d, v in serie.items() if d <= ontem}
     if lim:   # valores impossíveis nunca entram no normal; se o dia mais recente for um deles, o aviso é de dado suspeito, não de saúde
         fora = {d: v for d, v in serie.items() if not lim[0] <= v <= lim[1]}
         serie = {d: v for d, v in serie.items() if d not in fora}
@@ -216,7 +219,12 @@ def _analisa_metrica(chave: str, hoje: str) -> dict:
                 break
         achado["seguidos"] = n
         sinal = "acima" if dif > 0 else "abaixo"
-        achado["texto"] = (f"{nome}: {_fmt(chave, v, casas, un)} em {hs._br(dia)}, {sinal} do seu normal de {_fmt(chave, med, casas, un)} "
+        quando = ""
+        if chave == "spo2_min":   # horário da menor leitura, quando o envio trouxe a hora de cada leitura
+            hm = hs._serie("spo2_min_hora", dia).get(dia)
+            if hm is not None:
+                quando = f" às {int(hm) // 60:02d}h{int(hm) % 60:02d}"
+        achado["texto"] = (f"{nome}: {_fmt(chave, v, casas, un)} em {hs._br(dia)}{quando}, {sinal} do seu normal de {_fmt(chave, med, casas, un)} "
                            f"({'+' if dif > 0 else '-'}{_fmt(chave, abs(dif), casas, un)}, {abs(round(pct))} por cento {sinal}; {raridade})" + (f"; {n} dias seguidos fora do normal" if n >= 3 else ""))
         return achado
     # dentro do normal hoje: olha a média dos últimos 7 dias (uma mudança lenta que nenhum dia isolado mostra)

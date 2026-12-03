@@ -183,6 +183,10 @@ grava("x:basal_energy_burned", dia(1), 384 / 4.184, "kcal")
 r = an.analisar(HOJE)
 confere("dia com energia em repouso impossível entra em 'dados suspeitos', não em achados", any("Energia em repouso" in x for x in r["suspeitos"]) and not any(a["chave"] == "x:basal_energy_burned" for a in r["achados"]), (r["suspeitos"], [a["chave"] for a in r["achados"]]))
 grava("x:basal_energy_burned", dia(1), 2000, "kcal")
+grava("x:basal_energy_burned", HOJE, 519, "kcal")   # o total de hoje ainda é parcial
+r = an.analisar(HOJE)
+confere("total parcial de hoje (energia em repouso) não vira dado suspeito nem achado", not any("Energia em repouso" in x for x in r["suspeitos"]) and not any(a["chave"] == "x:basal_energy_burned" for a in r["achados"]), (r["suspeitos"], [a["chave"] for a in r["achados"]]))
+grava("x:basal_energy_burned", HOJE, 2000, "kcal")
 
 # 15. aviso só quando algo muda; o modelo interpreta; sem repetir a cada ciclo
 for m, v in NORMAL.items():

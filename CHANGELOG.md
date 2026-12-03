@@ -4,6 +4,7 @@ Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recur
 
 ## 2026-12-03
 
+- Studio Health: o total parcial do dia em andamento (como a energia em repouso) não gera mais aviso de dado incorreto; só dias completos entram na comparação. A menor leitura de oxigênio do dia passa a mostrar o horário em que ocorreu, quando o envio traz a hora de cada leitura.
 - App do iPhone: Ajustes › Acesso mostra só o token de envio; o acesso aos relatórios vem do login, e sair fica em Conta. O cartão do relatório ganhou um pouco mais de espaço no começo e no fim.
 - App do iPhone: os relatórios de Resumo, Medidas e Acompanhamento aparecem com uma linha por item, em vez de um bloco único de texto, e o seletor de subabas encolhe nomes longos em vez de cortá-los.
 - App do iPhone: as subabas do topo passam a usar o seletor segmentado do sistema.

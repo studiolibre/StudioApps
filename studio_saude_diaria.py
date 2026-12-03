@@ -105,6 +105,9 @@ def acumular(payload) -> dict:
                 if cand is not None and _DIA.match(dia):
                     ant = acc.get((dia, "spo2_min"))
                     acc[(dia, "spo2_min")] = {"modo": "minimo", "soma": cand if ant is None else min(ant["soma"], cand), "n": 1, "horas": {}, "pts": 0, "min": None, "un": ""}
+                    hm = re.fullmatch(r"(\d\d):(\d\d)", str(p.get("date", ""))[11:16])
+                    if hm and (ant is None or cand < ant["soma"]):   # horário da menor leitura do dia, em minutos desde a meia-noite
+                        acc[(dia, "spo2_min_hora")] = {"modo": "ultimo", "soma": int(hm.group(1)) * 60 + int(hm.group(2)), "n": 1, "horas": {}, "pts": 0, "min": None, "un": ""}
             elif nome == "blood_glucose":
                 reg(dia, "glicose", v * 18.0182 if v is not None and "mmol" in un.lower() else v, "media")
             elif nome == "sleep_analysis":
