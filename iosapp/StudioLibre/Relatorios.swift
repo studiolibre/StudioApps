@@ -22,7 +22,7 @@ struct RelatorioView: View {
                         Text(p)
                             .fontWeight(i == 0 ? .semibold : .regular)
                             .textSelection(.enabled)
-                            .padding(.vertical, 4)
+                            .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
                             .listRowSeparator(.hidden)
                     }
                 }
@@ -31,6 +31,7 @@ struct RelatorioView: View {
                 Text(carregando ? "Carregando." : "Puxe para atualizar.")
             }
         }
+        .environment(\.defaultMinListRowHeight, 1)
         .task { await carregar() }
         .refreshable { await carregar() }
     }
