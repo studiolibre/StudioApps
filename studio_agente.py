@@ -1566,19 +1566,29 @@ _trava_docs = threading.Lock()
 
 
 def _ler_documentos() -> None:
-    """Lê a pasta de entrada de documentos clínicos (exames, receitas, encaminhamentos) e avisa pelo Bark, sem nomes nem números."""
+    """Lê a pasta de entrada de documentos clínicos (exames, receitas, encaminhamentos) do dono e de cada convidado.
+    O dono é avisado pelo Bark, sem nomes nem números; o convidado vê a fila de conferência no app e na web (o aviso do dono nunca é dele)."""
     if not _trava_docs.acquire(blocking=False):
         return
     try:
-        rs = exames.processar_entrada()
-        novos = [r for r in rs if r.get("ok") and not r.get("duplicado")]
-        falhos = [r for r in rs if not r.get("ok")]
-        if novos:
-            bark.enviar_bark(links.com_link({"title": "Studio Health: documento para conferir", "group": "saude", "level": "active",
-                                 "body": f"{len(novos)} documento(s) lido(s) e prontos para conferir."}, "saude"))
-        if falhos:
-            bark.enviar_bark(links.com_link({"title": "Studio Health: documento não lido", "group": "saude", "level": "active",
-                                 "body": f"{len(falhos)} documento(s) não puderam ser lidos e aguardam conferência."}, "saude"))
+        import studio_pessoas
+        for pessoa in studio_pessoas.existentes(banco.DB_DIR):
+            try:
+                with banco.da_pessoa(pessoa):
+                    rs = exames.processar_entrada()
+            except Exception as e:  # noqa: BLE001 - uma pessoa com problema não impede as outras
+                sys.stderr.write(f"{time.strftime('%H:%M:%S')} documentos de saúde ({pessoa}): {type(e).__name__}: {str(e)[:160]}\n")
+                continue
+            if pessoa != "dono":
+                continue
+            novos = [r for r in rs if r.get("ok") and not r.get("duplicado")]
+            falhos = [r for r in rs if not r.get("ok")]
+            if novos:
+                bark.enviar_bark(links.com_link({"title": "Studio Health: documento para conferir", "group": "saude", "level": "active",
+                                     "body": f"{len(novos)} documento(s) lido(s) e prontos para conferir."}, "saude"))
+            if falhos:
+                bark.enviar_bark(links.com_link({"title": "Studio Health: documento não lido", "group": "saude", "level": "active",
+                                     "body": f"{len(falhos)} documento(s) não puderam ser lidos e aguardam conferência."}, "saude"))
     except Exception as e:  # noqa: BLE001 - a vigia nunca derruba o agente
         sys.stderr.write(f"{time.strftime('%H:%M:%S')} documentos de saúde: {type(e).__name__}: {str(e)[:160]}\n")
     finally:

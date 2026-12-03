@@ -4,6 +4,8 @@ Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recur
 
 ## 2026-12-03
 
+- Studio Health: cada pessoa tem a própria pasta de documentos. Convidados também adicionam exames, receitas e encaminhamentos pelo app, e a leitura e a conferência valem para cada um, separadas. O aviso por notificação continua só para a conta principal; os convidados veem a fila em Documentos.
+- App do iPhone: em Documentos, a conferência acontece no próprio app. O StudioLibre mostra o que leu, e você guarda nos seus registros (podendo deixar itens de fora e informar a data, se faltar) ou descarta, com confirmação.
 - App do iPhone: nova aba Prontuário, com Exames, Consultas, Receitas e Documentos. Em Documentos é possível digitalizar um exame, receita ou encaminhamento com a câmera ou escolher um PDF ou imagem; o arquivo segue para o Studio Health, que o lê e avisa quando houver o que conferir. Por ora, a adição de documentos vale para a conta principal.
 - App do iPhone: a coleta dos dados de saúde passa a usar a entrada na conta, sem token para digitar ou colar. A subaba Acesso saiu de Ajustes e o texto de "envio" virou "coleta", porque o app lê o app Saúde do aparelho e traz os dados para o Studio Health. A Ajuda explica que os dados não são vendidos nem repassados a outras empresas.
 - App do iPhone: passa a ler também ruído do ambiente e dos fones, energia em repouso, distância, andares, exercício, luz do dia, caminhada, VO2 máximo, peso, temperatura do pulso no sono, distúrbios respiratórios e recuperação cardíaca. O iPhone pede a permissão dos tipos novos na próxima abertura.

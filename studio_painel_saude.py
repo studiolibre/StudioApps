@@ -843,6 +843,9 @@ class Painel(nuvem.ManipuladorBase):
         if app_api.ativa() and self.command == "POST" and chave0 == "documento":
             self._api_documento()
             return
+        if app_api.ativa() and self.command == "POST" and chave0 == "conferir":
+            self._api_conferir()
+            return
         if not app_api.ativa() or self.command not in ("GET", "HEAD"):
             self._json(404, {"ok": False, "motivo": "indisponível"})
             return
@@ -863,6 +866,11 @@ class Painel(nuvem.ManipuladorBase):
                     return
                 if chave == "conta":
                     self._json(200, {"ok": True, **app_api.conta(app_api.token_do_cabecalho(self.headers))})
+                    return
+                if chave == "conferir":
+                    self._json(200, {"ok": True, "documentos": [
+                        {"id": d["id"], "tipo": exames._TIPO_PT.get(d["tipo"], d["tipo"]), "dia": d["dia"] or "", "resumo": exames.resumo_documento(d["id"], para_app=True)}
+                        for d in exames.pendentes()]})
                     return
                 dias = int((q.get("dias") or ["30"])[0]) if (q.get("dias") or ["30"])[0].isdigit() else 30
                 r = app_api.relatorio(chave, dias)
@@ -930,9 +938,6 @@ class Painel(nuvem.ManipuladorBase):
             nuvem.registrar_falha(ip)
             self._json(401, {"ok": False, "motivo": "token inválido"})
             return
-        if pessoa != "dono":   # a leitura de documentos ainda não separa a pasta de entrada por pessoa
-            self._json(403, {"ok": False, "motivo": "ainda não disponível para a sua conta"})
-            return
         try:
             n = int(self.headers.get("Content-Length") or 0)
             if n <= 0 or n > 25 * 1024 * 1024:
@@ -941,13 +946,54 @@ class Painel(nuvem.ManipuladorBase):
             dados = self.rfile.read(n)
             from urllib.parse import unquote
             nome = unquote(self.headers.get("X-Studio-Nome") or "documento")[:120]
-            r = exames.receber(dados, nome)
+            with banco.da_pessoa(pessoa):   # cada pessoa tem a própria pasta de entrada
+                r = exames.receber(dados, nome)
             self._json(200, {"ok": True, "arquivo": r.get("arquivo", "")})
         except exames.ErroExames as ex:
             self._json(400, {"ok": False, "motivo": str(ex)[:200]})
         except Exception as ex:  # noqa: BLE001
             sys.stderr.write(f"{time.strftime('%H:%M:%S')} erro ao receber documento do app: {type(ex).__name__}: {str(ex)[:200]}\n")
             self._json(500, {"ok": False, "motivo": "não consegui guardar o arquivo"})
+
+    def _api_conferir(self) -> None:
+        """Conferência de um documento lido: guardar nos registros (com itens de fora, se houver) ou descartar. Corpo: {id, acao, dia?, sem?}."""
+        ip = self._ip()
+        if nuvem.login_bloqueado(ip):
+            self._json(429, {"ok": False, "motivo": "tentativas demais"})
+            return
+        pessoa = app_api.validar(app_api.token_do_cabecalho(self.headers))
+        if not pessoa:
+            nuvem.registrar_falha(ip)
+            self._json(401, {"ok": False, "motivo": "token inválido"})
+            return
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            dado = json.loads(self.rfile.read(n).decode("utf-8")) if 0 < n <= 65536 else None
+            if not isinstance(dado, dict):
+                raise ValueError("formato")
+            doc_id = int(dado.get("id"))
+            acao = str(dado.get("acao", ""))
+            sem = [int(x) for x in (dado.get("sem") or [])][:200]
+            dia = str(dado.get("dia") or "")[:10]
+        except (ValueError, TypeError):
+            self._json(400, {"ok": False, "motivo": "pedido inválido"})
+            return
+        try:
+            with banco.da_pessoa(pessoa):
+                if acao == "confirmar":
+                    r = exames.confirmar(doc_id, dia, sem)
+                    self._json(200, {"ok": True, "guardados": r["guardados"], "sugestoes": r["sugestoes"]})
+                elif acao == "descartar":
+                    exames.descartar(doc_id)
+                    self._json(200, {"ok": True})
+                else:
+                    self._json(400, {"ok": False, "motivo": "ação desconhecida"})
+        except exames.ErroExames as ex:
+            m = str(ex)
+            self._json(400, {"ok": False, "motivo": "Falta a data do documento. Informe a data e tente de novo." if "Falta a data" in m else m[:200]})
+        except Exception as ex:  # noqa: BLE001
+            sys.stderr.write(f"{time.strftime('%H:%M:%S')} erro na conferência pelo app: {type(ex).__name__}: {str(ex)[:200]}\n")
+            self._json(500, {"ok": False, "motivo": "erro interno"})
 
     def _app_entrar(self) -> None:
         """Entrada do app pela aprovação no autenticador (Cloudflare Access, com o número mostrado na tela).

@@ -30,9 +30,15 @@ struct DocumentosView: View {
     @State private var aviso: String?
     @State private var erro: String?
     @State private var recebidos: [String] = []
+    @State private var aConferir = 0
 
     var body: some View {
         List {
+            if aConferir > 0 {
+                Section("Conferir") {
+                    NavigationLink("\(aConferir) documento(s) para conferir") { ConferirView() }
+                }
+            }
             Section("Adicionar documento") {
                 if VNDocumentCameraViewController.isSupported {
                     Button("Digitalizar com a câmera") { camera = true }.disabled(enviando)
@@ -89,6 +95,7 @@ struct DocumentosView: View {
     }
 
     private func recarregar() async {
+        aConferir = (try? await Painel.aConferir().count) ?? 0
         if let r = try? await Painel.buscar("documentos") {
             recebidos = r.texto.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && !$0.hasPrefix("Ainda não há dados") }
         }
@@ -129,6 +136,91 @@ struct CameraDocumento: UIViewControllerRepresentable {
                     img.draw(in: caixa)
                 }
             }
+        }
+    }
+}
+
+
+/// Conferência: o StudioLibre leu o documento; a pessoa confere o que foi lido antes de ele entrar nos registros.
+struct ConferirView: View {
+    @State private var docs: [DocumentoAConferir] = []
+    @State private var carregou = false
+    @State private var erro: String?
+    @State private var aviso: String?
+
+    var body: some View {
+        List {
+            if let aviso = aviso { Text(aviso) }
+            if let erro = erro { Text(erro).foregroundColor(.red) }
+            if carregou && docs.isEmpty {
+                Text("Nenhum documento aguarda conferência. Quando um documento for lido, ele aparece aqui para você conferir antes de entrar nos seus registros.")
+            }
+            ForEach(docs) { d in
+                ConferirDocumento(doc: d) { texto in
+                    aviso = texto
+                    anunciar(texto)
+                    Task { await recarregar() }
+                } falha: { texto in
+                    erro = texto
+                    anunciar(texto)
+                }
+            }
+            Text("O StudioLibre não substitui um profissional de saúde.").font(.footnote)
+        }
+        .navigationTitle("Conferir")
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await recarregar() }
+        .refreshable { await recarregar() }
+    }
+
+    private func recarregar() async {
+        do { docs = try await Painel.aConferir(); erro = nil } catch {
+            erro = (error as? LocalizedError)?.errorDescription ?? "Não consegui carregar os documentos."
+        }
+        carregou = true
+    }
+}
+
+struct ConferirDocumento: View {
+    let doc: DocumentoAConferir
+    let pronto: (String) -> Void
+    let falha: (String) -> Void
+    @State private var sem = ""
+    @State private var data = Date()
+    @State private var confirmarDescarte = false
+    @State private var ocupado = false
+
+    var body: some View {
+        Section(doc.tipo) {
+            ForEach(Array(doc.resumo.components(separatedBy: "\n").enumerated()), id: \.offset) { _, l in Text(l) }
+            if doc.dia.isEmpty {
+                DatePicker("Data do documento", selection: $data, displayedComponents: .date)
+            }
+            TextField("Itens a deixar de fora (números separados por vírgula)", text: $sem)
+                .keyboardType(.numbersAndPunctuation)
+            Button("Guardar nos meus registros") { Task { await decidir("confirmar") } }.disabled(ocupado)
+            Button("Descartar o documento", role: .destructive) { confirmarDescarte = true }.disabled(ocupado)
+                .confirmationDialog("Descartar este documento? Os dados lidos dele não serão guardados.", isPresented: $confirmarDescarte, titleVisibility: .visible) {
+                    Button("Descartar", role: .destructive) { Task { await decidir("descartar") } }
+                    Button("Cancelar", role: .cancel) {}
+                }
+        }
+    }
+
+    private func decidir(_ acao: String) async {
+        ocupado = true
+        defer { ocupado = false }
+        let itens = sem.split(whereSeparator: { ",; ".contains($0) }).compactMap { Int($0) }
+        var dia = ""
+        if doc.dia.isEmpty {
+            let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.locale = Locale(identifier: "en_US_POSIX")
+            dia = f.string(from: data)
+        }
+        do {
+            try await Painel.decidir(doc.id, acao: acao, dia: dia, sem: itens)
+            pronto(acao == "confirmar" ? "Documento guardado nos seus registros." : "Documento descartado.")
+        } catch {
+            falha((error as? LocalizedError)?.errorDescription ?? "Não consegui concluir. Tente de novo.")
         }
     }
 }

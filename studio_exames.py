@@ -1820,20 +1820,26 @@ def _escrever(fn):
             con.close()
 
 
+def _dir_saude() -> Path:
+    """Pasta de documentos de saúde de quem está em uso: a do dono, ou health/ dentro da pasta da pessoa (dentro de banco.da_pessoa)."""
+    d = banco._PESSOA_DIR.get()
+    return (Path(d) / "health") if d else DIR
+
+
 def _pasta_inbox() -> Path:
-    return studio_pastas.health_inbox(DIR)
+    return studio_pastas.health_inbox(_dir_saude())
 
 
 def _pasta_archive() -> Path:
-    return studio_pastas.health_archive(DIR)
+    return studio_pastas.health_archive(_dir_saude())
 
 
 def _pasta_review() -> Path:
-    return studio_pastas.health_review(DIR)
+    return studio_pastas.health_review(_dir_saude())
 
 
 def preparar_pasta() -> Path:
-    for pasta in (DIR, _pasta_inbox(), _pasta_archive(), _pasta_review()):
+    for pasta in (_dir_saude(), _pasta_inbox(), _pasta_archive(), _pasta_review()):
         pasta.mkdir(parents=True, exist_ok=True)
         try:
             pasta.chmod(0o700)
@@ -1996,7 +2002,7 @@ def _linha_laudo(l: dict) -> str:
     return t.rstrip(".") + "."
 
 
-def resumo_documento(doc_id: int) -> str:
+def resumo_documento(doc_id: int, para_app: bool = False) -> str:
     d = _doc(doc_id)
     ext = json.loads(d["extraido"] or "{}") if d["estado"] == "pendente" else {}
     cab = f"Documento {d['id']}: {_TIPO_PT.get(d['tipo'], d['tipo'])}"
@@ -2046,6 +2052,8 @@ def resumo_documento(doc_id: int) -> str:
         linhas += [f"{x['texto']}: {x['motivo']}." for x in ext["descartados"][:15]]
     for a in json.loads(d["avisos"] or "[]"):
         linhas.append("Atenção: " + a)
+    if para_app:
+        return "\n".join(linhas)
     linhas.append(f"Para guardar: studio health --labs confirm {d['id']} (para deixar itens de fora: --without 3,5). Para descartar: studio health --labs discard {d['id']}.")
     return "\n".join(linhas)
 
@@ -2124,7 +2132,8 @@ def confirmar(doc_id: int, dia: str = "", sem: list = None) -> dict:
         con.execute("UPDATE documentos_saude SET estado='confirmado', dia=?, extraido='{}', atualizado=?, confirmado_em=? WHERE id=?", (dia, agora, agora, d["id"]))
 
     _escrever(grava)
-    ag = sincronizar_agenda() if d["tipo"] in ("receita", "consulta") else {}
+    # O Calendário do Mac é do dono: o de convidado nunca vai para lá (a agenda do aparelho de cada pessoa vem pelo app).
+    ag = sincronizar_agenda() if d["tipo"] in ("receita", "consulta") and not banco._PESSOA_DIR.get() else {}
     try:                                   # a memória clínica procura sugestões novas; falha dela nunca desfaz a confirmação
         import studio_clinico
         sug = studio_clinico.atualizar()["novas"]

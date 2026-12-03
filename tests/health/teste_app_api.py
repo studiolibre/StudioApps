@@ -183,7 +183,30 @@ pdf_min = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF"
 st, j = enviar_doc(None, pdf_min)
 confere("documento sem token: 401", st == 401, (st, j))
 st, j = enviar_doc(tok4, pdf_min)
-confere("documento de convidado: recusado com motivo (ainda não separado por pessoa)", st == 403 and "motivo" in j, (st, j))
+confere("documento de convidado: recebido na pasta de entrada dele", st == 200 and j.get("ok"), (st, j))
+import studio_exames as ex  # noqa: E402
+with banco.da_pessoa("pessoa-c"):
+    pasta_c = ex._pasta_inbox()
+    confere("a pasta de entrada do convidado fica dentro da pasta dele", "pessoa-c" in str(pasta_c) and any(pasta_c.iterdir()), str(pasta_c))
+    rc = ex.processar_entrada()
+    confere("a leitura do convidado não toca a pasta do dono", all(r.get("arquivo") for r in rc), rc)
+    ex._escrever(lambda con: con.execute(
+        "INSERT INTO documentos_saude (hash, tipo, arquivo, dia, emissor, solicitante, origem, estado, extraido, avisos, criado, atualizado) "
+        "VALUES ('h-teste','receita','r.pdf','2026-12-01','','','iphone','pendente',?,'[]','2026-12-01','2026-12-01')",
+        (json.dumps({"receitas": [{"medicamento": "Medicamento X", "dose": "1 comprimido", "posologia": "1 vez ao dia"}]}),)))
+st, j = pedir("/api/app/v1/conferir", tok4)
+confere("convidado vê a fila de conferência dele com o resumo", st == 200 and len(j.get("documentos", [])) == 1 and "Medicamento X" in j["documentos"][0]["resumo"] and "studio health" not in j["documentos"][0]["resumo"], (st, str(j)[:300]))
+st, j = pedir("/api/app/v1/conferir", tok_doc)
+confere("a fila do dono não mostra o documento do convidado", st == 200 and all("Medicamento X" not in d["resumo"] for d in j.get("documentos", [])), (st, str(j)[:200]))
+doc_c = pedir("/api/app/v1/conferir", tok4)[1]["documentos"][0]["id"]
+st, j = pedir("/api/app/v1/conferir", tok4, metodo="POST", corpo={"id": doc_c, "acao": "confirmar"})
+confere("convidado confirma o documento sem ir ao Calendário do Mac", st == 200 and j.get("ok") and j.get("guardados") == 1, (st, j))
+st, j = pedir("/api/app/v1/conferir", tok4, metodo="POST", corpo={"id": doc_c, "acao": "descartar"})
+confere("documento já confirmado não é descartado", st == 400 and "motivo" in j, (st, j))
+st, j = pedir("/api/app/v1/conferir", tok4, metodo="POST", corpo={"id": doc_c, "acao": "voar"})
+confere("ação desconhecida: 400", st == 400, (st, j))
+st, j = pedir("/api/app/v1/conferir", None, metodo="POST", corpo={"id": 1, "acao": "descartar"})
+confere("conferência sem token: 401", st == 401, (st, j))
 st, j = enviar_doc(tok_doc, b"isto nao e um documento")
 confere("arquivo que não é PDF nem imagem: 400", st == 400, (st, j))
 st, j = enviar_doc(tok_doc, pdf_min)

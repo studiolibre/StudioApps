@@ -110,6 +110,36 @@ enum Painel {
         guard (200..<300).contains(c) else { throw ErroPainel.servidor(c) }
     }
 
+    /// Documentos lidos que aguardam a conferência da pessoa.
+    static func aConferir() async throws -> [DocumentoAConferir] {
+        guard let token = await Estado.compartilhado.tokenPainel else { throw ErroPainel.semToken }
+        guard let url = URL(string: Estado.enderecoPainelPadrao + "/api/app/v1/conferir") else { throw ErroPainel.formato }
+        var pedido = URLRequest(url: url, timeoutInterval: 30)
+        pedido.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        let (dados, resposta) = try await URLSession.shared.data(for: pedido)
+        let c = (resposta as? HTTPURLResponse)?.statusCode ?? 0
+        if c == 401 { throw ErroPainel.tokenRecusado }
+        guard (200..<300).contains(c) else { throw ErroPainel.servidor(c) }
+        guard let r = try? JSONDecoder().decode(RespostaConferir.self, from: dados) else { throw ErroPainel.formato }
+        return r.documentos
+    }
+
+    /// Guarda nos registros (acao "confirmar", com itens de fora e data opcionais) ou descarta (acao "descartar") um documento lido.
+    static func decidir(_ id: Int, acao: String, dia: String = "", sem: [Int] = []) async throws {
+        guard let token = await Estado.compartilhado.tokenPainel else { throw ErroPainel.semToken }
+        guard let url = URL(string: Estado.enderecoPainelPadrao + "/api/app/v1/conferir") else { throw ErroPainel.formato }
+        var pedido = URLRequest(url: url, timeoutInterval: 60)
+        pedido.httpMethod = "POST"
+        pedido.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        pedido.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        pedido.httpBody = try JSONSerialization.data(withJSONObject: ["id": id, "acao": acao, "dia": dia, "sem": sem])
+        let (corpo, resposta) = try await URLSession.shared.data(for: pedido)
+        let c = (resposta as? HTTPURLResponse)?.statusCode ?? 0
+        if c == 401 { throw ErroPainel.tokenRecusado }
+        if c == 400, let j = try? JSONSerialization.jsonObject(with: corpo) as? [String: Any], let m = j["motivo"] as? String { throw ErroPainel.recusado(m) }
+        guard (200..<300).contains(c) else { throw ErroPainel.servidor(c) }
+    }
+
     static func conta() async throws -> ContaApp {
         let estado = await Estado.compartilhado
         guard let token = await estado.tokenPainel else { throw ErroPainel.semToken }
@@ -169,4 +199,15 @@ final class ApresentadorWeb: NSObject, ASWebAuthenticationPresentationContextPro
         let cenas = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         return cenas.flatMap { $0.windows }.first(where: { $0.isKeyWindow }) ?? ASPresentationAnchor()
     }
+}
+
+struct DocumentoAConferir: Decodable, Identifiable {
+    let id: Int
+    let tipo: String
+    let dia: String
+    let resumo: String
+}
+
+struct RespostaConferir: Decodable {
+    let documentos: [DocumentoAConferir]
 }
