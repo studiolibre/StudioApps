@@ -24,6 +24,7 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
+        NSHealthUpdateUsageDescription: O StudioLibre não grava dados no app Saúde. Este texto é exigido pela Apple para apps que usam o Saúde.
         NSHealthShareUsageDescription: O StudioLibre lê passos, energia, frequência cardíaca, variabilidade, respiração, oxigênio e sono para enviar ao seu StudioLibre e montar o seu painel de saúde.
     entitlements:
       path: StudioLibre/StudioLibre.entitlements
