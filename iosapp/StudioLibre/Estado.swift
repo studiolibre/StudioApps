@@ -53,6 +53,7 @@ final class Estado: ObservableObject {
 
     @Published var endereco: String { didSet { padroes.set(endereco, forKey: "endereco") } }
     @Published var envioAutomatico: Bool { didSet { padroes.set(envioAutomatico, forKey: "automatico") } }
+    @Published var avisos: Bool { didSet { padroes.set(avisos, forKey: "avisos") } }
     @Published private(set) var temToken: Bool
     @Published var ultimoEnvio: Date? { didSet { padroes.set(ultimoEnvio, forKey: "ultimoEnvio") } }
     @Published var mensagem: String?
@@ -63,6 +64,7 @@ final class Estado: ObservableObject {
     private init() {
         endereco = padroes.string(forKey: "endereco") ?? Estado.enderecoPadrao
         envioAutomatico = padroes.bool(forKey: "automatico")
+        avisos = padroes.bool(forKey: "avisos")
         permissaoPedida = padroes.bool(forKey: "permissaoPedida")
         ultimoEnvio = padroes.object(forKey: "ultimoEnvio") as? Date
         temToken = Cofre.ler() != nil

@@ -119,7 +119,13 @@ struct AjustesView: View {
     @EnvironmentObject private var estado: Estado
     @State private var confirmarRemocao = false
     @State private var avisoToken: String?
+    @State private var avisoEndereco: String?
+    @State private var avisoAvisos: String?
     @State private var rascunhoEndereco = ""
+
+    private var rascunhoLimpo: String { rascunhoEndereco.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var enderecoValido: Bool { URL(string: rascunhoLimpo)?.scheme == "https" }
+    private var enderecoMudou: Bool { rascunhoLimpo != estado.endereco }
 
     var body: some View {
         Form {
@@ -128,17 +134,15 @@ struct AjustesView: View {
                 Button("Usar o token da área de transferência") {
                     let texto = UIPasteboard.general.string ?? ""
                     if estado.salvarToken(texto) {
-                        avisoToken = "Token salvo."
+                        dizer(&avisoToken, "Token salvo.")
                     } else {
-                        avisoToken = "O conteúdo copiado não parece um token. Copie o token de novo e tente outra vez."
+                        dizer(&avisoToken, "O conteúdo copiado não parece um token. Copie o token de novo e tente outra vez.")
                     }
                 }
                 if estado.temToken {
                     Button("Remover token", role: .destructive) { confirmarRemocao = true }
                 }
-                if let avisoToken = avisoToken {
-                    Text(avisoToken)
-                }
+                if let avisoToken = avisoToken { Text(avisoToken) }
             }
             Section("Servidor") {
                 TextField("Endereço de envio", text: $rascunhoEndereco)
@@ -146,18 +150,43 @@ struct AjustesView: View {
                     .autocorrectionDisabled(true)
                     .keyboardType(.URL)
                 Button("Salvar endereço") {
-                    let t = rascunhoEndereco.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if URL(string: t)?.scheme == "https" {
-                        estado.endereco = t
-                        avisoToken = "Endereço salvo."
-                    } else {
-                        avisoToken = "O endereço precisa começar com https://."
-                    }
+                    estado.endereco = rascunhoLimpo
+                    dizer(&avisoEndereco, "Endereço salvo.")
                 }
+                .disabled(!enderecoMudou || !enderecoValido)
                 Button("Restaurar o endereço padrão") {
                     estado.endereco = Estado.enderecoPadrao
                     rascunhoEndereco = Estado.enderecoPadrao
+                    dizer(&avisoEndereco, "Endereço padrão restaurado.")
                 }
+                .disabled(estado.endereco == Estado.enderecoPadrao && rascunhoLimpo == Estado.enderecoPadrao)
+                if !rascunhoLimpo.isEmpty && !enderecoValido {
+                    Text("O endereço precisa começar com https://.")
+                }
+                if let avisoEndereco = avisoEndereco { Text(avisoEndereco) }
+            }
+            Section("Avisos") {
+                Toggle("Avisar se o envio falhar ou parar", isOn: Binding(
+                    get: { estado.avisos },
+                    set: { ligar in
+                        if ligar {
+                            Task {
+                                if await Avisos.pedirPermissao() {
+                                    estado.avisos = true
+                                    await Avisos.agendarParado()
+                                    dizer(&avisoAvisos, "Avisos ligados.")
+                                } else {
+                                    estado.avisos = false
+                                    dizer(&avisoAvisos, "O iPhone não permitiu notificações. Libere em Ajustes do iPhone, Notificações, StudioLibre.")
+                                }
+                            }
+                        } else {
+                            estado.avisos = false
+                            Avisos.cancelarTodos()
+                            dizer(&avisoAvisos, "Avisos desligados.")
+                        }
+                    }))
+                if let avisoAvisos = avisoAvisos { Text(avisoAvisos) }
             }
             Section("Ajuda") {
                 Text("O app lê os dados do app Saúde deste aparelho e os envia ao seu StudioLibre. A leitura é só de consulta: nada é gravado no app Saúde.")
@@ -176,9 +205,16 @@ struct AjustesView: View {
             Button("Remover token", role: .destructive) {
                 estado.removerToken()
                 Saude.compartilhado.pararObservadores()
-                avisoToken = "Token removido."
+                Avisos.cancelarTodos()
+                dizer(&avisoToken, "Token removido.")
             }
             Button("Cancelar", role: .cancel) {}
         }
+    }
+
+    /// Mostra o resultado na tela e o anuncia ao leitor de tela.
+    private func dizer(_ destino: inout String?, _ texto: String) {
+        destino = texto
+        UIAccessibility.post(notification: .announcement, argument: texto)
     }
 }

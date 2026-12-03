@@ -28,7 +28,7 @@ todo = "\n".join(fontes.values())
 yml = (APP / "project.yml").read_text(encoding="utf-8")
 sh = (RAIZ / "scripts" / "construir_app_iphone.sh").read_text(encoding="utf-8")
 
-confere("arquivos do app", {"StudioApp.swift", "Estado.swift", "Saude.swift", "Envio.swift", "Telas.swift"} <= set(fontes), sorted(fontes))
+confere("arquivos do app", {"StudioApp.swift", "Estado.swift", "Saude.swift", "Envio.swift", "Telas.swift", "Avisos.swift"} <= set(fontes), sorted(fontes))
 for nome, texto in fontes.items():
     ab, fe = texto.count("{"), texto.count("}")
     confere(f"chaves balanceadas em {nome}", ab == fe, f"{ab} x {fe}")

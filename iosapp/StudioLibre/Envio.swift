@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 
 enum Envio {
     enum Origem { case manual, automatica }
@@ -43,14 +44,18 @@ enum Envio {
                 estado.ultimoEnvio = Date()
                 estado.mensagem = "Dados enviados."
                 estado.enviando = false
+                UIAccessibility.post(notification: .announcement, argument: "Dados enviados.")
             }
+            if await estado.avisos { await Avisos.agendarParado() }
         } catch {
             let texto = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             await MainActor.run {
                 estado.erro = texto
                 estado.mensagem = nil
                 estado.enviando = false
+                UIAccessibility.post(notification: .announcement, argument: texto)
             }
+            if origem == .automatica, await estado.avisos { await Avisos.falhou() }
         }
     }
 }
