@@ -143,9 +143,9 @@ def notificar_padrao(titulo: str, corpo: str, generico: str = "Há novidade no L
     except Exception:  # noqa: BLE001
         pass
     try:
-        import studio_bark as tri
+        import studio_notificar as tri
         import studio_links as links
-        tri.enviar_bark(links.com_link({"title": "Studio Learn", "body": generico, "group": "learn"}, "learn"))
+        tri.enviar(links.com_link({"title": "Studio Learn", "body": generico, "group": "learn"}, "learn"))
     except Exception:  # noqa: BLE001
         pass
 

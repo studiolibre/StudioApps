@@ -15,7 +15,8 @@ from datetime import datetime, timezone
 import studio_avisos as avisos
 import studio_avisos_mac as mac
 import studio_banco as banco
-import studio_bark as bark
+import studio_bark as bark  # noqa: F401
+import studio_notificar as notificar
 import studio_links as links
 import studio_pessoas as pessoas
 
@@ -68,9 +69,11 @@ def publicar(dado: dict) -> dict:
     if not _registrar(origem, {"fonte": fonte, "nivel": nivel, "titulo": titulo, "resumo": resumo}):
         return r
     r["novo"] = True
-    if not pessoas.e_dono():   # o alerta de um convidado fica só na triagem dele: nunca aparece no Mac nem no Bark do dono
-        return {**r, "convidado": True}
     produto = FONTE_PRODUTO.get(fonte)
+    if not pessoas.e_dono():   # o alerta de um convidado fica só na triagem dele: nunca aparece no Mac nem no Bark do dono; chega pelo app dele, se instalado
+        if produto in avisos.SERVICOS:
+            r["app"] = notificar.enviar(avisos.texto_bark(produto))
+        return {**r, "convidado": True}
     if produto in avisos.SERVICOS:
         try:
             avisos.do_servico(produto).gravar(titulo, resumo or titulo)
@@ -85,10 +88,10 @@ def publicar(dado: dict) -> dict:
         completo = links.com_link(completo, "miner", miner)
     r["mac"] = mac.publicar(completo)
     if produto and r["aba"] and avisos.bark_ligado(produto):
-        r["bark"] = bark.enviar_bark(avisos.texto_bark(produto))
+        r["bark"] = notificar.enviar(avisos.texto_bark(produto))
     elif not produto:
         generico = {"title": "StudioLibre: alerta novo", "body": "Há um alerta novo. Abra o aplicativo do Mac.", "group": fonte or "alertas", "level": NIVEIS[nivel]}
-        r["bark"] = bark.enviar_bark(links.com_link(generico, "miner", miner) if miner else generico)
+        r["bark"] = notificar.enviar(links.com_link(generico, "miner", miner) if miner else generico)
     return r
 
 

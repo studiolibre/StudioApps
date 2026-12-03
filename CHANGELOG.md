@@ -4,6 +4,8 @@ Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recur
 
 ## 2026-12-03
 
+- Notificações pelo app: quem instala o app do iPhone passa a receber os avisos do Studio Health por ele, com toque que abre o aviso. Ajustes › Avisos tem a opção de ligar e desligar neste aparelho, e sair da conta remove o aparelho. Sem o app, a conta principal segue recebendo como antes; convidados sem o app veem os avisos no painel.
+- Studio Health: convidados passam a ter, como a conta principal, os avisos de anomalias, de pulso na madrugada e de ECG depois de cada coleta, e o resumo diário de saúde a partir das 5h50 (sono, passos e o que saiu do normal de cada pessoa).
 - Studio Health: cada pessoa tem a própria pasta de documentos. Convidados também adicionam exames, receitas e encaminhamentos pelo app, e a leitura e a conferência valem para cada um, separadas. O aviso por notificação continua só para a conta principal; os convidados veem a fila em Documentos.
 - App do iPhone: em Documentos, a conferência acontece no próprio app. O StudioLibre mostra o que leu, e você guarda nos seus registros (podendo deixar itens de fora e informar a data, se faltar) ou descarta, com confirmação.
 - App do iPhone: nova aba Prontuário, com Exames, Consultas, Receitas e Documentos. Em Documentos é possível digitalizar um exame, receita ou encaminhamento com a câmera ou escolher um PDF ou imagem; o arquivo segue para o Studio Health, que o lê e avisa quando houver o que conferir. Por ora, a adição de documentos vale para a conta principal.

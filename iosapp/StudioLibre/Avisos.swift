@@ -1,5 +1,6 @@
 import Foundation
 import UserNotifications
+import UIKit
 
 /// Avisos locais do próprio app (sem servidor): falha de coleta e coleta parada há mais de 24 horas.
 enum Avisos {
@@ -30,6 +31,40 @@ enum Avisos {
         conteudo.body = "A coleta automática não funcionou. Abra o StudioLibre para ver o motivo."
         conteudo.sound = .default
         try? await centro.add(UNNotificationRequest(identifier: "falha", content: conteudo, trigger: nil))
+    }
+
+    // MARK: Notificações do servidor (APNs)
+
+    /// Código do aparelho para o servidor enviar avisos a este iPhone (muda de tempos em tempos; o app registra de novo a cada abertura).
+    static var tokenAparelho: String? {
+        get { UserDefaults.standard.string(forKey: "codigoAparelho") }
+        set { UserDefaults.standard.set(newValue, forKey: "codigoAparelho") }
+    }
+
+    #if DEBUG
+    static let ambiente = "teste"
+    #else
+    static let ambiente = "producao"
+    #endif
+
+    /// Pede a permissão e liga o recebimento dos avisos do StudioLibre neste aparelho.
+    static func ativarNotificacoes() async -> Bool {
+        let ok = (try? await centro.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
+        if ok { await MainActor.run { UIApplication.shared.registerForRemoteNotifications() } }
+        return ok
+    }
+
+    /// Reativa o registro quando a pessoa já permitiu (o código do aparelho pode ter mudado).
+    static func renovarRegistro() async {
+        let s = await centro.notificationSettings()
+        if s.authorizationStatus == .authorized || s.authorizationStatus == .provisional {
+            await MainActor.run { UIApplication.shared.registerForRemoteNotifications() }
+        }
+    }
+
+    static func desativarNotificacoes() async {
+        await Painel.removerAparelho()
+        await MainActor.run { UIApplication.shared.unregisterForRemoteNotifications() }
     }
 
     static func cancelarTodos() {

@@ -103,7 +103,29 @@ struct AvisosView: View {
 
     var body: some View {
         Form {
-            Section("Avisos") {
+            Section("Avisos do StudioLibre") {
+                Toggle("Receber os avisos do Studio Health neste aparelho", isOn: Binding(
+                    get: { estado.notificacoes },
+                    set: { ligar in
+                        Task {
+                            if ligar {
+                                if await Avisos.ativarNotificacoes() {
+                                    estado.notificacoes = true
+                                    if let t = Avisos.tokenAparelho { try? await Painel.registrarAparelho(t) }
+                                    dizer("Avisos do StudioLibre ligados neste aparelho.")
+                                } else {
+                                    estado.notificacoes = false
+                                    dizer("O iPhone não permitiu notificações. Libere em Ajustes do iPhone, Notificações, StudioLibre.")
+                                }
+                            } else {
+                                estado.notificacoes = false
+                                await Avisos.desativarNotificacoes()
+                                dizer("Avisos do StudioLibre desligados neste aparelho.")
+                            }
+                        }
+                    }))
+            }
+            Section("Coleta") {
                 Toggle("Avisar se a coleta falhar ou parar", isOn: Binding(
                     get: { estado.avisos },
                     set: { ligar in

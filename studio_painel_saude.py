@@ -843,6 +843,9 @@ class Painel(nuvem.ManipuladorBase):
         if app_api.ativa() and self.command == "POST" and chave0 == "documento":
             self._api_documento()
             return
+        if app_api.ativa() and self.command == "POST" and chave0 == "aparelho":
+            self._api_aparelho()
+            return
         if app_api.ativa() and self.command == "POST" and chave0 == "conferir":
             self._api_conferir()
             return
@@ -918,11 +921,12 @@ class Painel(nuvem.ManipuladorBase):
                 self._json(200 if ok else 502, {"ok": ok})
                 return
             import studio_saude_diaria as diaria
-            with banco.da_pessoa(pessoa):
+            import studio_saude_rotina as rotina
+            with __import__("studio_pessoas").definir(pessoa), banco.da_pessoa(pessoa):
                 saude._garantir_banco()   # a pessoa pode ainda não ter banco
                 regs = diaria.gravar(dado)
-                res = saude.processar_hae(dado)
-            self._json(200, {"ok": True, "registros": regs, "treinos": res.get("treinos", 0)})
+                res = rotina.apos_coleta(saude.processar_hae(dado))   # avisos de ECG, pulso e anomalias, como para o dono
+            self._json(200, {"ok": True, "registros": regs, "treinos": res.get("treinos", 0), "avisos": res.get("triagem", 0)})
         except Exception as ex:  # noqa: BLE001
             sys.stderr.write(f"{time.strftime('%H:%M:%S')} erro na coleta do app: {type(ex).__name__}: {str(ex)[:200]}\n")
             self._json(502, {"ok": False, "motivo": "erro ao gravar"})
@@ -954,6 +958,34 @@ class Painel(nuvem.ManipuladorBase):
         except Exception as ex:  # noqa: BLE001
             sys.stderr.write(f"{time.strftime('%H:%M:%S')} erro ao receber documento do app: {type(ex).__name__}: {str(ex)[:200]}\n")
             self._json(500, {"ok": False, "motivo": "não consegui guardar o arquivo"})
+
+    def _api_aparelho(self) -> None:
+        """O app registra (ou remove) o token de notificação deste aparelho para a pessoa do token de app. Corpo: {token, ambiente?, acao?}."""
+        ip = self._ip()
+        if nuvem.login_bloqueado(ip):
+            self._json(429, {"ok": False, "motivo": "tentativas demais"})
+            return
+        pessoa = app_api.validar(app_api.token_do_cabecalho(self.headers))
+        if not pessoa:
+            nuvem.registrar_falha(ip)
+            self._json(401, {"ok": False, "motivo": "token inválido"})
+            return
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            dado = json.loads(self.rfile.read(n).decode("utf-8")) if 0 < n <= 4096 else None
+            if not isinstance(dado, dict):
+                raise ValueError("formato")
+        except ValueError:
+            self._json(400, {"ok": False, "motivo": "pedido inválido"})
+            return
+        import studio_notificar as notificar
+        if dado.get("acao") == "remover":
+            notificar.remover(pessoa, str(dado.get("token", "")))
+            self._json(200, {"ok": True})
+        elif notificar.registrar(pessoa, str(dado.get("token", "")), str(dado.get("ambiente", "producao"))):
+            self._json(200, {"ok": True, "envio": notificar.configurado()})
+        else:
+            self._json(400, {"ok": False, "motivo": "token de notificação inválido"})
 
     def _api_conferir(self) -> None:
         """Conferência de um documento lido: guardar nos registros (com itens de fora, se houver) ou descartar. Corpo: {id, acao, dia?, sem?}."""

@@ -54,6 +54,8 @@ final class Estado: ObservableObject {
 
     @Published var envioAutomatico: Bool { didSet { padroes.set(envioAutomatico, forKey: "automatico") } }
     @Published var avisos: Bool { didSet { padroes.set(avisos, forKey: "avisos") } }
+    /// Avisos do servidor neste aparelho (Studio Health). Ligados por padrão; o iPhone ainda pede a permissão na primeira vez.
+    @Published var notificacoes: Bool { didSet { padroes.set(notificacoes, forKey: "notificacoes") } }
     @Published private(set) var temTokenPainel: Bool
     @Published var ultimoEnvio: Date? { didSet { padroes.set(ultimoEnvio, forKey: "ultimoEnvio") } }
     @Published var mensagem: String?
@@ -64,6 +66,7 @@ final class Estado: ObservableObject {
     private init() {
         envioAutomatico = padroes.bool(forKey: "automatico")
         avisos = padroes.bool(forKey: "avisos")
+        notificacoes = padroes.object(forKey: "notificacoes") as? Bool ?? true
         permissaoPedida = padroes.bool(forKey: "permissaoPedida")
         ultimoEnvio = padroes.object(forKey: "ultimoEnvio") as? Date
         Cofre.apagar()   // o token de envio digitado deixou de existir: a coleta usa o login

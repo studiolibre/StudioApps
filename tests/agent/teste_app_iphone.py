@@ -92,5 +92,6 @@ confere("documentos pelo app: câmera de digitalização, arquivo e envio autent
 confere("prontuário com Exames, Consultas, Receitas e Documentos, sem passar de 5 abas", "ProntuarioView" in fontes["Telas.swift"] and "Painel.prontuario" in fontes["Documentos.swift"])
 confere("permissão de saúde fala em coletar, não em enviar", "para coletar" in yml and "para enviar ao seu" not in yml)
 confere("conferência dentro do app: guardar com itens de fora e descartar com confirmação", "ConferirView" in fontes["Documentos.swift"] and "/api/app/v1/conferir" in todo and "confirmationDialog" in fontes["Documentos.swift"] and "Itens a deixar de fora" in fontes["Documentos.swift"])
+confere("avisos do servidor pelo app: permissão, registro do aparelho e remoção ao sair", "aps-environment" in yml and "registerForRemoteNotifications" in todo and "didRegisterForRemoteNotificationsWithDeviceToken" in todo and "/api/app/v1/aparelho" in todo and "removerAparelho" in fontes["Painel.swift"] and "Receber os avisos do Studio Health neste aparelho" in fontes["Ajustes.swift"])
 print("falhas:", falhas)
 sys.exit(1 if falhas else 0)

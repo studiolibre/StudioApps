@@ -76,6 +76,8 @@ import studio_avisos_mac as avisos_mac
 import studio_seguranca as seguranca
 import studio_alertas as alertas
 import studio_bark as bark
+import studio_notificar as notificar
+import studio_saude_rotina as rotina
 import studio_links as links
 import studio_eventkit as eventkit
 import studio_voz as dicionario_voz
@@ -1427,7 +1429,7 @@ class Handler(BaseHTTPRequestHandler):
                     novo = avisos.do_servico(serv).gravar(str(dado.get("titulo", "")), str(dado.get("markdown", "")))
                 except ValueError as ex:
                     return self._json(400, {"erro": str(ex)})
-                return self._json(200, {"ok": True, "id": novo, "bark": bark.enviar_bark(avisos.texto_bark(serv)) if dado.get("bark") and avisos.bark_ligado(serv) else None})
+                return self._json(200, {"ok": True, "id": novo, "bark": notificar.enviar(avisos.texto_bark(serv)) if dado.get("bark") and avisos.bark_ligado(serv) else None})
             if u.path == "/saude/analise":   # roda agora a análise completa e devolve o texto (o aviso também vai para a subaba Alertas do Health)
                 import studio_analista_saude as analista
                 a = analista.rodar(forcar=True)
@@ -1446,38 +1448,12 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/saude/relatorio-semanal":
                 rel = saude.relatorio_semanal()
                 novo = avisos.do_servico("saude").gravar(rel["titulo"], rel["markdown"])   # o relatório fica na subaba Alertas do Studio Health, não no Notas
-                r = {"ok": True, "titulo": rel["titulo"], "aviso": novo, "bark": bark.enviar_bark(avisos.texto_bark("saude"))}
+                r = {"ok": True, "titulo": rel["titulo"], "aviso": novo, "bark": notificar.enviar(avisos.texto_bark("saude"))}
                 if not r["bark"]:
                     sys.stderr.write(f"{time.strftime('%H:%M:%S')} relatório semanal gravado, mas o Bark não confirmou (STUDIO_BARK_KEY?)\n")
                 return self._json(200, r)
             if u.path == "/saude/hae":
-                r = saude.processar_hae(dado)
-                for f in r.pop("ecg_fibrilacao", []):   # a Apple classificou como fibrilação atrial: vira aviso no Studio Health (não é diagnóstico)
-                    try:
-                        alertas.publicar({"id": f["id"], "titulo": "ECG classificado pela Apple como fibrilação atrial",
-                                          "resumo": f"Gravação de {f['inicio']}. Não é diagnóstico: mostre ao seu médico.",
-                                          "nivel": "alto", "fonte": "saude"})
-                        r["triagem"] = r.get("triagem", 0) + 1
-                    except Exception as e:  # noqa: BLE001 - a gravação já foi feita; o aviso é um extra
-                        sys.stderr.write(f"{time.strftime('%H:%M:%S')} aviso do ECG falhou: {str(e)[:120]}\n")
-                try:   # frequência cardíaca da madrugada bem acima do normal: vira aviso (a mesma id no dia não duplica)
-                    alerta = saude.alerta_fc() if r.get("fc_horas") else None
-                    if alerta:
-                        alertas.publicar(alerta)
-                        r["triagem"] = r.get("triagem", 0) + 1
-                except Exception as e:  # noqa: BLE001 - os dados já foram gravados; o aviso é um extra
-                    sys.stderr.write(f"{time.strftime('%H:%M:%S')} alerta de frequência cardíaca falhou: {str(e)[:120]}\n")
-                try:   # anomalias em todas as medidas e cruzamentos de sinais: um aviso consolidado por dia
-                    import studio_anomalias as anomalias
-                    alerta = anomalias.alerta()
-                    if alerta:
-                        estado_novo = alerta.pop("_estado", None)
-                        alertas.publicar(alerta)
-                        if estado_novo:
-                            anomalias.salvar_estado(estado_novo)   # só depois de publicado: aviso perdido não conta como entregue
-                        r["triagem"] = r.get("triagem", 0) + 1
-                except Exception as e:  # noqa: BLE001 - os dados já foram gravados; o aviso é um extra
-                    sys.stderr.write(f"{time.strftime('%H:%M:%S')} alerta de anomalias falhou: {str(e)[:120]}\n")
+                r = rotina.apos_coleta(saude.processar_hae(dado))   # ECG, pulso da madrugada e anomalias viram avisos (studio_saude_rotina.py)
                 _analise_de_saude_em_segundo_plano()   # análise completa por modelo, no máximo uma vez por dia; não segura a resposta da importação
                 return self._json(200, r)
             if u.path == "/banco/gravar":
@@ -1584,10 +1560,10 @@ def _ler_documentos() -> None:
             novos = [r for r in rs if r.get("ok") and not r.get("duplicado")]
             falhos = [r for r in rs if not r.get("ok")]
             if novos:
-                bark.enviar_bark(links.com_link({"title": "Studio Health: documento para conferir", "group": "saude", "level": "active",
+                notificar.enviar(links.com_link({"title": "Studio Health: documento para conferir", "group": "saude", "level": "active",
                                      "body": f"{len(novos)} documento(s) lido(s) e prontos para conferir."}, "saude"))
             if falhos:
-                bark.enviar_bark(links.com_link({"title": "Studio Health: documento não lido", "group": "saude", "level": "active",
+                notificar.enviar(links.com_link({"title": "Studio Health: documento não lido", "group": "saude", "level": "active",
                                      "body": f"{len(falhos)} documento(s) não puderam ser lidos e aguardam conferência."}, "saude"))
     except Exception as e:  # noqa: BLE001 - a vigia nunca derruba o agente
         sys.stderr.write(f"{time.strftime('%H:%M:%S')} documentos de saúde: {type(e).__name__}: {str(e)[:160]}\n")
@@ -1600,6 +1576,16 @@ def _vigiar_documentos() -> None:
     while True:
         _ler_documentos()
         time.sleep(60)
+
+
+def _vigiar_resumos() -> None:
+    """A cada 5 minutos confere se algum convidado ainda está sem o resumo de saúde do dia."""
+    while True:
+        try:
+            rotina.rodar_convidados()
+        except Exception as e:  # noqa: BLE001 - a vigia nunca derruba o agente
+            sys.stderr.write(f"{time.strftime('%H:%M:%S')} resumos de saúde: {type(e).__name__}: {str(e)[:160]}\n")
+        time.sleep(300)
 
 
 def main() -> int:
@@ -1640,6 +1626,7 @@ def main() -> int:
     exames.preparar_pasta()
     threading.Thread(target=eventkit.verificar_na_partida, daemon=True).start()   # pede as permissões de Lembretes e Calendário e registra no log
     threading.Thread(target=_vigiar_documentos, daemon=True).start()
+    threading.Thread(target=_vigiar_resumos, daemon=True).start()   # resumo diário de saúde dos convidados, depois das 5h50
     threading.Thread(target=continuidade.vigiar, daemon=True).start()   # cópia cifrada dos bancos para o R2, só com STUDIO_CONTINUIDADE=1
     threading.Thread(target=caixa.vigiar, daemon=True).start()   # busca a caixa de correio dos celulares, só com STUDIO_CAIXA=1
     srv = ThreadingHTTPServer((HOST, PORT), Handler)

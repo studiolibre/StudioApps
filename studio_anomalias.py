@@ -393,17 +393,24 @@ LLM_MODELO = os.environ.get("STUDIO_SAUDE_MODELO", os.environ.get("STUDIO_NEWS_M
 _abridor_local = urllib.request.build_opener(urllib.request.ProxyHandler({}))   # só o LiteLLM desta máquina: dado de saúde nunca sai do Mac
 
 
+def _arquivo_estado():
+    """O estado é de cada pessoa: dentro de banco.da_pessoa(), fica na pasta dela; fora, na do dono."""
+    d = hs.banco._PESSOA_DIR.get()
+    return (d / "anomalias_estado.json") if d else ESTADO
+
+
 def _ler_estado() -> dict:
     try:
-        d = json.loads(ESTADO.read_text(encoding="utf-8"))
+        d = json.loads(_arquivo_estado().read_text(encoding="utf-8"))
         return d if isinstance(d, dict) else {}
     except (OSError, ValueError):
         return {}
 
 
 def salvar_estado(estado: dict) -> None:
-    ESTADO.parent.mkdir(parents=True, exist_ok=True)
-    ESTADO.write_text(json.dumps(estado, ensure_ascii=False), encoding="utf-8")
+    alvo = _arquivo_estado()
+    alvo.parent.mkdir(parents=True, exist_ok=True)
+    alvo.write_text(json.dumps(estado, ensure_ascii=False), encoding="utf-8")
 
 
 def _agora_iso(agora: datetime = None) -> str:

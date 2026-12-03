@@ -112,7 +112,7 @@ def do_servico(servico: str) -> "Avisos":
     import os
     if servico == "saude":
         import studio_banco
-        return Avisos(studio_banco.DB_DIR / "avisos_saude.db")
+        return Avisos(studio_banco.pasta_em_uso() / "avisos_saude.db")   # a pasta da pessoa, dentro de banco.da_pessoa()
     if servico == "financas":
         return Avisos(Path(os.environ.get("STUDIO_FINANCE_DIR") or studio_pastas.finance(Path(__file__).resolve().parent)) / "avisos_financas.db")
     raise ValueError("serviço sem avisos: " + str(servico))

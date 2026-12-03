@@ -21,6 +21,19 @@ struct RaizView: View {
             NavigationStack { ProntuarioView() }
                 .tabItem { Label("Prontuário", systemImage: "doc.text") }
         }
+        .task { await prepararNotificacoes() }
+    }
+
+    /// Na primeira entrada pede a permissão dos avisos do servidor; nas seguintes só renova o registro do aparelho nesta conta.
+    private func prepararNotificacoes() async {
+        guard estado.notificacoes else { return }
+        if !UserDefaults.standard.bool(forKey: "pushPerguntado") {
+            UserDefaults.standard.set(true, forKey: "pushPerguntado")
+            if !(await Avisos.ativarNotificacoes()) { estado.notificacoes = false; return }
+        } else {
+            await Avisos.renovarRegistro()
+        }
+        if let t = Avisos.tokenAparelho { try? await Painel.registrarAparelho(t) }
     }
 }
 

@@ -152,10 +152,12 @@ confere("coleta sem token: 401", st == 401, (st, j))
 os.environ.pop("STUDIO_SAUDE_TOKEN", None)
 st, j = pedir("/api/app/v1/coletar", tok, metodo="POST", corpo=corpo_hae)
 confere("dono sem o fluxo configurado: 503, sem gravar errado", st == 503, (st, j))
-tok4 = api.criar("pessoa-c", "outra", "Pessoa C", "c@exemplo.test")
+import studio_pessoas as _pes  # noqa: E402
+PC = _pes.id_da("c@exemplo.test")
+tok4 = api.criar(PC, "outra", "Pessoa C", "c@exemplo.test")
 st, j = pedir("/api/app/v1/coletar", tok4, metodo="POST", corpo=corpo_hae)
 confere("convidado: a coleta grava no banco dele", st == 200 and j.get("ok") and j.get("registros", 0) >= 2, (st, j))
-with banco.da_pessoa("pessoa-c"):
+with banco.da_pessoa(PC):
     r = hs._ler("SELECT metrica, valor FROM saude_diaria WHERE dia = '2026-12-01' AND metrica IN ('spo2_min','spo2_min_hora')")
 vals = {x["metrica"]: x["valor"] for x in r}
 confere("grava a menor leitura de oxigênio e o horário dela (04h15)", vals.get("spo2_min") == 89 and vals.get("spo2_min_hora") == 4 * 60 + 15, vals)
@@ -185,9 +187,9 @@ confere("documento sem token: 401", st == 401, (st, j))
 st, j = enviar_doc(tok4, pdf_min)
 confere("documento de convidado: recebido na pasta de entrada dele", st == 200 and j.get("ok"), (st, j))
 import studio_exames as ex  # noqa: E402
-with banco.da_pessoa("pessoa-c"):
+with banco.da_pessoa(PC):
     pasta_c = ex._pasta_inbox()
-    confere("a pasta de entrada do convidado fica dentro da pasta dele", "pessoa-c" in str(pasta_c) and any(pasta_c.iterdir()), str(pasta_c))
+    confere("a pasta de entrada do convidado fica dentro da pasta dele", PC in str(pasta_c) and any(pasta_c.iterdir()), str(pasta_c))
     rc = ex.processar_entrada()
     confere("a leitura do convidado não toca a pasta do dono", all(r.get("arquivo") for r in rc), rc)
     ex._escrever(lambda con: con.execute(
@@ -214,5 +216,17 @@ confere("documento do dono: recebido na pasta de entrada", st == 200 and j.get("
 for chave in ("exames", "consultas", "receitas", "documentos"):
     st, j = pedir("/api/app/v1/" + chave, tok_doc)
     confere(f"relatório {chave} responde", st == 200 and j.get("ok") and "texto" in j, (st, str(j)[:200]))
+hc._falhas_ip.clear()
+hc._falhas_todas.clear()
+st, j = pedir("/api/app/v1/aparelho", None, metodo="POST", corpo={"token": "ab" * 32})
+confere("registro de aparelho sem token de app: 401", st == 401, (st, j))
+st, j = pedir("/api/app/v1/aparelho", tok4, metodo="POST", corpo={"token": "não é hexadecimal"})
+confere("token de notificação inválido: 400", st == 400, (st, j))
+st, j = pedir("/api/app/v1/aparelho", tok4, metodo="POST", corpo={"token": "ab" * 32, "ambiente": "producao"})
+confere("o app registra o aparelho do convidado", st == 200 and j.get("ok"), (st, j))
+import studio_notificar as _nt  # noqa: E402
+confere("o aparelho ficou na pessoa certa", _nt.tem_app(PC) and not _nt.tem_app("dono"))
+st, j = pedir("/api/app/v1/aparelho", tok4, metodo="POST", corpo={"token": "ab" * 32, "acao": "remover"})
+confere("o app remove o aparelho ao sair", st == 200 and not _nt.tem_app(PC), (st, j))
 print("Tudo certo." if not falhas else f"{falhas} falha(s).")
 sys.exit(1 if falhas else 0)

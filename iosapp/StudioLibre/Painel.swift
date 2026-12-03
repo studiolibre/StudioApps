@@ -81,8 +81,33 @@ enum Painel {
 
     @MainActor private static var ponteAtiva: (ASWebAuthenticationSession, ApresentadorWeb)?
 
+    /// Diz ao servidor para qual aparelho enviar os avisos desta pessoa.
+    static func registrarAparelho(_ codigo: String) async throws {
+        try await enviarAparelho(["token": codigo, "ambiente": Avisos.ambiente])
+    }
+
+    /// Tira este aparelho da lista de avisos (ao desligar as notificações ou sair da conta).
+    static func removerAparelho() async {
+        guard let codigo = Avisos.tokenAparelho else { return }
+        try? await enviarAparelho(["token": codigo, "acao": "remover"])
+    }
+
+    private static func enviarAparelho(_ corpo: [String: String]) async throws {
+        guard let token = await Estado.compartilhado.tokenPainel else { throw ErroPainel.semToken }
+        guard let url = URL(string: Estado.enderecoPainelPadrao + "/api/app/v1/aparelho") else { throw ErroPainel.formato }
+        var pedido = URLRequest(url: url, timeoutInterval: 20)
+        pedido.httpMethod = "POST"
+        pedido.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        pedido.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        pedido.httpBody = try JSONSerialization.data(withJSONObject: corpo)
+        let (_, resposta) = try await URLSession.shared.data(for: pedido)
+        let c = (resposta as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(c) else { throw ErroPainel.servidor(c) }
+    }
+
     /// Revoga no servidor o token deste aparelho (melhor esforço; a saída local acontece de qualquer jeito).
     static func sair() async {
+        await removerAparelho()
         guard let token = await Estado.compartilhado.tokenPainel, let url = URL(string: Estado.enderecoPainelPadrao + "/api/app/v1/sair") else { return }
         var pedido = URLRequest(url: url, timeoutInterval: 15)
         pedido.httpMethod = "POST"

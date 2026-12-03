@@ -20,6 +20,16 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         if Estado.compartilhado.envioAutomatico {
             Saude.compartilhado.iniciarObservadores()
         }
+        if Estado.compartilhado.notificacoes {
+            Task { await Avisos.renovarRegistro() }
+        }
         return true
+    }
+
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        let hex = deviceToken.map { String(format: "%02x", $0) }.joined()
+        Avisos.tokenAparelho = hex
+        guard Estado.compartilhado.notificacoes else { return }
+        Task { try? await Painel.registrarAparelho(hex) }
     }
 }
