@@ -177,6 +177,10 @@ struct LoginView: View {
     var body: some View {
         Form {
             Section("Entrar no StudioLibre") {
+                Button(entrando ? "Entrando, aguarde" : "Entrar com o autenticador") { Task { await entrarPeloAutenticador() } }
+                    .disabled(entrando)
+            }
+            Section("Ou entrar com senha e código") {
                 SecureField("Senha", text: $senha)
                     .textContentType(.password)
                     .focused($foco, equals: .senha)
@@ -196,11 +200,26 @@ struct LoginView: View {
             if let erro = erro {
                 Section("Alerta") { Text(erro).foregroundColor(.red) }
             }
-            Text("É a mesma senha e o mesmo código que você usa para entrar no StudioLibre pelo navegador.").font(.footnote)
+            Text("Com o autenticador, o app abre a página de entrada, mostra um número de dois dígitos e você o digita no aviso do autenticador. A senha e o código de seis dígitos são os mesmos do navegador.").font(.footnote)
         }
         .navigationTitle("Entrar")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .navigationBarTrailing) { BotaoAjustes() } }
+    }
+
+    private func entrarPeloAutenticador() async {
+        entrando = true
+        defer { entrando = false }
+        do {
+            try await Painel.entrarPeloAutenticador()
+            erro = nil
+            anunciar("Você entrou.")
+        } catch {
+            if case ErroPainel.cancelado = error { erro = nil; anunciar("Entrada cancelada."); return }
+            let texto = (error as? LocalizedError)?.errorDescription ?? "Sem conexão com o servidor. Confira a internet e tente de novo."
+            erro = texto
+            anunciar(texto)
+        }
     }
 
     private func entrar() async {

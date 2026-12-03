@@ -736,6 +736,9 @@ class Painel(nuvem.ManipuladorBase):
             corpo = json.dumps({"webcredentials": {"apps": [equipe + ".io.studiolibre.studio"]}}).encode("utf-8")
             self._enviar(200, corpo, "application/json")
             return
+        if rota == "/app/entrar" and metodo == "GET":
+            self._app_entrar()
+            return
         if rota.startswith("/api/app/v1"):
             self._api_app(rota, q)
             return
@@ -824,6 +827,9 @@ class Painel(nuvem.ManipuladorBase):
     def _api_app(self, rota: str, q: dict) -> None:
         """Leitura em JSON para o app do iPhone: só GET, só com token de app, cada pessoa no banco dela."""
         chave0 = rota[len("/api/app/v1"):].strip("/")
+        if app_api.ativa() and self.command == "POST" and chave0 == "trocar":
+            self._api_trocar()
+            return
         if app_api.ativa() and self.command == "POST" and chave0 == "entrar":
             self._api_entrar()
             return
@@ -859,6 +865,47 @@ class Painel(nuvem.ManipuladorBase):
             self._json(500, {"ok": False, "motivo": "erro interno"})
             return
         self._json(200 if r else 404, {"ok": True, **r} if r else {"ok": False, "motivo": "relatório desconhecido"})
+
+    def _app_entrar(self) -> None:
+        """Entrada do app pela aprovação no autenticador (Cloudflare Access, com o número mostrado na tela).
+        O Access já autenticou a pessoa antes de o pedido chegar aqui; devolvemos ao app um código de uso único."""
+        if not app_api.ativa():
+            self._enviar(404, b"indisponivel", "text/plain; charset=utf-8")
+            return
+        import studio_cfaccess as cfa
+        import studio_pessoas as pessoas
+        email, papel = cfa.identificar(self.headers, "saude")
+        if not email:
+            self._enviar(403, "Este acesso não está liberado para o Studio Health.".encode("utf-8"), "text/plain; charset=utf-8")
+            return
+        pessoa = "dono" if papel == "dono" else pessoas.id_da(email)
+        codigo = app_api.codigo_de_entrada(pessoa, email)
+        sys.stderr.write(f"{time.strftime('%H:%M:%S')} entrada do app pelo Access ({papel})\n")
+        self.send_response(302)
+        self.send_header("Location", "studiolibre://entrada?codigo=" + codigo)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def _api_trocar(self) -> None:
+        ip = self._ip()
+        if nuvem.login_bloqueado(ip):
+            self._json(429, {"ok": False, "motivo": "tentativas demais"})
+            return
+        try:
+            n = min(int(self.headers.get("Content-Length") or 0), 2048)
+            campos = json.loads(self.rfile.read(n).decode("utf-8", "replace") or "{}")
+            codigo = str(campos.get("codigo", ""))[:100] if isinstance(campos, dict) else ""
+            aparelho = re.sub(r"[^\w .-]", "", str(campos.get("aparelho", "iPhone")))[:40] or "iPhone"
+        except ValueError:
+            self._json(400, {"ok": False, "motivo": "pedido inválido"})
+            return
+        token = app_api.trocar_codigo(codigo, aparelho)
+        if not token:
+            nuvem.registrar_falha(ip)
+            self._json(401, {"ok": False, "motivo": "código inválido ou vencido"})
+            return
+        self._json(200, {"ok": True, "token": token})
 
     def _api_entrar(self) -> None:
         """Entrada do app do iPhone com a mesma senha e o mesmo código de seis dígitos (autenticador) do painel web.

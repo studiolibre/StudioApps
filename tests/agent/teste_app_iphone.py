@@ -80,5 +80,6 @@ confere("token aceita colar com Bearer, aspas ou quebra e digitar", "extrairToke
 confere("entrada por senha e código do autenticador, sem colar token", "LoginView" in fontes["Telas.swift"] and "oneTimeCode" in fontes["Telas.swift"] and "/api/app/v1/entrar" in todo and "/api/app/v1/sair" in todo)
 confere("sem sessão, o app mostra a entrada", "temTokenPainel { abas }" in fontes["Telas.swift"].replace("\n", " "))
 confere("domínio associado para preencher senha e código", "webcredentials:health.studiolibre.io" in yml)
+confere("entrada pela aprovação no autenticador (Access)", "ASWebAuthenticationSession" in todo and "/app/entrar" in todo and "/api/app/v1/trocar" in todo and "studiolibre" in todo)
 print("falhas:", falhas)
 sys.exit(1 if falhas else 0)

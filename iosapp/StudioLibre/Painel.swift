@@ -1,5 +1,6 @@
 import Foundation
 import UIKit
+import AuthenticationServices
 
 /// Relatórios do Studio Health, lidos do painel (somente leitura, com o token de consulta do app).
 struct RelatorioApp: Decodable {
@@ -41,6 +42,43 @@ enum Painel {
         let estado = await Estado.compartilhado
         guard await estado.salvarTokenPainel(t) else { throw ErroPainel.formato }
     }
+
+    /// Entrada por aprovação no autenticador: abre a página de entrada do StudioLibre (Cloudflare Access, com o número mostrado na tela
+    /// para digitar no autenticador). Ao aprovar, o servidor devolve um código de uso único, que o app troca por um token de app.
+    @MainActor
+    static func entrarPeloAutenticador() async throws {
+        guard let url = URL(string: Estado.enderecoPainelPadrao + "/app/entrar") else { throw ErroPainel.formato }
+        let ponte = ApresentadorWeb()
+        let retorno: URL = try await withCheckedThrowingContinuation { continuacao in
+            let sessao = ASWebAuthenticationSession(url: url, callbackURLScheme: "studiolibre") { r, erro in
+                if let r = r { continuacao.resume(returning: r) } else {
+                    let cancelou = (erro as? ASWebAuthenticationSessionError)?.code == .canceledLogin
+                    continuacao.resume(throwing: cancelou ? ErroPainel.cancelado : ErroPainel.entradaRecusada)
+                }
+            }
+            sessao.presentationContextProvider = ponte
+            sessao.prefersEphemeralWebBrowserSession = false
+            if !sessao.start() { continuacao.resume(throwing: ErroPainel.formato) }
+            ponteAtiva = (sessao, ponte)
+        }
+        defer { ponteAtiva = nil }
+        guard let itens = URLComponents(url: retorno, resolvingAgainstBaseURL: false)?.queryItems,
+              let codigo = itens.first(where: { $0.name == "codigo" })?.value, !codigo.isEmpty else { throw ErroPainel.entradaRecusada }
+        guard let destino = URL(string: Estado.enderecoPainelPadrao + "/api/app/v1/trocar") else { throw ErroPainel.formato }
+        var pedido = URLRequest(url: destino, timeoutInterval: 30)
+        pedido.httpMethod = "POST"
+        pedido.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        pedido.httpBody = try JSONSerialization.data(withJSONObject: ["codigo": codigo, "aparelho": UIDevice.current.name])
+        let (dados, resposta) = try await URLSession.shared.data(for: pedido)
+        let c = (resposta as? HTTPURLResponse)?.statusCode ?? 0
+        if c == 401 { throw ErroPainel.entradaRecusada }
+        if c == 429 { throw ErroPainel.tentativasDemais }
+        guard (200..<300).contains(c) else { throw ErroPainel.servidor(c) }
+        guard let j = try? JSONSerialization.jsonObject(with: dados) as? [String: Any], let t = j["token"] as? String,
+              Estado.compartilhado.salvarTokenPainel(t) else { throw ErroPainel.formato }
+    }
+
+    @MainActor private static var ponteAtiva: (ASWebAuthenticationSession, ApresentadorWeb)?
 
     /// Revoga no servidor o token deste aparelho (melhor esforço; a saída local acontece de qualquer jeito).
     static func sair() async {
@@ -85,7 +123,7 @@ enum Painel {
 }
 
 enum ErroPainel: LocalizedError {
-    case semToken, tokenRecusado, indisponivel, servidor(Int), formato, entradaRecusada, tentativasDemais
+    case cancelado, semToken, tokenRecusado, indisponivel, servidor(Int), formato, entradaRecusada, tentativasDemais
 
     var errorDescription: String? {
         switch self {
@@ -93,9 +131,18 @@ enum ErroPainel: LocalizedError {
         case .tokenRecusado: return "O servidor não reconheceu este aparelho. Entre de novo com a senha e o código do autenticador."
         case .indisponivel: return "Este relatório não está disponível no servidor agora."
         case .servidor(let c): return "O servidor não respondeu como esperado (código \(c)). Tente de novo mais tarde."
+        case .cancelado: return "Entrada cancelada."
         case .entradaRecusada: return "Senha ou código incorretos. O código muda a cada 30 segundos: use o código atual."
         case .tentativasDemais: return "Tentativas demais. Aguarde 15 minutos e tente de novo."
         case .formato: return "A resposta do servidor não pôde ser lida. Tente de novo mais tarde."
         }
+    }
+}
+
+/// Diz ao sistema em qual janela mostrar a página de entrada.
+final class ApresentadorWeb: NSObject, ASWebAuthenticationPresentationContextProviding {
+    func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
+        let cenas = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        return cenas.flatMap { $0.windows }.first(where: { $0.isKeyWindow }) ?? ASPresentationAnchor()
     }
 }

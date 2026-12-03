@@ -84,6 +84,28 @@ def conta(token: str) -> dict:
     return {"nome": nome, "email": reg.get("email", ""), "papel": p["papel"], "servicos": servicos}
 
 
+_CODIGOS = {}          # código de uso único da entrada pelo Cloudflare Access: {código: (pessoa, e-mail, validade)}
+_VALIDADE_CODIGO = 120
+
+
+def codigo_de_entrada(pessoa: str, email: str) -> str:
+    """Código de uso único (2 minutos) entregue ao app depois da aprovação no autenticador; o app o troca por um token."""
+    agora = time.time()
+    for k in [k for k, v in _CODIGOS.items() if v[2] < agora]:
+        del _CODIGOS[k]
+    codigo = secrets.token_urlsafe(24)
+    _CODIGOS[codigo] = (pessoa, email, agora + _VALIDADE_CODIGO)
+    return codigo
+
+
+def trocar_codigo(codigo: str, aparelho: str = "iPhone"):
+    """Token de app novo para quem aprovou a entrada, ou None se o código for desconhecido, usado ou vencido."""
+    reg = _CODIGOS.pop((codigo or "").strip(), None)
+    if not reg or reg[2] < time.time():
+        return None
+    return criar(reg[0], aparelho, "", reg[1])
+
+
 def revogar_token(token: str) -> bool:
     """Revoga o token apresentado (saída do aparelho)."""
     d = _ler()
