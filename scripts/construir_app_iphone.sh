@@ -30,6 +30,11 @@ if [ "$MODO" = "simulador" ]; then
 fi
 TEAM="${STUDIO_APPLE_TEAM_ID:-$(grep -E '^STUDIO_APPLE_TEAM_ID=' ../.env 2>/dev/null | cut -d= -f2- | tr -d "'\"")}"
 if [ -z "$TEAM" ]; then echo "Falta STUDIO_APPLE_TEAM_ID no .env (o ID da equipe do Apple Developer Program)."; exit 1; fi
+# Aparelho conectado: o perfil de assinatura precisa incluir o UDID dele, por isso o destino é o próprio aparelho.
+UDID="${STUDIO_IPHONE_UDID:-$(xcrun devicectl list devices 2>/dev/null | awk '/connected/ && /physical/ {for(i=1;i<=NF;i++) if ($i ~ /^[0-9A-F]{8}-[0-9A-F]{16}$/) {print $i; exit}}')}"
+if [ -z "$UDID" ]; then echo "Nenhum iPhone conectado e desbloqueado. Conecte o cabo, desbloqueie o aparelho e tente de novo."; exit 1; fi
 xcodebuild -project StudioLibre.xcodeproj -scheme StudioLibre -configuration Release \
-  -destination 'generic/platform=iOS' -derivedDataPath build DEVELOPMENT_TEAM="$TEAM" -allowProvisioningUpdates build 2>&1 | tail -40
+  -destination "id=$UDID" -derivedDataPath build DEVELOPMENT_TEAM="$TEAM" -allowProvisioningUpdates -allowProvisioningDeviceRegistration build 2>&1 | tail -40
+[ "${PIPESTATUS[0]}" = 0 ] || exit 1
+xcrun devicectl device install app --device "$UDID" build/Build/Products/Release-iphoneos/StudioLibre.app 2>&1 | tail -6
 exit "${PIPESTATUS[0]}"
