@@ -4,9 +4,10 @@ import Security
 /// Guarda o token no Keychain (nunca em UserDefaults).
 enum Cofre {
     private static let servico = "io.studiolibre.studio"
-    private static let conta = "token-saude"
+    static let contaEnvio = "token-saude"
+    static let contaPainel = "token-painel"
 
-    static func ler() -> String? {
+    static func ler(_ conta: String = contaEnvio) -> String? {
         let consulta: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: servico,
@@ -21,8 +22,8 @@ enum Cofre {
     }
 
     @discardableResult
-    static func gravar(_ valor: String) -> Bool {
-        apagar()
+    static func gravar(_ valor: String, _ conta: String = contaEnvio) -> Bool {
+        apagar(conta)
         let item: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: servico,
@@ -34,7 +35,7 @@ enum Cofre {
         return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
     }
 
-    static func apagar() {
+    static func apagar(_ conta: String = contaEnvio) {
         let consulta: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: servico,
@@ -48,6 +49,7 @@ enum Cofre {
 final class Estado: ObservableObject {
     static let compartilhado = Estado()
     static let enderecoPadrao = "https://flows.studiolibre.io/webhook/studio-saude"
+    static let enderecoPainelPadrao = "https://health.studiolibre.io"
 
     private let padroes = UserDefaults.standard
 
@@ -55,6 +57,7 @@ final class Estado: ObservableObject {
     @Published var envioAutomatico: Bool { didSet { padroes.set(envioAutomatico, forKey: "automatico") } }
     @Published var avisos: Bool { didSet { padroes.set(avisos, forKey: "avisos") } }
     @Published private(set) var temToken: Bool
+    @Published private(set) var temTokenPainel: Bool
     @Published var ultimoEnvio: Date? { didSet { padroes.set(ultimoEnvio, forKey: "ultimoEnvio") } }
     @Published var mensagem: String?
     @Published var erro: String?
@@ -68,6 +71,23 @@ final class Estado: ObservableObject {
         permissaoPedida = padroes.bool(forKey: "permissaoPedida")
         ultimoEnvio = padroes.object(forKey: "ultimoEnvio") as? Date
         temToken = Cofre.ler() != nil
+        temTokenPainel = Cofre.ler(Cofre.contaPainel) != nil
+    }
+
+    var tokenPainel: String? { Cofre.ler(Cofre.contaPainel) }
+
+    /// Token de leitura do painel (os relatórios do Studio Health no app). É outro token, só de consulta.
+    func salvarTokenPainel(_ bruto: String) -> Bool {
+        let t = bruto.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard t.count >= 16, t.count <= 256, t.rangeOfCharacter(from: .whitespacesAndNewlines) == nil else { return false }
+        guard Cofre.gravar(t, Cofre.contaPainel) else { return false }
+        temTokenPainel = true
+        return true
+    }
+
+    func removerTokenPainel() {
+        Cofre.apagar(Cofre.contaPainel)
+        temTokenPainel = false
     }
 
     var token: String? { Cofre.ler() }

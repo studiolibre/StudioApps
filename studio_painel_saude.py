@@ -19,6 +19,7 @@ Variáveis opcionais no .env: STUDIO_SAUDE_PAINEL_PORT (8013), STUDIO_SAUDE_PAIN
 STUDIO_SAUDE_PAINEL_HOSTS (health.studiolibre.io,localhost,127.0.0.1).
 """
 import html
+import json
 import os
 import re
 import secrets
@@ -48,7 +49,7 @@ def carregar_env() -> None:
             continue
         chave, valor = linha.split("=", 1)
         chave, valor = chave.strip(), valor.strip()
-        if not (chave.startswith("STUDIO_SAUDE_PAINEL_") or chave == "STUDIO_DB_DIR"):
+        if not (chave.startswith("STUDIO_SAUDE_PAINEL_") or chave in ("STUDIO_DB_DIR", "STUDIO_APP_API")):
             continue
         if len(valor) >= 2 and valor[0] == valor[-1] and valor[0] in "'\"":
             valor = valor[1:-1]
@@ -65,6 +66,7 @@ import studio_perguntar as perguntar  # noqa: E402  (campo Perguntar, só com o 
 import studio_avisos as avisos_mod  # noqa: E402  (subaba Alertas: relatórios que antes iam para o app Notas)
 import studio_exames as exames  # noqa: E402  (exames, receitas e encaminhamentos já confirmados)
 import studio_clinico as clinico  # noqa: E402  (perfil de saúde e sugestões de acompanhamento)
+import studio_app_api as app_api  # noqa: E402  (leitura em JSON para o app do iPhone, com token por pessoa; desligada por padrão)
 
 HOST = os.environ.get("STUDIO_SAUDE_PAINEL_HOST", "127.0.0.1")
 try:
@@ -725,6 +727,9 @@ class Painel(nuvem.ManipuladorBase):
         if rota == "/saude":
             self._enviar(200, b"ok", "text/plain; charset=utf-8")
             return
+        if rota.startswith("/api/app/v1"):
+            self._api_app(rota, q)
+            return
         sess = None
         try:
             if rota == "/entrar":
@@ -803,6 +808,37 @@ class Painel(nuvem.ManipuladorBase):
         except Exception as ex:  # noqa: BLE001
             sys.stderr.write(f"{time.strftime('%H:%M:%S')} erro em {rota}: {type(ex).__name__}: {str(ex)[:200]}\n")
             self._enviar(500, pagina(*design.erro_pagina(500, "/", "Ir à visão geral", (sess or {}).get("atual") or self.path), sess))
+
+    def _json(self, status: int, dados: dict) -> None:
+        self._enviar(status, json.dumps(dados, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
+
+    def _api_app(self, rota: str, q: dict) -> None:
+        """Leitura em JSON para o app do iPhone: só GET, só com token de app, cada pessoa no banco dela."""
+        if not app_api.ativa() or self.command not in ("GET", "HEAD"):
+            self._json(404, {"ok": False, "motivo": "indisponível"})
+            return
+        ip = self._ip()
+        if nuvem.login_bloqueado(ip):
+            self._json(429, {"ok": False, "motivo": "tentativas demais"})
+            return
+        pessoa = app_api.validar(app_api.token_do_cabecalho(self.headers))
+        if not pessoa:
+            nuvem.registrar_falha(ip)
+            self._json(401, {"ok": False, "motivo": "token inválido"})
+            return
+        chave = rota[len("/api/app/v1"):].strip("/")
+        try:
+            with banco.da_pessoa(pessoa):
+                if chave == "":
+                    self._json(200, {"ok": True, **app_api.indice()})
+                    return
+                dias = int((q.get("dias") or ["30"])[0]) if (q.get("dias") or ["30"])[0].isdigit() else 30
+                r = app_api.relatorio(chave, dias)
+        except Exception as ex:  # noqa: BLE001
+            sys.stderr.write(f"{time.strftime('%H:%M:%S')} erro na API do app: {type(ex).__name__}: {str(ex)[:200]}\n")
+            self._json(500, {"ok": False, "motivo": "erro interno"})
+            return
+        self._json(200 if r else 404, {"ok": True, **r} if r else {"ok": False, "motivo": "relatório desconhecido"})
 
     def _entrar(self, metodo: str) -> None:
         if metodo == "GET":

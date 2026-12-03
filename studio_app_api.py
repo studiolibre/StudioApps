@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""API de leitura do Studio Health para o app do iPhone (Swift nativo).
+
+Reaproveita as análises do studio_saude.py: devolve, em JSON, o mesmo texto dos relatórios que o painel mostra, para o app
+exibi-lo em telas nativas. Somente leitura.
+
+Acesso: token de app por pessoa (cabeçalho Authorization: Bearer ...). O servidor guarda só o hash (SHA-256) do token; o token
+aparece uma vez, ao ser criado. Cada pessoa lê só o banco dela. Desligada por padrão: só responde com STUDIO_APP_API=1 no .env.
+
+Uso:  python3 studio_app_api.py --criar [pessoa]   cria um token (padrão: o dono) e o mostra uma única vez
+      python3 studio_app_api.py --listar           mostra quem tem token (sem os tokens)
+      python3 studio_app_api.py --revogar <início do hash>
+"""
+import hashlib
+import json
+import os
+import secrets
+import sys
+import time
+from pathlib import Path
+
+PROJECT_DIR = Path(__file__).resolve().parent
+CHAVES_VALIDAS = ("hoje", "semana", "tendencias", "sono", "atividade", "recuperacao", "coracao", "treinos", "alertas")
+
+
+def ativa() -> bool:
+    return os.environ.get("STUDIO_APP_API", "0").strip() == "1"
+
+
+def _arquivo() -> Path:
+    base = Path(os.environ.get("STUDIO_DB_DIR") or (PROJECT_DIR / "db"))
+    return base / "app_tokens.json"
+
+
+def _ler() -> dict:
+    try:
+        return json.loads(_arquivo().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def _gravar(d: dict) -> None:
+    arq = _arquivo()
+    arq.parent.mkdir(parents=True, exist_ok=True)
+    tmp = arq.with_suffix(".tmp")
+    tmp.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+    os.chmod(tmp, 0o600)
+    tmp.replace(arq)
+
+
+def _hash(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def criar(pessoa: str = "dono", nome: str = "iPhone") -> str:
+    """Cria um token novo e devolve o texto dele (só aqui; o arquivo guarda o hash)."""
+    token = "sa_" + secrets.token_urlsafe(32)
+    d = _ler()
+    d[_hash(token)] = {"pessoa": pessoa, "nome": nome[:40], "criado": int(time.time())}
+    _gravar(d)
+    return token
+
+
+def validar(token: str):
+    """Pessoa dona do token, ou None."""
+    token = (token or "").strip()
+    if not (16 <= len(token) <= 200):
+        return None
+    reg = _ler().get(_hash(token))
+    return reg.get("pessoa") if reg else None
+
+
+def revogar(inicio_hash: str) -> int:
+    d = _ler()
+    alvo = [h for h in d if inicio_hash and h.startswith(inicio_hash)]
+    for h in alvo:
+        del d[h]
+    if alvo:
+        _gravar(d)
+    return len(alvo)
+
+
+def token_do_cabecalho(cabecalhos) -> str:
+    v = cabecalhos.get("Authorization") or ""
+    return v[7:].strip() if v.lower().startswith("bearer ") else ""
+
+
+def _relatorios():
+    import studio_saude as saude
+    return {
+        "hoje": ("Hoje", lambda d: (saude.relatorio_estado_atual() + "\n\n" + saude.relatorio_hoje()).strip()),
+        "semana": ("Semana", lambda d: saude.relatorio_semanal()["audio"].replace(saude.AVISO, "").strip()),
+        "tendencias": ("Tendências", lambda d: saude.relatorio_tendencias(d)),
+        "sono": ("Sono", lambda d: saude.relatorio_sono(d)),
+        "atividade": ("Atividade", lambda d: saude.relatorio_atividade(d)),
+        "recuperacao": ("Recuperação", lambda d: saude.relatorio_recuperacao(max(d, 30))),
+        "coracao": ("Coração", lambda d: saude.relatorio_fc(d)),
+        "treinos": ("Treinos", lambda d: saude.relatorio_treinos(d)),
+        "alertas": ("Alertas", lambda d: __import__("studio_anomalias").relatorio()),
+    }
+
+
+def indice() -> dict:
+    return {"secoes": [{"chave": c, "titulo": t} for c, (t, _) in ((k, _relatorios()[k]) for k in CHAVES_VALIDAS)]}
+
+
+def relatorio(chave: str, dias: int = 30):
+    """{'chave','titulo','texto','gerado'} do relatório pedido, ou None se a chave não existe. Deve rodar dentro de banco.da_pessoa."""
+    rel = _relatorios().get(chave)
+    if not rel:
+        return None
+    dias = max(1, min(int(dias), 365))
+    try:
+        texto = (rel[1](dias) or "").strip()
+    except Exception:  # noqa: BLE001 - um relatório quebrado não derruba o app
+        texto = ""
+    return {"chave": chave, "titulo": rel[0], "texto": texto or "Ainda não há dados suficientes para este relatório.",
+            "gerado": time.strftime("%Y-%m-%d %H:%M:%S %z")}
+
+
+def main(argv: list) -> int:
+    if len(argv) >= 2 and argv[1] == "--criar":
+        pessoa = argv[2] if len(argv) > 2 else "dono"
+        print("Token do app (aparece só agora; cole no app em Ajustes):")
+        print(criar(pessoa))
+        return 0
+    if len(argv) >= 2 and argv[1] == "--listar":
+        for h, r in _ler().items():
+            print(f"{h[:10]}  {r.get('pessoa')}  {r.get('nome')}  {time.strftime('%Y-%m-%d', time.localtime(r.get('criado', 0)))}")
+        return 0
+    if len(argv) >= 3 and argv[1] == "--revogar":
+        print(f"{revogar(argv[2])} token(s) revogado(s).")
+        return 0
+    print(__doc__)
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

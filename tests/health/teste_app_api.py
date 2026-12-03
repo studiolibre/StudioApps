@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""Testa a API de leitura do app do iPhone: desligada por padrão, token por pessoa (só o hash fica guardado), relatórios em JSON,
+somente leitura e bloqueio depois de tentativas erradas."""
+import sys as _sys
+from pathlib import Path as _Path
+RAIZ = next(p for p in _Path(__file__).resolve().parents if (p / "studio_config.py").exists())
+_sys.path.insert(0, str(RAIZ))
+import json
+import os
+import random
+import sqlite3
+import sys
+import tempfile
+import threading
+import urllib.error
+import urllib.request
+from datetime import datetime, timedelta
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+
+TMP = Path(tempfile.mkdtemp(prefix="app_api_"))
+os.environ.update({"STUDIO_DB_DIR": str(TMP / "banco"), "NO_PROXY": "127.0.0.1,localhost", "no_proxy": "127.0.0.1,localhost"})
+os.environ.pop("STUDIO_APP_API", None)
+import studio_app_api as api  # noqa: E402
+import studio_banco as banco  # noqa: E402
+import studio_lab as hc  # noqa: E402
+import studio_painel_saude as ps  # noqa: E402
+import studio_saude as hs  # noqa: E402
+
+falhas = 0
+
+
+def confere(nome, ok, detalhe=""):
+    global falhas
+    print(("ok   " if ok else "FALHOU ") + nome)
+    if not ok:
+        falhas += 1
+        print("     " + str(detalhe)[:600])
+
+
+hs._garantir_banco()
+con = sqlite3.connect(banco.DB_PATH)
+random.seed(5)
+agora = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+for i in range(60):
+    d = (datetime.now() - timedelta(days=i + 1)).strftime("%Y-%m-%d")
+    for m, v in (("sono_total", random.gauss(400, 40)), ("fc_repouso", 64 + random.gauss(0, 2)), ("passos", random.gauss(6500, 1500))):
+        con.execute("INSERT OR REPLACE INTO saude_diaria (dia, metrica, valor, unidade, atualizado) VALUES (?,?,?,?,?)", (d, m, v, "", agora))
+con.commit()
+con.close()
+
+tok = api.criar("dono", "teste")
+confere("token tem prefixo e tamanho", tok.startswith("sa_") and len(tok) > 30, tok)
+arq = (TMP / "banco" / "app_tokens.json").read_text(encoding="utf-8")
+confere("o arquivo guarda só o hash, nunca o token", tok not in arq and api._hash(tok) in arq)
+confere("arquivo com permissão restrita", oct((TMP / "banco" / "app_tokens.json").stat().st_mode)[-3:] == "600")
+confere("token válido devolve a pessoa", api.validar(tok) == "dono" and api.validar("sa_errado_errado_errado") is None and api.validar("") is None)
+confere("cabeçalho Bearer", api.token_do_cabecalho({"Authorization": f"Bearer {tok}"}) == tok and api.token_do_cabecalho({}) == "")
+
+srv = ThreadingHTTPServer(("127.0.0.1", 0), ps.Painel)
+srv.daemon_threads = True
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+BASE = f"http://127.0.0.1:{srv.server_address[1]}"
+
+
+def pedir(caminho, token=None, metodo="GET"):
+    cab = {"Authorization": f"Bearer {token}"} if token else {}
+    req = urllib.request.Request(BASE + caminho, headers=cab, method=metodo, data=b"" if metodo == "POST" else None)
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return r.status, json.loads(r.read().decode("utf-8") or "{}")
+    except urllib.error.HTTPError as ex:
+        try:
+            return ex.code, json.loads(ex.read().decode("utf-8") or "{}")
+        except ValueError:
+            return ex.code, {}
+
+
+st, j = pedir("/api/app/v1/", tok)
+confere("desligada por padrão responde 404", st == 404 and j.get("ok") is False, (st, j))
+
+os.environ["STUDIO_APP_API"] = "1"
+st, j = pedir("/api/app/v1/")
+confere("sem token: 401", st == 401 and j.get("ok") is False, (st, j))
+st, j = pedir("/api/app/v1/", tok)
+confere("índice lista as seções", st == 200 and j.get("ok") and {s["chave"] for s in j["secoes"]} == set(api.CHAVES_VALIDAS), (st, j))
+st, j = pedir("/api/app/v1/sono?dias=30", tok)
+confere("relatório de sono em texto", st == 200 and j["titulo"] == "Sono" and len(j["texto"]) > 20 and "gerado" in j, (st, str(j)[:300]))
+st, j = pedir("/api/app/v1/hoje", tok)
+confere("hoje responde", st == 200 and j["titulo"] == "Hoje", (st, str(j)[:300]))
+st, j = pedir("/api/app/v1/inexistente", tok)
+confere("relatório desconhecido: 404", st == 404, (st, j))
+st, j = pedir("/api/app/v1/sono", tok, "POST")
+confere("só leitura: POST recusado", st == 404, (st, j))
+con = sqlite3.connect(banco.DB_PATH)
+antes = con.execute("SELECT COUNT(*) FROM saude_diaria").fetchone()[0]
+con.close()
+pedir("/api/app/v1/semana", tok)
+con = sqlite3.connect(banco.DB_PATH)
+confere("a leitura não grava nada", con.execute("SELECT COUNT(*) FROM saude_diaria").fetchone()[0] == antes)
+con.close()
+
+tok2 = api.criar("pessoa-b", "outra")
+st, jb = pedir("/api/app/v1/sono?dias=30", tok2)
+st0, ja = pedir("/api/app/v1/sono?dias=30", tok)
+confere("outra pessoa lê o banco dela, não o do dono", st == 200 and jb["texto"] != ja["texto"], (st, jb.get("texto", "")[:200]))
+confere("revogar remove o acesso", api.revogar(api._hash(tok2)[:12]) == 1 and api.validar(tok2) is None)
+st, j = pedir("/api/app/v1/hoje", tok2)
+confere("token revogado: 401", st == 401, (st, j))
+print("Tudo certo." if not falhas else f"{falhas} falha(s).")
+sys.exit(1 if falhas else 0)

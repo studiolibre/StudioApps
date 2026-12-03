@@ -67,5 +67,9 @@ confere("novos tipos de dado pedem permissão ao abrir", "pedirPermissao()" in f
 
 confere("TestFlight: chave de API opcional para enviar com a tela bloqueada", "authenticationKeyPath" in tf and "STUDIO_ASC_KEY_ID" in tf)
 
+confere("relatórios do painel em telas nativas (Medidas e Alertas)", "MedidasView" in todo and "RelatorioView" in todo and "/api/app/v1/" in todo)
+confere("token do painel no Keychain, separado do de envio", "contaPainel" in todo and "Bearer" in todo and "confirmarRemocaoPainel" in todo)
+confere("no máximo 5 abas e uma palavra em cada", len(re.findall(r"\.tabItem", fontes["Telas.swift"])) <= 5 and all(" " not in x for x in re.findall(r'tabItem \{ Label\("([^"]+)"', fontes["Telas.swift"])))
+
 print("falhas:", falhas)
 sys.exit(1 if falhas else 0)

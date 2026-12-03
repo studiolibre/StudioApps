@@ -9,6 +9,10 @@ struct RaizView: View {
                 .tabItem { Label("Resumo", systemImage: "house") }
             NavigationStack { SaudeView() }
                 .tabItem { Label("Saúde", systemImage: "heart") }
+            NavigationStack { MedidasView() }
+                .tabItem { Label("Medidas", systemImage: "chart.line.uptrend.xyaxis") }
+            NavigationStack { RelatorioView(chave: "alertas", titulo: "Alertas") }
+                .tabItem { Label("Alertas", systemImage: "bell") }
         }
     }
 }
@@ -19,6 +23,64 @@ struct BotaoAjustes: View {
             Image(systemName: "gearshape")
         }
         .accessibilityLabel("Ajustes")
+    }
+}
+
+/// Lista dos relatórios do Studio Health; cada item abre o texto do relatório.
+struct MedidasView: View {
+    var body: some View {
+        List(Painel.medidas, id: \.chave) { item in
+            NavigationLink(item.titulo) { RelatorioView(chave: item.chave, titulo: item.titulo) }
+        }
+        .navigationTitle("Medidas")
+        .toolbar { ToolbarItem(placement: .navigationBarTrailing) { BotaoAjustes() } }
+    }
+}
+
+/// Um relatório do painel, em parágrafos que o leitor de tela percorre um a um.
+struct RelatorioView: View {
+    @EnvironmentObject private var estado: Estado
+    let chave: String
+    let titulo: String
+    @State private var relatorio: RelatorioApp?
+    @State private var erro: String?
+    @State private var carregando = false
+
+    var body: some View {
+        List {
+            if let erro = erro {
+                Section("Alerta") { Text(erro).foregroundColor(.red) }
+            }
+            if let r = relatorio {
+                ForEach(Array(paragrafos(r.texto).enumerated()), id: \.offset) { _, p in
+                    Text(p).textSelection(.enabled)
+                }
+                Text("O StudioLibre não substitui um profissional de saúde.").font(.footnote)
+            } else if erro == nil {
+                Text(carregando ? "Carregando." : "Puxe para atualizar.")
+            }
+        }
+        .navigationTitle(titulo)
+        .toolbar { ToolbarItem(placement: .navigationBarTrailing) { BotaoAjustes() } }
+        .task { await carregar() }
+        .refreshable { await carregar() }
+    }
+
+    private func paragrafos(_ texto: String) -> [String] {
+        texto.components(separatedBy: "\n\n").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+    }
+
+    private func carregar() async {
+        carregando = true
+        defer { carregando = false }
+        do {
+            relatorio = try await Painel.buscar(chave)
+            erro = nil
+        } catch {
+            let texto = (error as? LocalizedError)?.errorDescription ?? "Sem conexão com o servidor. Confira a internet e tente de novo."
+            erro = texto
+            UIAccessibility.post(notification: .announcement, argument: texto)
+        }
     }
 }
 
@@ -132,6 +194,8 @@ struct AjustesView: View {
     @State private var avisoToken: String?
     @State private var avisoEndereco: String?
     @State private var avisoAvisos: String?
+    @State private var avisoPainel: String?
+    @State private var confirmarRemocaoPainel = false
     @State private var rascunhoEndereco = ""
 
     private var rascunhoLimpo: String { rascunhoEndereco.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -154,6 +218,28 @@ struct AjustesView: View {
                     Button("Remover token", role: .destructive) { confirmarRemocao = true }
                 }
                 if let avisoToken = avisoToken { Text(avisoToken) }
+            }
+            Section("Relatórios") {
+                Text(estado.temTokenPainel ? "Token do painel salvo neste aparelho." : "Nenhum token do painel salvo.")
+                Button("Usar o token do painel da área de transferência") {
+                    if estado.salvarTokenPainel(UIPasteboard.general.string ?? "") {
+                        dizer(&avisoPainel, "Token do painel salvo.")
+                    } else {
+                        dizer(&avisoPainel, "O conteúdo copiado não parece um token. Copie o token de novo e tente outra vez.")
+                    }
+                }
+                if estado.temTokenPainel {
+                    Button("Remover token do painel", role: .destructive) { confirmarRemocaoPainel = true }
+                        .confirmationDialog("Remover o token do painel deste aparelho? As telas de Medidas e Alertas deixam de mostrar os relatórios.",
+                                            isPresented: $confirmarRemocaoPainel, titleVisibility: .visible) {
+                            Button("Remover token do painel", role: .destructive) {
+                                estado.removerTokenPainel()
+                                dizer(&avisoPainel, "Token do painel removido.")
+                            }
+                            Button("Cancelar", role: .cancel) {}
+                        }
+                }
+                if let avisoPainel = avisoPainel { Text(avisoPainel) }
             }
             Section("Servidor") {
                 TextField("Endereço de envio", text: $rascunhoEndereco)
