@@ -53,5 +53,11 @@ confere("script de construção", sh.startswith("#!/bin/bash") and "xcodegen" in
 r = subprocess.run(["bash", "-n", str(RAIZ / "scripts" / "construir_app_iphone.sh")], capture_output=True, text=True)
 confere("sintaxe do script", r.returncode == 0, r.stderr)
 
+tf = (RAIZ / "scripts" / "enviar_testflight_iphone.sh").read_text(encoding="utf-8")
+confere("TestFlight: script com chave de API e exportação", "app-store-connect" in tf and "STUDIO_ASC_KEY_ID" in tf and "exportArchive" in tf)
+confere("TestFlight: ícone 1024 e criptografia declarada", (APP / "StudioLibre/Assets.xcassets/AppIcon.appiconset/icon-1024.png").exists() and "ITSAppUsesNonExemptEncryption" in yml)
+r2 = subprocess.run(["bash", "-n", str(RAIZ / "scripts" / "enviar_testflight_iphone.sh")], capture_output=True, text=True)
+confere("sintaxe do script do TestFlight", r2.returncode == 0, r2.stderr)
+
 print("falhas:", falhas)
 sys.exit(1 if falhas else 0)
