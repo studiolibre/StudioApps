@@ -63,9 +63,10 @@ threading.Thread(target=srv.serve_forever, daemon=True).start()
 BASE = f"http://127.0.0.1:{srv.server_address[1]}"
 
 
-def pedir(caminho, token=None, metodo="GET"):
+def pedir(caminho, token=None, metodo="GET", corpo=None):
     cab = {"Authorization": f"Bearer {token}"} if token else {}
-    req = urllib.request.Request(BASE + caminho, headers=cab, method=metodo, data=b"" if metodo == "POST" else None)
+    dados = json.dumps(corpo).encode("utf-8") if corpo is not None else (b"" if metodo == "POST" else None)
+    req = urllib.request.Request(BASE + caminho, headers=cab, method=metodo, data=dados)
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
             return r.status, json.loads(r.read().decode("utf-8") or "{}")
@@ -108,6 +109,23 @@ confere("convidado: nome, e-mail e papel próprios", st == 200 and j["nome"] == 
 st, jb = pedir("/api/app/v1/sono?dias=30", tok2)
 st0, ja = pedir("/api/app/v1/sono?dias=30", tok)
 confere("outra pessoa lê o banco dela, não o do dono", st == 200 and jb["texto"] != ja["texto"], (st, jb.get("texto", "")[:200]))
+# entrada do app com senha e código do autenticador (a mesma do painel web)
+import time as _t
+hc.SENHA_HASH = hc.hash_senha("senha-de-teste-forte")
+hc.TOTP_SEGREDO = "JBSWY3DPEHPK3PXP"
+def _codigo(delta=0):
+    return hc._hotp(hc._chave_totp(hc.TOTP_SEGREDO), int(_t.time() // 30) + delta)
+st, j = pedir("/api/app/v1/entrar", metodo="POST", corpo={"senha": "errada", "codigo": _codigo(), "aparelho": "iPhone"})
+confere("entrada com senha errada: 401 e sem token", st == 401 and "token" not in j, (st, j))
+st, j = pedir("/api/app/v1/entrar", metodo="POST", corpo={"senha": "senha-de-teste-forte", "codigo": "000000", "aparelho": "iPhone"})
+confere("entrada com código errado: 401", st == 401, (st, j))
+st, j = pedir("/api/app/v1/entrar", metodo="POST", corpo={"senha": "senha-de-teste-forte", "codigo": _codigo(), "aparelho": "iPhone de teste"})
+novo_tok = j.get("token", "")
+confere("entrada com senha e código devolve token de app", st == 200 and novo_tok.startswith("sa_") and api.validar(novo_tok) == "dono", (st, str(j)[:80]))
+st, j = pedir("/api/app/v1/conta", novo_tok)
+confere("o token da entrada funciona nas telas", st == 200 and j["papel"] == "dono", (st, j))
+st, j = pedir("/api/app/v1/sair", novo_tok, metodo="POST")
+confere("sair revoga o token no servidor", st == 200 and api.validar(novo_tok) is None, (st, j))
 confere("revogar remove o acesso", api.revogar(api._hash(tok2)[:12]) == 1 and api.validar(tok2) is None)
 st, j = pedir("/api/app/v1/hoje", tok2)
 confere("token revogado: 401", st == 401, (st, j))

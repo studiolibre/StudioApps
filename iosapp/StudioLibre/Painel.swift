@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 
 /// Relatórios do Studio Health, lidos do painel (somente leitura, com o token de consulta do app).
 struct RelatorioApp: Decodable {
@@ -21,6 +22,34 @@ enum Painel {
     static let resumo: [Secao] = [("hoje", "Hoje"), ("semana", "Semana"), ("tendencias", "Tendências")]
     static let medidas: [Secao] = [("sono", "Sono"), ("recuperacao", "Recuperação"), ("atividade", "Atividade"), ("treinos", "Treinos"), ("coracao", "Coração")]
     static let acompanhamento: [Secao] = [("alertas", "Alertas")]
+
+    /// Entrada com a mesma senha e o mesmo código de seis dígitos do painel web. O servidor devolve um token de app, guardado no Keychain.
+    static func entrar(senha: String, codigo: String) async throws {
+        guard let url = URL(string: Estado.enderecoPainelPadrao + "/api/app/v1/entrar") else { throw ErroPainel.formato }
+        var pedido = URLRequest(url: url, timeoutInterval: 30)
+        pedido.httpMethod = "POST"
+        pedido.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let nome = await UIDevice.current.name
+        pedido.httpBody = try JSONSerialization.data(withJSONObject: ["senha": senha, "codigo": codigo, "aparelho": nome])
+        let (dados, resposta) = try await URLSession.shared.data(for: pedido)
+        let c = (resposta as? HTTPURLResponse)?.statusCode ?? 0
+        if c == 401 { throw ErroPainel.entradaRecusada }
+        if c == 429 { throw ErroPainel.tentativasDemais }
+        if c == 404 { throw ErroPainel.indisponivel }
+        guard (200..<300).contains(c) else { throw ErroPainel.servidor(c) }
+        guard let j = try? JSONSerialization.jsonObject(with: dados) as? [String: Any], let t = j["token"] as? String else { throw ErroPainel.formato }
+        let estado = await Estado.compartilhado
+        guard await estado.salvarTokenPainel(t) else { throw ErroPainel.formato }
+    }
+
+    /// Revoga no servidor o token deste aparelho (melhor esforço; a saída local acontece de qualquer jeito).
+    static func sair() async {
+        guard let token = await Estado.compartilhado.tokenPainel, let url = URL(string: Estado.enderecoPainelPadrao + "/api/app/v1/sair") else { return }
+        var pedido = URLRequest(url: url, timeoutInterval: 15)
+        pedido.httpMethod = "POST"
+        pedido.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        _ = try? await URLSession.shared.data(for: pedido)
+    }
 
     static func conta() async throws -> ContaApp {
         let estado = await Estado.compartilhado
@@ -56,14 +85,16 @@ enum Painel {
 }
 
 enum ErroPainel: LocalizedError {
-    case semToken, tokenRecusado, indisponivel, servidor(Int), formato
+    case semToken, tokenRecusado, indisponivel, servidor(Int), formato, entradaRecusada, tentativasDemais
 
     var errorDescription: String? {
         switch self {
-        case .semToken: return "Informe o token do painel em Ajustes para ver os relatórios."
-        case .tokenRecusado: return "O servidor não aceitou o token do painel. Confira em Ajustes."
+        case .semToken: return "Entre com a sua senha e o código do autenticador para ver os relatórios."
+        case .tokenRecusado: return "O servidor não reconheceu este aparelho. Entre de novo com a senha e o código do autenticador."
         case .indisponivel: return "Este relatório não está disponível no servidor agora."
         case .servidor(let c): return "O servidor não respondeu como esperado (código \(c)). Tente de novo mais tarde."
+        case .entradaRecusada: return "Senha ou código incorretos. O código muda a cada 30 segundos: use o código atual."
+        case .tentativasDemais: return "Tentativas demais. Aguarde 15 minutos e tente de novo."
         case .formato: return "A resposta do servidor não pôde ser lida. Tente de novo mais tarde."
         }
     }

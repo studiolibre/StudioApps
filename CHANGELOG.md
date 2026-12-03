@@ -4,6 +4,7 @@ Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recur
 
 ## 2026-12-03
 
+- App do iPhone: entrada com a mesma senha e o mesmo código de seis dígitos do autenticador usados no navegador, sem copiar token; o aparelho recebe um acesso próprio, que é revogado ao sair da Conta.
 - App do iPhone: as seções agora são abas no topo de cada tela (Resumo, Medidas e Acompanhamento, com subabas no topo), como no painel; o menu Conta mostra quem está conectado e os serviços liberados e permite sair do aparelho com confirmação; Ajustes ganha subabas (Acesso, Dados, Avisos e Ajuda).
 - App do iPhone: o token pode ser colado ou digitado, e a colagem aceita o texto com "Bearer", aspas ou quebra de linha.
 - App do iPhone: novas abas Medidas e Alertas mostram, em telas nativas, os mesmos relatórios do Studio Health (hoje, semana, tendências, sono, atividade, recuperação, coração, treinos e alertas), lidos do servidor com um token de consulta próprio de cada pessoa. O servidor ganhou uma API de leitura, desligada por padrão.

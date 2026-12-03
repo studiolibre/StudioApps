@@ -84,6 +84,17 @@ def conta(token: str) -> dict:
     return {"nome": nome, "email": reg.get("email", ""), "papel": p["papel"], "servicos": servicos}
 
 
+def revogar_token(token: str) -> bool:
+    """Revoga o token apresentado (saída do aparelho)."""
+    d = _ler()
+    h = _hash((token or "").strip())
+    if h in d:
+        del d[h]
+        _gravar(d)
+        return True
+    return False
+
+
 def revogar(inicio_hash: str) -> int:
     d = _ler()
     alvo = [h for h in d if inicio_hash and h.startswith(inicio_hash)]

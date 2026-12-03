@@ -4,7 +4,13 @@ import UIKit
 /// Abas principais embaixo (no máximo 5, uma palavra cada), como as abas do painel web. As subabas ficam no topo de cada aba.
 /// Conta fica no topo à esquerda e Ajustes no topo à direita; Ajustes nunca é aba.
 struct RaizView: View {
+    @EnvironmentObject private var estado: Estado
+
     var body: some View {
+        if estado.temTokenPainel { abas } else { NavigationStack { LoginView() } }
+    }
+
+    private var abas: some View {
         TabView {
             NavigationStack { GrupoView(titulo: "Resumo", secoes: Painel.resumo) }
                 .tabItem { Label("Resumo", systemImage: "house") }
@@ -133,12 +139,13 @@ struct ContaView: View {
                     .confirmationDialog("Sair deste aparelho? Os tokens saem do aparelho e o envio e os relatórios param até você informar os tokens de novo.",
                                         isPresented: $confirmarSaida, titleVisibility: .visible) {
                         Button("Sair", role: .destructive) {
+                            Task { await Painel.sair() }
                             estado.removerToken()
                             estado.removerTokenPainel()
                             Saude.compartilhado.pararObservadores()
                             Avisos.cancelarTodos()
                             conta = nil
-                            erro = "Você saiu. Informe os tokens em Ajustes para voltar."
+                            erro = "Você saiu. Entre de novo com a senha e o código do autenticador."
                             anunciar("Você saiu.")
                         }
                         Button("Cancelar", role: .cancel) {}
@@ -150,6 +157,62 @@ struct ContaView: View {
             do { conta = try await Painel.conta(); erro = nil } catch {
                 erro = (error as? LocalizedError)?.errorDescription ?? "Sem conexão com o servidor. Tente de novo."
             }
+        }
+    }
+}
+
+/// Entrada com a mesma senha e o mesmo código de seis dígitos do painel web. Sem token para copiar.
+struct LoginView: View {
+    @EnvironmentObject private var estado: Estado
+    @State private var senha = ""
+    @State private var codigo = ""
+    @State private var erro: String?
+    @State private var entrando = false
+    @FocusState private var foco: Campo?
+    enum Campo { case senha, codigo }
+
+    private var codigoLimpo: String { codigo.filter { $0.isNumber } }
+    private var pronto: Bool { !senha.isEmpty && codigoLimpo.count == 6 && !entrando }
+
+    var body: some View {
+        Form {
+            Section("Entrar no StudioLibre") {
+                SecureField("Senha", text: $senha)
+                    .textContentType(.password)
+                    .focused($foco, equals: .senha)
+                    .submitLabel(.next)
+                    .onSubmit { foco = .codigo }
+                TextField("Código de seis dígitos do autenticador", text: $codigo)
+                    .textContentType(.oneTimeCode)
+                    .keyboardType(.numberPad)
+                    .focused($foco, equals: .codigo)
+                Button(entrando ? "Entrando, aguarde" : "Entrar") { Task { await entrar() } }
+                    .disabled(!pronto)
+            }
+            if let erro = erro {
+                Section("Alerta") { Text(erro).foregroundColor(.red) }
+            }
+            Text("É a mesma senha e o mesmo código que você usa para entrar no StudioLibre pelo navegador.").font(.footnote)
+        }
+        .navigationTitle("Entrar")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .navigationBarTrailing) { BotaoAjustes() } }
+    }
+
+    private func entrar() async {
+        entrando = true
+        defer { entrando = false }
+        do {
+            try await Painel.entrar(senha: senha, codigo: codigoLimpo)
+            senha = ""
+            codigo = ""
+            erro = nil
+            anunciar("Você entrou.")
+        } catch {
+            let texto = (error as? LocalizedError)?.errorDescription ?? "Sem conexão com o servidor. Confira a internet e tente de novo."
+            erro = texto
+            codigo = ""
+            anunciar(texto)
         }
     }
 }

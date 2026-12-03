@@ -86,7 +86,7 @@ struct AcessoView: View {
                            Avisos.cancelarTodos()
                        },
                        confirmacao: "Remover o token de envio deste aparelho? O envio dos dados para até você informar um token de novo.")
-            TokenGrupo(titulo: "Relatórios", salvo: estado.temTokenPainel,
+            TokenGrupo(titulo: "Relatórios (avançado: o app já entra com senha e código)", salvo: estado.temTokenPainel,
                        salvar: { estado.salvarTokenPainel($0) },
                        remover: { estado.removerTokenPainel() },
                        confirmacao: "Remover o token dos relatórios deste aparelho? As telas de Resumo, Medidas e Acompanhamento deixam de mostrar os relatórios.")

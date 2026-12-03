@@ -814,6 +814,14 @@ class Painel(nuvem.ManipuladorBase):
 
     def _api_app(self, rota: str, q: dict) -> None:
         """Leitura em JSON para o app do iPhone: só GET, só com token de app, cada pessoa no banco dela."""
+        chave0 = rota[len("/api/app/v1"):].strip("/")
+        if app_api.ativa() and self.command == "POST" and chave0 == "entrar":
+            self._api_entrar()
+            return
+        if app_api.ativa() and self.command == "POST" and chave0 == "sair":
+            app_api.revogar_token(app_api.token_do_cabecalho(self.headers))
+            self._json(200, {"ok": True})
+            return
         if not app_api.ativa() or self.command not in ("GET", "HEAD"):
             self._json(404, {"ok": False, "motivo": "indisponível"})
             return
@@ -842,6 +850,33 @@ class Painel(nuvem.ManipuladorBase):
             self._json(500, {"ok": False, "motivo": "erro interno"})
             return
         self._json(200 if r else 404, {"ok": True, **r} if r else {"ok": False, "motivo": "relatório desconhecido"})
+
+    def _api_entrar(self) -> None:
+        """Entrada do app do iPhone com a mesma senha e o mesmo código de seis dígitos (autenticador) do painel web.
+        Devolve um token de app novo, guardado no Keychain do aparelho; o app nunca precisa de token colado."""
+        ip = self._ip()
+        if nuvem.login_bloqueado(ip):
+            self._json(429, {"ok": False, "motivo": "tentativas demais"})
+            return
+        try:
+            n = min(int(self.headers.get("Content-Length") or 0), 4096)
+            campos = json.loads(self.rfile.read(n).decode("utf-8", "replace") or "{}")
+            if not isinstance(campos, dict):
+                raise ValueError
+        except ValueError:
+            self._json(400, {"ok": False, "motivo": "pedido inválido"})
+            return
+        senha_ok = nuvem.confere_senha(str(campos.get("senha", ""))[:200], nuvem.SENHA_HASH)
+        passo = nuvem.totp_contador(nuvem.TOTP_SEGREDO, str(campos.get("codigo", "")))
+        if not (senha_ok and passo is not None and nuvem.usar_contador(passo)):
+            nuvem.registrar_falha(ip)
+            sys.stderr.write(f"{time.strftime('%H:%M:%S')} entrada do app recusada de {ip}\n")
+            self._json(401, {"ok": False, "motivo": "senha ou código incorretos"})
+            return
+        aparelho = re.sub(r"[^\w .-]", "", str(campos.get("aparelho", "iPhone")))[:40] or "iPhone"
+        token = app_api.criar("dono", aparelho)
+        sys.stderr.write(f"{time.strftime('%H:%M:%S')} entrada do app aceita de {ip}\n")
+        self._json(200, {"ok": True, "token": token})
 
     def _entrar(self, metodo: str) -> None:
         if metodo == "GET":

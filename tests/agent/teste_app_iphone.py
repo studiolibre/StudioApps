@@ -77,5 +77,7 @@ confere("Sair da conta pede confirmação", "Sair deste aparelho" in fontes["Tel
 confere("Ajustes com subabas e Ajuda por último", '["Acesso", "Dados", "Avisos", "Ajuda"]' in fontes["Ajustes.swift"])
 confere("token aceita colar com Bearer, aspas ou quebra e digitar", "extrairToken" in fontes["Estado.swift"] and "SecureField" in fontes["Ajustes.swift"])
 
+confere("entrada por senha e código do autenticador, sem colar token", "LoginView" in fontes["Telas.swift"] and "oneTimeCode" in fontes["Telas.swift"] and "/api/app/v1/entrar" in todo and "/api/app/v1/sair" in todo)
+confere("sem sessão, o app mostra a entrada", "temTokenPainel { abas }" in fontes["Telas.swift"].replace("\n", " "))
 print("falhas:", falhas)
 sys.exit(1 if falhas else 0)
