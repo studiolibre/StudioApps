@@ -4,6 +4,7 @@ Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recur
 
 ## 2026-12-03
 
+- App do iPhone: os relatórios de Resumo, Medidas e Acompanhamento aparecem com uma linha por item, em vez de um bloco único de texto, e o seletor de subabas encolhe nomes longos em vez de cortá-los.
 - App do iPhone: as subabas do topo passam a usar o seletor segmentado do sistema.
 - App do iPhone: o envio automático de dados não é mais falado pelo leitor de tela ao abrir o app (só o envio pedido pelo usuário avisa), e as subabas do topo passam a ser lidas só pelo nome e por "selecionado", como no padrão do sistema.
 - App do iPhone: entrada por aprovação no autenticador, com o número de dois dígitos mostrado na tela, como no navegador; funciona para o dono e para convidados, e a senha com código de seis dígitos continua como alternativa.

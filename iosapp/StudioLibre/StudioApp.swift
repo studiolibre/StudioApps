@@ -5,6 +5,12 @@ struct StudioApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var estado = Estado.compartilhado
 
+    init() {
+        // Nomes longos no seletor de subabas (como "Recuperação") encolhem um pouco em vez de ficar cortados com reticências.
+        UILabel.appearance(whenContainedInInstancesOf: [UISegmentedControl.self]).adjustsFontSizeToFitWidth = true
+        UILabel.appearance(whenContainedInInstancesOf: [UISegmentedControl.self]).minimumScaleFactor = 0.7
+    }
+
     var body: some Scene {
         WindowGroup {
             RaizView().environmentObject(estado)

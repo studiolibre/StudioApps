@@ -83,5 +83,6 @@ confere("domínio associado para preencher senha e código", "webcredentials:hea
 confere("entrada pela aprovação no autenticador (Access)", "ASWebAuthenticationSession" in todo and "/app/entrar" in todo and "/api/app/v1/trocar" in todo and "studiolibre" in todo)
 confere("subabas sem rótulo improvisado de posição (só nome e traço de selecionado)", not re.search(r"aba \\\(", todo) and ".segmented" in fontes["Telas.swift"])
 confere("envio automático não fala nem avisa na tela (só o manual)", "origem == .manual" in fontes["Envio.swift"] and fontes["Envio.swift"].count("origem == .manual") >= 2)
+confere("relatório: uma linha por item, sem título repetido, e seletor sem texto cortado", 'separatedBy: "\\n")' in fontes["Relatorios.swift"] and "Section(titulo)" not in fontes["Relatorios.swift"] and "adjustsFontSizeToFitWidth" in fontes["StudioApp.swift"])
 print("falhas:", falhas)
 sys.exit(1 if falhas else 0)

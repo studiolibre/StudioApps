@@ -15,9 +15,14 @@ struct RelatorioView: View {
                 Section("Alerta") { Text(erro).foregroundColor(.red) }
             }
             if let r = relatorio {
-                Section(titulo) {
-                    ForEach(Array(paragrafos(r.texto).enumerated()), id: \.offset) { _, p in
-                        Text(p).textSelection(.enabled)
+                // Cada linha do relatório é um item próprio: respiro visual para quem enxerga e um elemento por vez para o leitor de tela.
+                // O título da seção não se repete aqui: o seletor do topo já diz qual é.
+                Section {
+                    ForEach(Array(paragrafos(r.texto).enumerated()), id: \.offset) { i, p in
+                        Text(p)
+                            .fontWeight(i == 0 ? .semibold : .regular)
+                            .textSelection(.enabled)
+                            .padding(.vertical, 2)
                     }
                 }
                 Text("O StudioLibre não substitui um profissional de saúde.").font(.footnote)
@@ -30,7 +35,7 @@ struct RelatorioView: View {
     }
 
     private func paragrafos(_ texto: String) -> [String] {
-        texto.components(separatedBy: "\n\n").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        texto.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
     }
 
     private func carregar() async {
