@@ -161,5 +161,35 @@ vals = {x["metrica"]: x["valor"] for x in r}
 confere("grava a menor leitura de oxigênio e o horário dela (04h15)", vals.get("spo2_min") == 89 and vals.get("spo2_min_hora") == 4 * 60 + 15, vals)
 st, j = pedir("/api/app/v1/coletar", tok4, metodo="POST", corpo={"x": 1})
 confere("corpo sem dados não derruba", st in (200, 502), (st, j))
+# documentos clínicos pelo app
+hc._falhas_ip.clear()
+hc._falhas_todas.clear()
+tok_doc = api.criar("dono", "teste-doc")
+
+
+def enviar_doc(token, dados, nome="exame.pdf"):
+    cab = {"Content-Type": "application/pdf", "X-Studio-Nome": nome}
+    if token:
+        cab["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(BASE + "/api/app/v1/documento", data=dados, headers=cab, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return r.status, json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as ex:
+        return ex.code, json.loads(ex.read().decode("utf-8") or "{}")
+
+
+pdf_min = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF"
+st, j = enviar_doc(None, pdf_min)
+confere("documento sem token: 401", st == 401, (st, j))
+st, j = enviar_doc(tok4, pdf_min)
+confere("documento de convidado: recusado com motivo (ainda não separado por pessoa)", st == 403 and "motivo" in j, (st, j))
+st, j = enviar_doc(tok_doc, b"isto nao e um documento")
+confere("arquivo que não é PDF nem imagem: 400", st == 400, (st, j))
+st, j = enviar_doc(tok_doc, pdf_min)
+confere("documento do dono: recebido na pasta de entrada", st == 200 and j.get("ok"), (st, j))
+for chave in ("exames", "consultas", "receitas", "documentos"):
+    st, j = pedir("/api/app/v1/" + chave, tok_doc)
+    confere(f"relatório {chave} responde", st == 200 and j.get("ok") and "texto" in j, (st, str(j)[:200]))
 print("Tudo certo." if not falhas else f"{falhas} falha(s).")
 sys.exit(1 if falhas else 0)

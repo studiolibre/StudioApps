@@ -23,6 +23,7 @@ enum Painel {
     static let resumo: [Secao] = [("hoje", "Hoje"), ("semana", "Semana"), ("tendencias", "Tendências")]
     static let medidas: [Secao] = [("sono", "Sono"), ("recuperacao", "Recuperação"), ("atividade", "Atividade"), ("treinos", "Treinos"), ("coracao", "Coração")]
     static let acompanhamento: [Secao] = [("alertas", "Alertas")]
+    static let prontuario: [Secao] = [("exames", "Exames"), ("consultas", "Consultas"), ("receitas", "Receitas")]
 
     /// Entrada com a mesma senha e o mesmo código de seis dígitos do painel web. O servidor devolve um token de app, guardado no Keychain.
     static func entrar(senha: String, codigo: String) async throws {
@@ -89,6 +90,26 @@ enum Painel {
         _ = try? await URLSession.shared.data(for: pedido)
     }
 
+    /// Adiciona um exame, receita ou encaminhamento (PDF ou imagem, até 25 MB) ao prontuário.
+    static func adicionarDocumento(_ dados: Data, nome: String) async throws {
+        guard let token = await Estado.compartilhado.tokenPainel else { throw ErroPainel.semToken }
+        guard let url = URL(string: Estado.enderecoPainelPadrao + "/api/app/v1/documento") else { throw ErroPainel.formato }
+        guard dados.count <= 25 * 1024 * 1024 else { throw ErroPainel.arquivoGrande }
+        var pedido = URLRequest(url: url, timeoutInterval: 120)
+        pedido.httpMethod = "POST"
+        pedido.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        pedido.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
+        pedido.setValue(nome.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "documento", forHTTPHeaderField: "X-Studio-Nome")
+        pedido.httpBody = dados
+        let (corpo, resposta) = try await URLSession.shared.data(for: pedido)
+        let c = (resposta as? HTTPURLResponse)?.statusCode ?? 0
+        if c == 401 { throw ErroPainel.tokenRecusado }
+        if c == 403 { throw ErroPainel.naoDisponivel }
+        if c == 413 { throw ErroPainel.arquivoGrande }
+        if c == 400, let j = try? JSONSerialization.jsonObject(with: corpo) as? [String: Any], let m = j["motivo"] as? String { throw ErroPainel.recusado(m) }
+        guard (200..<300).contains(c) else { throw ErroPainel.servidor(c) }
+    }
+
     static func conta() async throws -> ContaApp {
         let estado = await Estado.compartilhado
         guard let token = await estado.tokenPainel else { throw ErroPainel.semToken }
@@ -123,10 +144,13 @@ enum Painel {
 }
 
 enum ErroPainel: LocalizedError {
-    case cancelado, semToken, tokenRecusado, indisponivel, servidor(Int), formato, entradaRecusada, tentativasDemais
+    case cancelado, semToken, tokenRecusado, indisponivel, servidor(Int), formato, entradaRecusada, tentativasDemais, arquivoGrande, naoDisponivel, recusado(String)
 
     var errorDescription: String? {
         switch self {
+        case .arquivoGrande: return "O arquivo passa de 25 MB. Escolha um arquivo menor."
+        case .naoDisponivel: return "Adicionar documentos ainda não está disponível para a sua conta."
+        case .recusado(let m): return m
         case .semToken: return "Entre com a sua senha e o código do autenticador para ver os relatórios."
         case .tokenRecusado: return "O servidor não reconheceu este aparelho. Entre de novo com a senha e o código do autenticador."
         case .indisponivel: return "Este relatório não está disponível no servidor agora."

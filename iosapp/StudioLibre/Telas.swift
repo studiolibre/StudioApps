@@ -18,6 +18,8 @@ struct RaizView: View {
                 .tabItem { Label("Medidas", systemImage: "chart.line.uptrend.xyaxis") }
             NavigationStack { GrupoView(titulo: "Acompanhamento", secoes: Painel.acompanhamento) }
                 .tabItem { Label("Acompanhamento", systemImage: "bell") }
+            NavigationStack { ProntuarioView() }
+                .tabItem { Label("Prontuário", systemImage: "doc.text") }
         }
     }
 }

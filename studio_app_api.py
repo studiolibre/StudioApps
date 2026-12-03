@@ -20,7 +20,7 @@ import time
 from pathlib import Path
 
 PROJECT_DIR = Path(__file__).resolve().parent
-CHAVES_VALIDAS = ("hoje", "semana", "tendencias", "sono", "atividade", "recuperacao", "coracao", "treinos", "alertas")
+CHAVES_VALIDAS = ("hoje", "semana", "tendencias", "sono", "atividade", "recuperacao", "coracao", "treinos", "alertas", "exames", "consultas", "receitas", "documentos")
 
 
 def ativa() -> bool:
@@ -144,7 +144,28 @@ def _relatorios():
         "coracao": ("Coração", lambda d: saude.relatorio_fc(d)),
         "treinos": ("Treinos", lambda d: saude.relatorio_treinos(d)),
         "alertas": ("Alertas", lambda d: __import__("studio_anomalias").relatorio()),
+        "exames": ("Exames", lambda d: __import__("studio_exames").relatorio_exames(730)),
+        "consultas": ("Consultas", lambda d: _juntar("consultas", "pedidos")),
+        "receitas": ("Receitas", lambda d: _juntar("receitas", "encaminhamentos", "atestados")),
+        "documentos": ("Documentos", lambda d: _documentos()),
     }
+
+
+def _juntar(*nomes: str) -> str:
+    """Junta relatórios de documentos clínicos em um texto só, uma linha por item."""
+    import studio_exames as ex
+    return "\n\n".join(t for t in (getattr(ex, "relatorio_" + n)() for n in nomes) if t and t.strip())
+
+
+def _documentos() -> str:
+    import studio_exames as ex
+    linhas = []
+    pend = ex.pendentes()
+    if pend:
+        linhas.append(f"{len(pend)} documento(s) aguardam a sua conferência.")
+    for d in ex.listar_documentos(30):
+        linhas.append(f"{d['id']}: {ex._TIPO_PT.get(d['tipo'], d['tipo'])}, {ex._br(d['dia'])}, {d['estado']}.")
+    return "\n".join(linhas)
 
 
 def indice() -> dict:

@@ -840,6 +840,9 @@ class Painel(nuvem.ManipuladorBase):
         if app_api.ativa() and self.command == "POST" and chave0 == "coletar":
             self._api_coletar()
             return
+        if app_api.ativa() and self.command == "POST" and chave0 == "documento":
+            self._api_documento()
+            return
         if not app_api.ativa() or self.command not in ("GET", "HEAD"):
             self._json(404, {"ok": False, "motivo": "indisponível"})
             return
@@ -915,6 +918,36 @@ class Painel(nuvem.ManipuladorBase):
         except Exception as ex:  # noqa: BLE001
             sys.stderr.write(f"{time.strftime('%H:%M:%S')} erro na coleta do app: {type(ex).__name__}: {str(ex)[:200]}\n")
             self._json(502, {"ok": False, "motivo": "erro ao gravar"})
+
+    def _api_documento(self) -> None:
+        """Recebe um exame, receita ou encaminhamento (PDF ou imagem) adicionado pelo app. Vai para a pasta de entrada, que o agente lê a cada minuto."""
+        ip = self._ip()
+        if nuvem.login_bloqueado(ip):
+            self._json(429, {"ok": False, "motivo": "tentativas demais"})
+            return
+        pessoa = app_api.validar(app_api.token_do_cabecalho(self.headers))
+        if not pessoa:
+            nuvem.registrar_falha(ip)
+            self._json(401, {"ok": False, "motivo": "token inválido"})
+            return
+        if pessoa != "dono":   # a leitura de documentos ainda não separa a pasta de entrada por pessoa
+            self._json(403, {"ok": False, "motivo": "ainda não disponível para a sua conta"})
+            return
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            if n <= 0 or n > 25 * 1024 * 1024:
+                self._json(413, {"ok": False, "motivo": "arquivo ausente ou maior que 25 MB"})
+                return
+            dados = self.rfile.read(n)
+            from urllib.parse import unquote
+            nome = unquote(self.headers.get("X-Studio-Nome") or "documento")[:120]
+            r = exames.receber(dados, nome)
+            self._json(200, {"ok": True, "arquivo": r.get("arquivo", "")})
+        except exames.ErroExames as ex:
+            self._json(400, {"ok": False, "motivo": str(ex)[:200]})
+        except Exception as ex:  # noqa: BLE001
+            sys.stderr.write(f"{time.strftime('%H:%M:%S')} erro ao receber documento do app: {type(ex).__name__}: {str(ex)[:200]}\n")
+            self._json(500, {"ok": False, "motivo": "não consegui guardar o arquivo"})
 
     def _app_entrar(self) -> None:
         """Entrada do app pela aprovação no autenticador (Cloudflare Access, com o número mostrado na tela).
