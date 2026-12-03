@@ -2,7 +2,7 @@
 # Compila o app do iPhone (Swift nativo, iosapp/) neste Mac.
 # Uso: bash scripts/construir_app_iphone.sh [--simulador | --aparelho]
 #   --simulador  (padrão) só confere que compila, sem assinatura nem conta de desenvolvedor
-#   --aparelho   compila e assina para instalar no iPhone; precisa de STUDIO_APPLE_TEAM no .env (ID da equipe, 10 caracteres)
+#   --aparelho   compila e assina para instalar no iPhone; precisa de STUDIO_APPLE_TEAM_ID no .env (ID da equipe, 10 caracteres)
 # Precisa do Xcode completo (xcodebuild). O gerador de projeto XcodeGen é instalado pelo Homebrew se faltar.
 cd "$(dirname "$0")/.." || exit 1
 MODO="simulador"
@@ -28,8 +28,8 @@ if [ "$MODO" = "simulador" ]; then
     -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build 2>&1 | tail -40
   exit "${PIPESTATUS[0]}"
 fi
-TEAM="${STUDIO_APPLE_TEAM:-$(grep -E '^STUDIO_APPLE_TEAM=' ../.env 2>/dev/null | cut -d= -f2- | tr -d "'\"")}"
-if [ -z "$TEAM" ]; then echo "Falta STUDIO_APPLE_TEAM no .env (o ID da equipe do Apple Developer Program)."; exit 1; fi
+TEAM="${STUDIO_APPLE_TEAM_ID:-$(grep -E '^STUDIO_APPLE_TEAM_ID=' ../.env 2>/dev/null | cut -d= -f2- | tr -d "'\"")}"
+if [ -z "$TEAM" ]; then echo "Falta STUDIO_APPLE_TEAM_ID no .env (o ID da equipe do Apple Developer Program)."; exit 1; fi
 xcodebuild -project StudioLibre.xcodeproj -scheme StudioLibre -configuration Release \
   -destination 'generic/platform=iOS' -derivedDataPath build DEVELOPMENT_TEAM="$TEAM" -allowProvisioningUpdates build 2>&1 | tail -40
 exit "${PIPESTATUS[0]}"

@@ -49,7 +49,7 @@ confere("rodapé de direitos reservados", "Todos os direitos reservados" in todo
 confere("sem comando de terminal nas telas", not re.search(r"studio update|pbcopy|\.env\b|STUDIO_", fontes["Telas.swift"]))
 confere("projeto: entitlements do Saúde", "com.apple.developer.healthkit" in yml and "background-delivery" in yml)
 confere("projeto: texto de uso do Saúde", "NSHealthShareUsageDescription" in yml)
-confere("script de construção", sh.startswith("#!/bin/bash") and "xcodegen" in sh and "xcodebuild" in sh and "STUDIO_APPLE_TEAM" in sh)
+confere("script de construção", sh.startswith("#!/bin/bash") and "xcodegen" in sh and "xcodebuild" in sh and "STUDIO_APPLE_TEAM_ID" in sh)
 r = subprocess.run(["bash", "-n", str(RAIZ / "scripts" / "construir_app_iphone.sh")], capture_output=True, text=True)
 confere("sintaxe do script", r.returncode == 0, r.stderr)
 
