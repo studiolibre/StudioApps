@@ -108,7 +108,7 @@ def _documento(titulo: str, corpo: str, nonce: str, atual: str = "/ajuda") -> by
     painel = design.com_abas(TABS, atual, corpo)
     return (f'<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
             f'<meta name="robots" content="noindex,nofollow"><title>{e(titulo)}</title>{nuvem.ICONE}<style nonce="{nonce}">{design.CSS}</style></head><body><div id="topo" tabindex="-1" role="group" aria-label="Início da página"></div>'
-            f'<a class="pular" href="#principal">Pular para o conteúdo</a>{nuvem.cabecalho("Account", nav)}<main id="principal">{painel}</main>{design.rodape(servico="account")}{design.script()}</body></html>').encode("utf-8")
+            f'<a class="pular" href="#principal">Pular para o conteúdo</a>{nuvem.cabecalho("Account", nav)}<main id="principal">{design.agrupar_formularios(painel)}</main>{design.rodape(servico="account")}{design.script()}</body></html>').encode("utf-8")
 
 
 def _passos_hae(url: str) -> str:

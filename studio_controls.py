@@ -1021,7 +1021,7 @@ def pagina(titulo: str, corpo: str, sess: dict = None, atual: str = "", nonce: s
     return (f'<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
             f'<meta name="robots" content="noindex,nofollow"><title>{e(titulo)} - Controls</title>{nuvem.ICONE}<style>{CSS}</style></head><body><!--email_off-->'
             f'<div id="topo" tabindex="-1" role="group" aria-label="Início da página"></div><a class="pular" href="#principal">Pular para o conteúdo</a>{nuvem.cabecalho("Controls", nav, sair_html=sair, ajustes_html=ajustes_html)}'
-            f'<main id="principal">{corpo}</main>{rodape}{js}<!--/email_off--></body></html>').encode("utf-8")
+            f'<main id="principal">{design.agrupar_formularios(corpo)}</main>{rodape}{js}<!--/email_off--></body></html>').encode("utf-8")
 
 
 def pg_entrar(erro: str = "") -> bytes:

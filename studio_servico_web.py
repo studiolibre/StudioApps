@@ -185,7 +185,7 @@ def pagina(cfg: Config, titulo: str, corpo: str, sess: dict = None, rota: str = 
             f'<meta name="robots" content="noindex,nofollow"><title>{e(titulo)} - Studio {e(cfg.nome)}</title>{nuvem.ICONE}<style>{nuvem.CSS}{cfg.css}</style></head>'
             f'<body{(" data-csrf=" + chr(34) + e(sess["csrf"]) + chr(34)) if sess else ""}>'
             f'{design.topo()}<a class="pular" href="#principal">Pular para o conteúdo</a>{nuvem.cabecalho("Studio " + cfg.nome, nav, sair_html=sair, ajustes_html=ajustes_html, busca_html=busca_html)}'
-            f'<main id="principal">{conteudo}</main>{nota_html}{design.rodape((f'<p class="aviso-rodape">{e(cfg.aviso_rodape)}</p>' if (sess and cfg.aviso_rodape) else ""), servico=cfg.chave)}{js}</body></html>').encode("utf-8")
+            f'<main id="principal">{design.agrupar_formularios(conteudo)}</main>{nota_html}{design.rodape((f'<p class="aviso-rodape">{e(cfg.aviso_rodape)}</p>' if (sess and cfg.aviso_rodape) else ""), servico=cfg.chave)}{js}</body></html>').encode("utf-8")
 
 
 def pg_entrar(cfg: Config, erro: str = "") -> bytes:
