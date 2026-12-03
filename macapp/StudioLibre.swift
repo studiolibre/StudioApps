@@ -6,7 +6,7 @@ import Foundation
 import UserNotifications
 import WebKit
 
-let pastaStudio: String = ProcessInfo.processInfo.environment["STUDIO_DIR"] ?? (NSHomeDirectory() + "/StudioApps")
+let pastaStudio: String = ProcessInfo.processInfo.environment["STUDIO_DIR"] ?? (NSHomeDirectory() + "/StudioPublic")
 
 func tirarCodigos(_ texto: String) -> String {
     return texto.replacingOccurrences(of: "\u{1B}\\[[0-9;?]*[A-Za-z]", with: "", options: .regularExpression)

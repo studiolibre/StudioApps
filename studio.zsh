@@ -1,9 +1,9 @@
 # Comando unificado do ecossistema StudioLibre (zsh). Carregado pelo ~/.zshrc com:
-#     source ~/StudioApps/studio.zsh
-# Pasta do projeto: STUDIO_DIR (padrão ~/StudioApps). Digite "studio" sem nada para ver todos os comandos.
+#     source ~/StudioPublic/studio.zsh
+# Pasta do projeto: STUDIO_DIR (padrão ~/StudioPublic). Digite "studio" sem nada para ver todos os comandos.
 
-if [ -z "${STUDIO_DIR:-}" ]; then   # pasta do projeto: STUDIO_DIR, senão ~/StudioApps
-  STUDIO_DIR="$HOME/StudioApps"
+if [ -z "${STUDIO_DIR:-}" ]; then   # pasta do projeto: STUDIO_DIR, senão ~/StudioPublic
+  STUDIO_DIR="$HOME/StudioPublic"
 fi
 
 # Migração única: o ~/.zshrc antigo carrega heimdall.zsh; troca para studio.zsh (com cópia de segurança do .zshrc).

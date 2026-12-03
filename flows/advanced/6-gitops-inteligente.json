@@ -432,7 +432,7 @@
     0
    ],
    "parameters": {
-    "jsCode": "const c = $('Consolidar').first().json;\nreturn c.arquivos.map(a => ({ json: {\n  url: 'https://api.github.com/repos/' + c.repo + '/contents/' + a.path.split('/').map(encodeURIComponent).join('/'),\n  mensagem: 'refactor(auto): ' + a.path + ' (StudioApps)',\n  conteudo: Buffer.from(a.novo, 'utf8').toString('base64'),\n  sha: a.shaBlob,\n  branch: c.branch,\n} }));"
+    "jsCode": "const c = $('Consolidar').first().json;\nreturn c.arquivos.map(a => ({ json: {\n  url: 'https://api.github.com/repos/' + c.repo + '/contents/' + a.path.split('/').map(encodeURIComponent).join('/'),\n  mensagem: 'refactor(auto): ' + a.path + ' (StudioPublic)',\n  conteudo: Buffer.from(a.novo, 'utf8').toString('base64'),\n  sha: a.shaBlob,\n  branch: c.branch,\n} }));"
    }
   },
   {

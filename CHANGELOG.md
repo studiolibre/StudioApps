@@ -2,6 +2,10 @@
 
 Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recurso novo ganha um bloco "## AAAA-MM-DD - título" com itens iniciados por hífen, acima dos anteriores. As páginas do site são geradas deste arquivo.
 
+## 2026-12-03
+
+- Repositório e pasta padrão do projeto passam a se chamar StudioPublic (antes StudioApps). O comando `studio`, o app do Mac e as ferramentas procuram a pasta ~/StudioPublic; STUDIO_DIR continua valendo para outro local.
+
 ## 2026-12-02
 
 - Todas as telas: formulários com campos, inclusive filtros e formulários de lista, passam a ser grupos com legenda, anunciados pelo leitor de tela, e o foco volta ao formulário depois de enviar.

@@ -1,4 +1,4 @@
-# Regras do repositório StudioApps (público)
+# Regras do repositório StudioPublic (público)
 
 - Este repositório é público e leva só código, testes de código e o que já foi entregue. Regras de negócio, de design e de UX, planos, backlog, decisões estratégicas, nomes não aprovados e documentação técnica detalhada ficam em studiolibre/StudioPrivate (privado), nunca aqui (nem em commit, CHANGELOG, README, comentário ou site). Mensagem de commit descreve a mudança técnica, nunca a ideia de produto.
 - Antes de qualquer demanda, leia `../StudioPrivate/CLAUDE.md` (regras completas, inclusive o Studio Design) e `../StudioPrivate/guides/contexto_projeto.txt`. As skills do time ficam em `../StudioPrivate/.claude/skills/`; para usá-las aqui, crie o atalho `.claude` apontando para essa pasta (ele é ignorado pelo git).

@@ -1,4 +1,4 @@
-# StudioApps
+# StudioPublic
 
 Código dos aplicativos StudioLibre. A documentação, as regras de interface e os planos ficam fora deste repositório.
 
