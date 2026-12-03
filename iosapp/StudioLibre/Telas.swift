@@ -186,6 +186,10 @@ struct LoginView: View {
                     .textContentType(.oneTimeCode)
                     .keyboardType(.numberPad)
                     .focused($foco, equals: .codigo)
+                Button("Colar o código da área de transferência") {
+                    let colado = (UIPasteboard.general.string ?? "").filter { $0.isNumber }
+                    if colado.count == 6 { codigo = colado; anunciar("Código colado.") } else { anunciar("A área de transferência não tem um código de seis dígitos.") }
+                }
                 Button(entrando ? "Entrando, aguarde" : "Entrar") { Task { await entrar() } }
                     .disabled(!pronto)
             }

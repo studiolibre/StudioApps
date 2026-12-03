@@ -49,7 +49,7 @@ def carregar_env() -> None:
             continue
         chave, valor = linha.split("=", 1)
         chave, valor = chave.strip(), valor.strip()
-        if not (chave.startswith("STUDIO_SAUDE_PAINEL_") or chave in ("STUDIO_DB_DIR", "STUDIO_APP_API")):
+        if not (chave.startswith("STUDIO_SAUDE_PAINEL_") or chave in ("STUDIO_DB_DIR", "STUDIO_APP_API", "STUDIO_APPLE_TEAM_ID")):
             continue
         if len(valor) >= 2 and valor[0] == valor[-1] and valor[0] in "'\"":
             valor = valor[1:-1]
@@ -726,6 +726,15 @@ class Painel(nuvem.ManipuladorBase):
         q["_base"] = [("https" if self._https() else "http") + "://" + (bruto if re.fullmatch(r"[A-Za-z0-9.-]+(:\d{1,5})?", bruto) else host)]
         if rota == "/saude":
             self._enviar(200, b"ok", "text/plain; charset=utf-8")
+            return
+        if rota == "/.well-known/apple-app-site-association":
+            # Liga o app do iPhone a este endereço: o iPhone oferece senha e código do autenticador salvos no app Senhas.
+            equipe = os.environ.get("STUDIO_APPLE_TEAM_ID", "").strip()
+            if not re.fullmatch(r"[A-Z0-9]{10}", equipe):
+                self._enviar(404, b"nao encontrado", "text/plain; charset=utf-8")
+                return
+            corpo = json.dumps({"webcredentials": {"apps": [equipe + ".io.studiolibre.studio"]}}).encode("utf-8")
+            self._enviar(200, corpo, "application/json")
             return
         if rota.startswith("/api/app/v1"):
             self._api_app(rota, q)

@@ -126,6 +126,11 @@ st, j = pedir("/api/app/v1/conta", novo_tok)
 confere("o token da entrada funciona nas telas", st == 200 and j["papel"] == "dono", (st, j))
 st, j = pedir("/api/app/v1/sair", novo_tok, metodo="POST")
 confere("sair revoga o token no servidor", st == 200 and api.validar(novo_tok) is None, (st, j))
+os.environ["STUDIO_APPLE_TEAM_ID"] = "ABCDE12345"
+req = urllib.request.Request(BASE + "/.well-known/apple-app-site-association")
+with urllib.request.urlopen(req, timeout=30) as r:
+    aasa = json.loads(r.read().decode("utf-8"))
+confere("associa o app ao endereço para o preenchimento de senha e código", aasa["webcredentials"]["apps"] == ["ABCDE12345.io.studiolibre.studio"], aasa)
 confere("revogar remove o acesso", api.revogar(api._hash(tok2)[:12]) == 1 and api.validar(tok2) is None)
 st, j = pedir("/api/app/v1/hoje", tok2)
 confere("token revogado: 401", st == 401, (st, j))

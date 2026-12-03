@@ -4,6 +4,7 @@ Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recur
 
 ## 2026-12-03
 
+- App do iPhone: a tela de entrada passa a oferecer a senha e o código do autenticador salvos no app Senhas, e ganha o botão para colar o código da área de transferência.
 - App do iPhone: entrada com a mesma senha e o mesmo código de seis dígitos do autenticador usados no navegador, sem copiar token; o aparelho recebe um acesso próprio, que é revogado ao sair da Conta.
 - App do iPhone: as seções agora são abas no topo de cada tela (Resumo, Medidas e Acompanhamento, com subabas no topo), como no painel; o menu Conta mostra quem está conectado e os serviços liberados e permite sair do aparelho com confirmação; Ajustes ganha subabas (Acesso, Dados, Avisos e Ajuda).
 - App do iPhone: o token pode ser colado ou digitado, e a colagem aceita o texto com "Bearer", aspas ou quebra de linha.
