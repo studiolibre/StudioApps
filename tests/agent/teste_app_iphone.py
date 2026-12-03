@@ -81,5 +81,7 @@ confere("entrada por senha e código do autenticador, sem colar token", "LoginVi
 confere("sem sessão, o app mostra a entrada", "temTokenPainel { abas }" in fontes["Telas.swift"].replace("\n", " "))
 confere("domínio associado para preencher senha e código", "webcredentials:health.studiolibre.io" in yml)
 confere("entrada pela aprovação no autenticador (Access)", "ASWebAuthenticationSession" in todo and "/app/entrar" in todo and "/api/app/v1/trocar" in todo and "studiolibre" in todo)
+confere("subabas sem rótulo improvisado de posição (só nome e traço de selecionado)", not re.search(r"aba \\\(", todo) and "isSelected" in fontes["Telas.swift"])
+confere("envio automático não fala nem avisa na tela (só o manual)", "origem == .manual" in fontes["Envio.swift"] and fontes["Envio.swift"].count("origem == .manual") >= 2)
 print("falhas:", falhas)
 sys.exit(1 if falhas else 0)

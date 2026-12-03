@@ -22,7 +22,7 @@ struct RaizView: View {
     }
 }
 
-/// Barra de subabas no topo: botões em uma faixa rolável. O leitor de tela ouve o nome, a posição e qual está selecionada.
+/// Barra de subabas no topo: botões em uma faixa rolável. O leitor de tela ouve só o nome e "selecionado" (traço padrão do sistema).
 struct SubabasView<Conteudo: View>: View {
     let titulos: [String]
     @Binding var atual: Int
@@ -49,7 +49,6 @@ struct SubabasView<Conteudo: View>: View {
                                     .clipShape(Capsule())
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel("\(titulos[i]), aba \(i + 1) de \(titulos.count)")
                             .accessibilityAddTraits(i == atual ? [.isSelected] : [])
                         }
                     }

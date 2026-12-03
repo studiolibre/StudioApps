@@ -43,9 +43,12 @@ enum Envio {
             }
             await MainActor.run {
                 estado.ultimoEnvio = Date()
-                estado.mensagem = "Dados enviados."
                 estado.enviando = false
-                UIAccessibility.post(notification: .announcement, argument: "Dados enviados.")
+                // Só o envio que o usuário pediu fala e mostra aviso; o automático (ao abrir o app, em segundo plano) é silencioso.
+                if origem == .manual {
+                    estado.mensagem = "Dados enviados."
+                    UIAccessibility.post(notification: .announcement, argument: "Dados enviados.")
+                }
             }
             if await estado.avisos { await Avisos.agendarParado() }
         } catch {
@@ -54,7 +57,7 @@ enum Envio {
                 estado.erro = texto
                 estado.mensagem = nil
                 estado.enviando = false
-                UIAccessibility.post(notification: .announcement, argument: texto)
+                if origem == .manual { UIAccessibility.post(notification: .announcement, argument: texto) }
             }
             if origem == .automatica, await estado.avisos { await Avisos.falhou() }
         }
