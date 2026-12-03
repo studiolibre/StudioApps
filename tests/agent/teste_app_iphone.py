@@ -84,5 +84,6 @@ confere("entrada pela aprovação no autenticador (Access)", "ASWebAuthenticatio
 confere("subabas sem rótulo improvisado de posição (só nome e traço de selecionado)", not re.search(r"aba \\\(", todo) and "UISegmentedControl" in fontes["Telas.swift"])
 confere("envio automático não fala nem avisa na tela (só o manual)", "origem == .manual" in fontes["Envio.swift"] and fontes["Envio.swift"].count("origem == .manual") >= 2)
 confere("relatório: uma linha por item, sem título repetido, e seletor sem texto cortado", 'separatedBy: "\\n")' in fontes["Relatorios.swift"] and "Section(titulo)" not in fontes["Relatorios.swift"] and "apportionsSegmentWidthsByContent" in fontes["Telas.swift"])
+confere("Ajuda mostra a versão e a compilação", "CFBundleVersion" in fontes["Ajustes.swift"])
 print("falhas:", falhas)
 sys.exit(1 if falhas else 0)

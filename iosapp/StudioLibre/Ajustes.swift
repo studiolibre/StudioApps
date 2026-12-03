@@ -248,6 +248,11 @@ struct AjudaView: View {
                 Text("O app lê os dados do app Saúde deste aparelho e os envia ao seu StudioLibre. A leitura é só de consulta: nada é gravado no app Saúde.")
                 Text("Para tirar o acesso, remova o token ou retire a permissão em Ajustes do iPhone, Saúde, Acesso a Dados e Aparelhos.")
             }
+            Section("Versão") {
+                let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
+                let c = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
+                Text("Versão \(v), compilação \(c)")
+            }
             Section {
                 Text("© \(Calendar.current.component(.year, from: Date())) StudioLibre. Todos os direitos reservados.").font(.footnote)
             }
