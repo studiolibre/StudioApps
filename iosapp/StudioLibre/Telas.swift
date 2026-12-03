@@ -22,7 +22,7 @@ struct RaizView: View {
     }
 }
 
-/// Barra de subabas no topo: botões em uma faixa rolável. O leitor de tela ouve só o nome e "selecionado" (traço padrão do sistema).
+/// Subabas no topo, no seletor segmentado do sistema (a leitura de nome, seleção e posição é do próprio iOS).
 struct SubabasView<Conteudo: View>: View {
     let titulos: [String]
     @Binding var atual: Int
@@ -37,25 +37,13 @@ struct SubabasView<Conteudo: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             if titulos.count > 1 {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(titulos.indices, id: \.self) { i in
-                            Button { atual = i } label: {
-                                Text(titulos[i])
-                                    .fontWeight(i == atual ? .bold : .regular)
-                                    .padding(.horizontal, 14)
-                                    .padding(.vertical, 8)
-                                    .background(i == atual ? Color.accentColor.opacity(0.2) : Color.clear)
-                                    .clipShape(Capsule())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(i == atual ? [.isSelected] : [])
-                        }
-                    }
-                    .padding(.horizontal)
-                    .padding(.vertical, 6)
+                // Seletor segmentado do sistema: o VoiceOver já lê nome, "selecionado" e a posição por conta própria.
+                Picker("Seção", selection: $atual) {
+                    ForEach(titulos.indices, id: \.self) { i in Text(titulos[i]).tag(i) }
                 }
-                Divider()
+                .pickerStyle(.segmented)
+                .padding(.horizontal)
+                .padding(.vertical, 8)
             }
             conteudo(atual)
         }

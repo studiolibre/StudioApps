@@ -71,7 +71,7 @@ confere("relatórios do painel em telas nativas (Medidas e Alertas)", "Painel.me
 confere("token do painel no Keychain, separado do de envio", "contaPainel" in todo and "Bearer" in todo and "Remover token" in fontes["Ajustes.swift"])
 confere("no máximo 5 abas e uma palavra em cada", len(re.findall(r"\.tabItem", fontes["Telas.swift"])) <= 5 and all(" " not in x for x in re.findall(r'tabItem \{ Label\("([^"]+)"', fontes["Telas.swift"])))
 
-confere("subabas no topo de cada aba", "SubabasView" in fontes["Telas.swift"] and "GrupoView" in fontes["Telas.swift"] and "isSelected" in fontes["Telas.swift"])
+confere("subabas no topo de cada aba", "SubabasView" in fontes["Telas.swift"] and "GrupoView" in fontes["Telas.swift"] and ".segmented" in fontes["Telas.swift"])
 confere("menu Conta à esquerda e Ajustes à direita", "BotaoConta" in fontes["Telas.swift"] and "navigationBarLeading" in fontes["Telas.swift"] and "/api/app/v1/conta" in todo)
 confere("Sair da conta pede confirmação", "Sair deste aparelho" in fontes["Telas.swift"] and "confirmationDialog" in fontes["Telas.swift"])
 confere("Ajustes com subabas e Ajuda por último", '["Acesso", "Dados", "Avisos", "Ajuda"]' in fontes["Ajustes.swift"])
@@ -81,7 +81,7 @@ confere("entrada por senha e código do autenticador, sem colar token", "LoginVi
 confere("sem sessão, o app mostra a entrada", "temTokenPainel { abas }" in fontes["Telas.swift"].replace("\n", " "))
 confere("domínio associado para preencher senha e código", "webcredentials:health.studiolibre.io" in yml)
 confere("entrada pela aprovação no autenticador (Access)", "ASWebAuthenticationSession" in todo and "/app/entrar" in todo and "/api/app/v1/trocar" in todo and "studiolibre" in todo)
-confere("subabas sem rótulo improvisado de posição (só nome e traço de selecionado)", not re.search(r"aba \\\(", todo) and "isSelected" in fontes["Telas.swift"])
+confere("subabas sem rótulo improvisado de posição (só nome e traço de selecionado)", not re.search(r"aba \\\(", todo) and ".segmented" in fontes["Telas.swift"])
 confere("envio automático não fala nem avisa na tela (só o manual)", "origem == .manual" in fontes["Envio.swift"] and fontes["Envio.swift"].count("origem == .manual") >= 2)
 print("falhas:", falhas)
 sys.exit(1 if falhas else 0)
