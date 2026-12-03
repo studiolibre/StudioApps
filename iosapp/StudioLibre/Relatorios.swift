@@ -22,7 +22,8 @@ struct RelatorioView: View {
                         Text(p)
                             .fontWeight(i == 0 ? .semibold : .regular)
                             .textSelection(.enabled)
-                            .padding(.vertical, 2)
+                            .padding(.vertical, 4)
+                            .listRowSeparator(.hidden)
                     }
                 }
                 Text("O StudioLibre não substitui um profissional de saúde.").font(.footnote)

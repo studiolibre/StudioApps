@@ -38,15 +38,43 @@ struct SubabasView<Conteudo: View>: View {
         VStack(spacing: 0) {
             if titulos.count > 1 {
                 // Seletor segmentado do sistema: o VoiceOver já lê nome, "selecionado" e a posição por conta própria.
-                Picker("Seção", selection: $atual) {
-                    ForEach(titulos.indices, id: \.self) { i in Text(titulos[i]).tag(i) }
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal)
-                .padding(.vertical, 8)
+                SeletorSegmentado(titulos: titulos, atual: $atual)
+                    .padding(.horizontal)
+                    .padding(.vertical, 8)
             }
             conteudo(atual)
         }
+    }
+}
+
+/// Seletor segmentado nativo (UISegmentedControl): o VoiceOver lê nome, seleção e posição por conta própria. Cada segmento ganha a largura
+/// que o texto pede, então um nome longo como "Recuperação" aparece inteiro, sem reticências.
+struct SeletorSegmentado: UIViewRepresentable {
+    let titulos: [String]
+    @Binding var atual: Int
+
+    func makeUIView(context: Context) -> UISegmentedControl {
+        let c = UISegmentedControl(items: titulos)
+        c.apportionsSegmentWidthsByContent = true
+        c.setTitleTextAttributes([.font: UIFont.preferredFont(forTextStyle: .subheadline)], for: .normal)
+        c.setTitleTextAttributes([.font: UIFont.preferredFont(forTextStyle: .subheadline)], for: .selected)
+        c.addTarget(context.coordinator, action: #selector(Coordinator.mudou(_:)), for: .valueChanged)
+        c.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        c.selectedSegmentIndex = atual
+        return c
+    }
+
+    func updateUIView(_ c: UISegmentedControl, context: Context) {
+        context.coordinator.pai = self
+        if c.selectedSegmentIndex != atual { c.selectedSegmentIndex = atual }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    final class Coordinator: NSObject {
+        var pai: SeletorSegmentado
+        init(_ pai: SeletorSegmentado) { self.pai = pai }
+        @objc func mudou(_ c: UISegmentedControl) { pai.atual = c.selectedSegmentIndex }
     }
 }
 
