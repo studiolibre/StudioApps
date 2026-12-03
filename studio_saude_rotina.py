@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Rotina de saúde por pessoa: o que roda depois de cada coleta e o resumo diário.
 
-O dono tem o resumo das 5h50 também no fluxo do n8n (com texto redigido pelo modelo). Aqui roda o mesmo para os convidados, e vale para o dono quando
+O dono tem o resumo das 7h também no fluxo do n8n (com texto redigido pelo modelo). Aqui roda o mesmo para os convidados, e vale para o dono quando
 o fluxo não existe: o resumo é montado por regras a partir do que já está no banco da pessoa, comparando com o normal dela, e nunca é diagnóstico.
 Tudo roda dentro de `banco.da_pessoa(pessoa)` e `pessoas.definir(pessoa)`: cada pessoa usa só os dados dela.
 """
@@ -18,7 +18,14 @@ import studio_notificar as notificar
 import studio_pessoas as pessoas
 import studio_saude as saude
 
-HORA_RESUMO = (5, 50)
+def _hora_resumo() -> tuple:
+    """Hora do resumo diário (padrão 7h, igual à do fluxo do n8n; STUDIO_SAUDE_RESUMO_HORA=HH:MM troca)."""
+    import os
+    try:
+        h, m = os.environ.get("STUDIO_SAUDE_RESUMO_HORA", "7:00").split(":")
+        return (max(0, min(23, int(h))), max(0, min(59, int(m))))
+    except ValueError:
+        return (7, 0)
 
 
 def apos_coleta(res: dict) -> dict:
@@ -101,9 +108,9 @@ def resumo_do_dia(hoje: str = None) -> dict:
 
 
 def rodar_convidados(agora: datetime = None) -> dict:
-    """Depois das 5h50, faz o resumo do dia de cada convidado que ainda não tem. Devolve {pessoa: resultado}."""
+    """A partir da hora do resumo (7h), faz o resumo do dia de cada convidado que ainda não tem. Devolve {pessoa: resultado}."""
     agora = agora or datetime.now()
-    if (agora.hour, agora.minute) < HORA_RESUMO:
+    if (agora.hour, agora.minute) < _hora_resumo():
         return {}
     saida = {}
     for p in pessoas.existentes(banco.DB_DIR):

@@ -1626,7 +1626,7 @@ def main() -> int:
     exames.preparar_pasta()
     threading.Thread(target=eventkit.verificar_na_partida, daemon=True).start()   # pede as permissões de Lembretes e Calendário e registra no log
     threading.Thread(target=_vigiar_documentos, daemon=True).start()
-    threading.Thread(target=_vigiar_resumos, daemon=True).start()   # resumo diário de saúde dos convidados, depois das 5h50
+    threading.Thread(target=_vigiar_resumos, daemon=True).start()   # resumo diário de saúde dos convidados, a partir das 7h
     threading.Thread(target=continuidade.vigiar, daemon=True).start()   # cópia cifrada dos bancos para o R2, só com STUDIO_CONTINUIDADE=1
     threading.Thread(target=caixa.vigiar, daemon=True).start()   # busca a caixa de correio dos celulares, só com STUDIO_CAIXA=1
     srv = ThreadingHTTPServer((HOST, PORT), Handler)

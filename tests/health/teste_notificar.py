@@ -85,11 +85,11 @@ with pes.definir(A), banco.da_pessoa(A):
     saude._garantir_banco()
     confere("sem dados recentes, não há resumo", rot.resumo_do_dia(hoje).get("motivo") == "sem dados recentes")
 manha = datetime.now().replace(hour=4, minute=0)
-confere("antes das 5h50 ninguém recebe resumo", rot.rodar_convidados(manha) == {})
+confere("antes das 7h ninguém recebe resumo", rot.rodar_convidados(manha) == {})
 import studio_pastas  # noqa: E402
 (Path(studio_pastas.people(banco._RAIZ)) / B).mkdir(parents=True, exist_ok=True)
 (Path(studio_pastas.people(banco._RAIZ)) / A).mkdir(parents=True, exist_ok=True)
-saida = rot.rodar_convidados(datetime.now().replace(hour=6, minute=0))
+saida = rot.rodar_convidados(datetime.now().replace(hour=7, minute=5))
 confere("a rotina percorre os convidados e nunca o dono", pes.DONO not in saida and B in saida, saida)
 print("Tudo certo." if not falhas else f"{falhas} falha(s).")
 sys.exit(1 if falhas else 0)

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Testa os nós de código do fluxo de saúde (flows/advanced/15-saude.json) rodando-os com Node, sem n8n:
-sinais vitais fora do normal ao mesmo tempo, resumo refeito quando o sono chega depois das 5h50, entrega no grupo certo e triagem."""
+sinais vitais fora do normal ao mesmo tempo, resumo refeito quando o sono chega depois das 7h, entrega no grupo certo e triagem."""
 import sys as _sys
 from pathlib import Path as _Path
 RAIZ = next(p for p in _Path(__file__).resolve().parents if (p / "studio_config.py").exists())
@@ -125,7 +125,7 @@ e = estado(sem_sono)
 e["saude"]["semSonoEm"] = "2026-11-14"
 confere("sem o sono ainda: espera", rodar(ATR, e)["saida"] == [], "")
 e = estado(MANHA)
-confere("resumo das 5h50 já tinha o sono (sem marca): não dispara", rodar(ATR, e)["saida"] == [], "")
+confere("resumo das 7h já tinha o sono (sem marca): não dispara", rodar(ATR, e)["saida"] == [], "")
 e = estado(MANHA)
 e["saude"]["semSonoEm"] = "2026-11-13"
 confere("marca de outro dia não dispara", rodar(ATR, e)["saida"] == [], "")
