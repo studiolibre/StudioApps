@@ -65,5 +65,7 @@ confere("leitura de glicose, pressão e temperatura", all(x in todo for x in ('"
 confere("treinos enviados no formato do Health Auto Export", "HKWorkout" in todo and '"workouts": treinos' in todo and "workoutType()" in todo)
 confere("novos tipos de dado pedem permissão ao abrir", "pedirPermissao()" in fontes["Telas.swift"] and ".task {" in fontes["Telas.swift"])
 
+confere("TestFlight: chave de API opcional para enviar com a tela bloqueada", "authenticationKeyPath" in tf and "STUDIO_ASC_KEY_ID" in tf)
+
 print("falhas:", falhas)
 sys.exit(1 if falhas else 0)
