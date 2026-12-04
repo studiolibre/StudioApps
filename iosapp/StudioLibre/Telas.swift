@@ -56,6 +56,7 @@ struct SubabasView<Conteudo: View>: View {
                 SeletorSegmentado(titulos: titulos, atual: $atual)
                     .padding(.horizontal)
                     .padding(.vertical, 8)
+                    .background(Cor.fundo)
             }
             conteudo(atual)
         }
@@ -148,24 +149,24 @@ struct ContaView: View {
     var body: some View {
         Form {
             if let erro = erro {
-                Section("Alerta") { Text(erro).foregroundColor(.red) }
+                Section("Alerta") { Text(erro).foregroundColor(Cor.erro) }.grupoStudio()
             }
             if let c = conta {
                 Section("Conectado como") {
                     Text(c.nome.isEmpty ? "Sem nome" : c.nome)
                     if !c.email.isEmpty { Text(c.email) }
                     Text(c.papel == "dono" ? "Dono" : "Convidado")
-                }
+                }.grupoStudio()
                 Section("Serviços do StudioLibre") {
                     ForEach(c.servicos, id: \.chave) { s in
                         LabeledContent(s.nome, value: s.chave == "saude" ? "Neste app" : "Na web")
                     }
-                }
+                }.grupoStudio()
             } else if erro == nil {
                 Text("Carregando.")
             }
             Section {
-                Button("Sair deste aparelho", role: .destructive) { confirmarSaida = true }
+                Button("Sair deste aparelho", role: .destructive) { confirmarSaida = true }.botaoStudio(.destrutivo)
                     .confirmationDialog("Sair deste aparelho? A coleta de dados e os relatórios param até você entrar de novo.",
                                         isPresented: $confirmarSaida, titleVisibility: .visible) {
                         Button("Sair", role: .destructive) {
@@ -180,8 +181,8 @@ struct ContaView: View {
                         }
                         Button("Cancelar", role: .cancel) {}
                     }
-            }
-        }
+            }.grupoStudio()
+        }.temaStudio()
         .navigationTitle("Conta")
         .task {
             do { conta = try await Painel.conta(); erro = nil } catch {
@@ -207,9 +208,9 @@ struct LoginView: View {
     var body: some View {
         Form {
             Section("Entrar no StudioLibre") {
-                Button(entrando ? "Entrando, aguarde" : "Entrar com o autenticador") { Task { await entrarPeloAutenticador() } }
+                Button(entrando ? "Entrando, aguarde" : "Entrar com o autenticador") { Task { await entrarPeloAutenticador() } }.botaoStudio(.principal)
                     .disabled(entrando)
-            }
+            }.grupoStudio()
             Section("Ou entrar com senha e código") {
                 SecureField("Senha", text: $senha)
                     .textContentType(.password)
@@ -223,15 +224,15 @@ struct LoginView: View {
                 Button("Colar o código da área de transferência") {
                     let colado = (UIPasteboard.general.string ?? "").filter { $0.isNumber }
                     if colado.count == 6 { codigo = colado; anunciar("Código colado.") } else { anunciar("A área de transferência não tem um código de seis dígitos.") }
-                }
-                Button(entrando ? "Entrando, aguarde" : "Entrar") { Task { await entrar() } }
+                }.botaoStudio(.secundario)
+                Button(entrando ? "Entrando, aguarde" : "Entrar") { Task { await entrar() } }.botaoStudio(.principal)
                     .disabled(!pronto)
-            }
+            }.grupoStudio()
             if let erro = erro {
-                Section("Alerta") { Text(erro).foregroundColor(.red) }
+                Section("Alerta") { Text(erro).foregroundColor(Cor.erro) }.grupoStudio()
             }
             Text("Com o autenticador, o app abre a página de entrada, mostra um número de dois dígitos e você o digita no aviso do autenticador. A senha e o código de seis dígitos são os mesmos do navegador.").font(.footnote)
-        }
+        }.temaStudio()
         .navigationTitle("Entrar")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .navigationBarTrailing) { BotaoAjustes() } }

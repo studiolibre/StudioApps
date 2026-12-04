@@ -36,15 +36,15 @@ struct DadosView: View {
                     Text("Nenhuma coleta feita ainda.")
                 }
                 if !estado.conectado { Text("Entre na sua conta, pelo menu Conta, para começar a coletar.") }
-            }
+            }.grupoStudio()
             if let erro = estado.erro {
-                Section("Alerta") { Text(erro).foregroundColor(.red) }
+                Section("Alerta") { Text(erro).foregroundColor(Cor.erro) }.grupoStudio()
             }
-            if let mensagem = estado.mensagem { Section { Text(mensagem) } }
+            if let mensagem = estado.mensagem { Section { Text(mensagem) }.grupoStudio() }
             Section("Coleta") {
                 Button(estado.enviando ? "Coletando, aguarde" : "Coletar agora") {
                     Task { await Envio.sincronizar(origem: .manual) }
-                }
+                }.botaoStudio(.principal)
                 .disabled(estado.enviando || !estado.conectado)
                 Button(estado.permissaoPedida ? "Rever permissões do app Saúde" : "Permitir leitura dos dados") {
                     Task {
@@ -57,7 +57,7 @@ struct DadosView: View {
                             aviso = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
                         }
                     }
-                }
+                }.botaoStudio(.secundario)
                 Toggle("Coletar automaticamente em segundo plano", isOn: Binding(
                     get: { estado.envioAutomatico },
                     set: { ligar in
@@ -65,17 +65,17 @@ struct DadosView: View {
                         if ligar { Saude.compartilhado.iniciarObservadores() } else { Saude.compartilhado.pararObservadores() }
                     }))
                     .disabled(!estado.conectado || !estado.permissaoPedida)
-            }
-            if let aviso = aviso { Section("Alerta") { Text(aviso).foregroundColor(.red) } }
+            }.grupoStudio()
+            if let aviso = aviso { Section("Alerta") { Text(aviso).foregroundColor(Cor.erro) }.grupoStudio() }
             Section("Hoje neste aparelho") {
                 if linhas.isEmpty {
                     Text("Sem dados para mostrar. Permita a leitura do app Saúde e use o relógio ou o iPhone por algumas horas.")
                 } else {
                     ForEach(linhas, id: \.0) { rotulo, valor in LabeledContent(rotulo, value: valor) }
                 }
-            }
+            }.grupoStudio()
             Text("O StudioLibre não substitui um profissional de saúde.").font(.footnote)
-        }
+        }.temaStudio()
         // O aviso de resultado some sozinho depois de alguns segundos.
         .task(id: estado.mensagem) {
             guard estado.mensagem != nil else { return }
@@ -124,7 +124,7 @@ struct AvisosView: View {
                             }
                         }
                     }))
-            }
+            }.grupoStudio()
             Section("Coleta") {
                 Toggle("Avisar se a coleta falhar ou parar", isOn: Binding(
                     get: { estado.avisos },
@@ -147,8 +147,8 @@ struct AvisosView: View {
                         }
                     }))
                 if let aviso = aviso { Text(aviso) }
-            }
-        }
+            }.grupoStudio()
+        }.temaStudio()
     }
 
     private func dizer(_ texto: String) { aviso = texto; anunciar(texto) }
@@ -161,15 +161,15 @@ struct AjudaView: View {
                 Text("O app lê os dados do app Saúde deste aparelho e os traz para o seu Studio Health. A leitura é só de consulta: nada é gravado no app Saúde.")
                 Text("Os dados ficam na sua conta do Studio Health. Eles não são vendidos, não são compartilhados com anunciantes nem repassados a outras empresas.")
                 Text("Para parar a coleta, saia da conta no menu Conta ou retire a permissão em Ajustes do iPhone, Saúde, Acesso a Dados e Aparelhos.")
-            }
+            }.grupoStudio()
             Section("Versão") {
                 let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
                 let c = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
                 Text("Versão \(v), compilação \(c)")
-            }
+            }.grupoStudio()
             Section {
                 Text("© \(Calendar.current.component(.year, from: Date())) StudioLibre. Todos os direitos reservados.").font(.footnote)
-            }
-        }
+            }.grupoStudio()
+        }.temaStudio()
     }
 }

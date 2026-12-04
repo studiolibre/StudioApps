@@ -37,26 +37,26 @@ struct DocumentosView: View {
             if aConferir > 0 {
                 Section("Conferir") {
                     NavigationLink("\(aConferir) documento(s) para conferir") { ConferirView() }
-                }
+                }.grupoStudio()
             }
             Section("Adicionar documento") {
                 if VNDocumentCameraViewController.isSupported {
-                    Button("Digitalizar com a câmera") { camera = true }.disabled(enviando)
+                    Button("Digitalizar com a câmera") { camera = true }.botaoStudio(.principal).disabled(enviando)
                 }
-                Button("Escolher um arquivo") { arquivo = true }.disabled(enviando)
+                Button("Escolher um arquivo") { arquivo = true }.botaoStudio(.secundario).disabled(enviando)
                 if enviando { Text("Adicionando, aguarde.") }
                 if let aviso = aviso { Text(aviso) }
-                if let erro = erro { Text(erro).foregroundColor(.red) }
-            }
+                if let erro = erro { Text(erro).foregroundColor(Cor.erro) }
+            }.grupoStudio()
             Section("Recebidos") {
                 if recebidos.isEmpty {
                     Text("Nenhum documento recebido ainda. Adicione um exame, uma receita ou um encaminhamento; o StudioLibre lê o documento e avisa quando houver o que conferir.")
                 } else {
                     ForEach(Array(recebidos.enumerated()), id: \.offset) { _, linha in Text(linha) }
                 }
-            }
+            }.grupoStudio()
             Text("O StudioLibre não substitui um profissional de saúde.").font(.footnote)
-        }
+        }.temaStudio()
         .task { await recarregar() }
         .refreshable { await recarregar() }
         .fullScreenCover(isPresented: $camera) {
@@ -152,7 +152,7 @@ struct ConferirView: View {
     var body: some View {
         List {
             if let aviso = aviso { Text(aviso) }
-            if let erro = erro { Text(erro).foregroundColor(.red) }
+            if let erro = erro { Text(erro).foregroundColor(Cor.erro) }
             if carregou && docs.isEmpty {
                 Text("Nenhum documento aguarda conferência. Quando um documento for lido, ele aparece aqui para você conferir antes de entrar nos seus registros.")
             }
@@ -169,12 +169,12 @@ struct ConferirView: View {
             if !descartados.isEmpty {
                 Section("Descartados") {
                     ForEach(descartados) { d in
-                        Button("Reabrir \(d.tipo)" + (d.dia.isEmpty ? "" : " de \(d.dia)")) { Task { await reabrir(d.id) } }
+                        Button("Reabrir \(d.tipo)" + (d.dia.isEmpty ? "" : " de \(d.dia)")) { Task { await reabrir(d.id) } }.botaoStudio(.secundario)
                     }
-                }
+                }.grupoStudio()
             }
             Text("O StudioLibre não substitui um profissional de saúde.").font(.footnote)
-        }
+        }.temaStudio()
         .navigationTitle("Conferir")
         .navigationBarTitleDisplayMode(.inline)
         .task { await recarregar() }
@@ -225,13 +225,13 @@ struct ConferirDocumento: View {
             }
             TextField("Itens a deixar de fora (números separados por vírgula)", text: $sem)
                 .keyboardType(.numbersAndPunctuation)
-            Button("Guardar nos meus registros") { Task { await decidir("confirmar") } }.disabled(ocupado)
-            Button("Descartar o documento", role: .destructive) { confirmarDescarte = true }.disabled(ocupado)
+            Button("Guardar nos meus registros") { Task { await decidir("confirmar") } }.botaoStudio(.principal).disabled(ocupado)
+            Button("Descartar o documento", role: .destructive) { confirmarDescarte = true }.botaoStudio(.destrutivo).disabled(ocupado)
                 .confirmationDialog("Descartar este documento? Os dados lidos dele não serão guardados, mas você pode reabri-lo depois em Descartados.", isPresented: $confirmarDescarte, titleVisibility: .visible) {
                     Button("Descartar", role: .destructive) { Task { await decidir("descartar") } }
                     Button("Cancelar", role: .cancel) {}
                 }
-        }
+        }.grupoStudio()
     }
 
     private func decidir(_ acao: String) async {

@@ -7,7 +7,7 @@ struct StudioApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RaizView().environmentObject(estado)
+            RaizView().environmentObject(estado).tint(Cor.acento)
         }
     }
 }

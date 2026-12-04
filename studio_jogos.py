@@ -235,6 +235,7 @@ main h1{line-height:1.25;margin-top:1rem}h2{line-height:1.3;margin:1.6rem 0 .3re
 #jogo button{margin:.3rem .3rem .3rem 0;padding:.6rem 1rem;font-size:1em}
 #historico{padding-left:1.4rem}#quadro{list-style:none;padding:0}
 """
+CSS += design.tom("games")  # tom do aplicativo dentro da família de cores (studiolibre_design.ACENTOS_APP)
 
 
 def nav_jogos() -> list:

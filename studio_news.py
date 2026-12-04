@@ -867,6 +867,7 @@ main h1{line-height:1.25;margin-top:1rem}h2{line-height:1.3;margin:0 0 .3rem;fon
 .so-leitor{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 .falha{color:var(--erro);font-weight:700}
 """
+CSS += design.tom("news")  # tom do aplicativo dentro da família de cores (studiolibre_design.ACENTOS_APP)
 
 
 # ----------------------------------------------------------------------------------------

@@ -120,6 +120,7 @@ button{margin:.3rem .3rem .3rem 0;padding:.5rem 1rem;font-size:1em}
 form.linha{display:inline}.sub{color:inherit;opacity:.85}
 td form.lim{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}td form.lim input{width:8rem;margin:0}td form.lim button{margin:0}
 """
+CSS += design.tom("finance")  # tom do aplicativo dentro da família de cores (studiolibre_design.ACENTOS_APP)
 
 # Abas e subabas. Cada grupo é (chave, nome da aba, [(rota, nome da subaba)]); a aba aponta para a primeira subaba. Um grupo com uma subaba só não mostra subabas.
 # Extratos ganha Contas e Patrimônio nasce quando há dados (ver `estrutura`). Rotas que não aparecem aqui ficam ligadas a uma subaba por `ALIASES`.

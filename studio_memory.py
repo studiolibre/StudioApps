@@ -450,7 +450,7 @@ CFG = web.Config(
     aliases={"/entrada": "/enviar"},
     sistema_perguntar=SISTEMA, contexto_perguntar=contexto_perguntar,
     dica_perguntar="Pergunte em português, por exemplo: qual é o vencimento do boleto de energia? o que diz a cláusula de rescisão do contrato? O modelo responde só com os documentos do seu acervo.",
-    css=CSS + hub_notas.CSS, buscar="/buscar", nota_rapida=hub_notas.PREFIXO + "/salvar", erro=dados.ErroMemory, pertence={"/documento": "/pesquisar", "/buscar": "/pesquisar", **hub_notas.PERTENCE}, arquivos=hub_notas.ARQUIVOS, script_pagina=hub_notas.script, publicas={"/nuvem/retorno": retorno_nuvem}, publicas_post={"/nuvem/trello": post_trello_publico},
+    css=CSS + hub_notas.CSS + design.tom("hub"), buscar="/buscar", nota_rapida=hub_notas.PREFIXO + "/salvar", erro=dados.ErroMemory, pertence={"/documento": "/pesquisar", "/buscar": "/pesquisar", **hub_notas.PERTENCE}, arquivos=hub_notas.ARQUIVOS, script_pagina=hub_notas.script, publicas={"/nuvem/retorno": retorno_nuvem}, publicas_post={"/nuvem/trello": post_trello_publico},
     ao_iniciar=lambda: (__import__("studio_memory_nuvem"), __import__("studio_memory_apps"), __import__("studio_conexoes").iniciar_sincronizador()))
 
 

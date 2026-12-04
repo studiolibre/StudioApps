@@ -87,6 +87,7 @@ main h1{line-height:1.25;margin-top:1rem}h2{line-height:1.3;margin:1.6rem 0 .3re
 .atras{color:var(--erro);font-weight:700}
 .botao{display:inline-block;padding:.7rem 1.2rem;border:2px solid currentColor;border-radius:.5rem;font-weight:700;text-decoration:none}
 """
+CSS += design.tom("health")  # tom do aplicativo dentro da família de cores (studiolibre_design.ACENTOS_APP)
 
 # Portal de saúde: cada aba responde a uma pergunta do usuário e agrupa o que é do mesmo assunto; a subaba nunca repete o nome da aba.
 #   Resumo          como estou, por período (hoje, dia a dia, semana, tendências); a página Hoje abre com o que pede atenção
