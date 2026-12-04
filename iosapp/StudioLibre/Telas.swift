@@ -16,7 +16,7 @@ struct RaizView: View {
                 .tabItem { Label("Resumo", systemImage: "house") }
             NavigationStack { GrupoView(titulo: "Medidas", secoes: Painel.medidas) }
                 .tabItem { Label("Medidas", systemImage: "chart.line.uptrend.xyaxis") }
-            NavigationStack { GrupoView(titulo: "Acompanhamento", secoes: Painel.acompanhamento) }
+            NavigationStack { AcompanhamentoView() }
                 .tabItem { Label("Acompanhamento", systemImage: "bell") }
             NavigationStack { ProntuarioView() }
                 .tabItem { Label("Prontuário", systemImage: "doc.text") }

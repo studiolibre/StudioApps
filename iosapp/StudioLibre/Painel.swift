@@ -22,7 +22,6 @@ enum Painel {
     /// Abas e subabas, na mesma ordem do painel web (a chave é a da API do painel). Subabas ficam no topo de cada aba.
     static let resumo: [Secao] = [("hoje", "Hoje"), ("semana", "Semana"), ("tendencias", "Tendências")]
     static let medidas: [Secao] = [("sono", "Sono"), ("recuperacao", "Recuperação"), ("atividade", "Atividade"), ("treinos", "Treinos"), ("coracao", "Coração")]
-    static let acompanhamento: [Secao] = [("alertas", "Alertas")]
     static let prontuario: [Secao] = [("exames", "Exames"), ("consultas", "Consultas"), ("receitas", "Receitas")]
 
     /// Entrada com a mesma senha e o mesmo código de seis dígitos do painel web. O servidor devolve um token de app, guardado no Keychain.

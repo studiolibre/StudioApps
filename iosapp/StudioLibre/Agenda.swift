@@ -1,0 +1,448 @@
+import SwiftUI
+import EventKit
+
+/// Sugestões de acompanhamento e agenda. Quem aceita decide: nada é criado no Calendário ou no Lembretes antes do toque em Aceitar ou Adicionar.
+
+struct SugestaoApp: Decodable, Identifiable {
+    let id: Int
+    let tipo: String
+    let titulo: String
+    let motivo: String
+    let quando: String
+    let compromisso: String
+    let destino: String
+    let pedeData: Bool
+    enum CodingKeys: String, CodingKey { case id, tipo, titulo, motivo, quando, compromisso, destino, pedeData = "pede_data" }
+}
+
+struct RespostaSugestoes: Decodable { let modo: String; let sugestoes: [SugestaoApp] }
+
+/// O que o app cria no aparelho (evento no Calendário ou lembrete no app Lembretes).
+struct ItemParaCriar: Decodable {
+    let destino: String
+    let titulo: String
+    let dia: String
+    let hora: String
+    let notas: String
+    let duracaoMin: Int
+    let alertasMinAntes: [Int]
+    enum CodingKeys: String, CodingKey { case destino, titulo, dia, hora, notas, duracaoMin = "duracao_min", alertasMinAntes = "alertas_min_antes" }
+}
+
+struct RespostaAcaoSugestao: Decodable {
+    let modo: String?
+    let texto: String?
+    let criar: ItemParaCriar?
+}
+
+struct ItemAgenda: Decodable, Identifiable {
+    let chave: String
+    let titulo: String
+    let dia: String
+    let hora: String
+    let local: String
+    let duracaoMin: Int
+    let alertasMinAntes: [Int]
+    let alertaDiasAntes: Int
+    let notas: String
+    var id: String { chave }
+    enum CodingKeys: String, CodingKey {
+        case chave, titulo, dia, hora, local, notas
+        case duracaoMin = "duracao_min", alertasMinAntes = "alertas_min_antes", alertaDiasAntes = "alerta_dias_antes"
+    }
+}
+
+struct RespostaAgenda: Decodable { let modo: String; let itens: [ItemAgenda] }
+
+extension Painel {
+    private static func chamar(_ caminho: String, corpo: [String: Any]? = nil) async throws -> Data {
+        guard let token = await Estado.compartilhado.tokenPainel else { throw ErroPainel.semToken }
+        guard let url = URL(string: Estado.enderecoPainelPadrao + "/api/app/v1/" + caminho) else { throw ErroPainel.formato }
+        var pedido = URLRequest(url: url, timeoutInterval: 30)
+        pedido.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        if let corpo = corpo {
+            pedido.httpMethod = "POST"
+            pedido.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            pedido.httpBody = try JSONSerialization.data(withJSONObject: corpo)
+        }
+        let (dados, resposta) = try await URLSession.shared.data(for: pedido)
+        let c = (resposta as? HTTPURLResponse)?.statusCode ?? 0
+        if c == 401 { throw ErroPainel.tokenRecusado }
+        if c == 400, let j = try? JSONSerialization.jsonObject(with: dados) as? [String: Any], let m = j["motivo"] as? String { throw ErroPainel.recusado(m) }
+        guard (200..<300).contains(c) else { throw ErroPainel.servidor(c) }
+        return dados
+    }
+
+    static func sugestoes() async throws -> RespostaSugestoes {
+        guard let r = try? JSONDecoder().decode(RespostaSugestoes.self, from: try await chamar("sugestoes")) else { throw ErroPainel.formato }
+        return r
+    }
+
+    /// acao: aceitar (com data e hora opcionais), concluir, recusar, adiar ou responder (com texto).
+    @discardableResult
+    static func agirSugestao(_ id: Int, acao: String, data: String = "", hora: String = "", texto: String = "") async throws -> RespostaAcaoSugestao {
+        let dados = try await chamar("sugestoes", corpo: ["id": id, "acao": acao, "data": data, "hora": hora, "texto": texto])
+        return (try? JSONDecoder().decode(RespostaAcaoSugestao.self, from: dados)) ?? RespostaAcaoSugestao(modo: nil, texto: nil, criar: nil)
+    }
+
+    static func agenda() async throws -> RespostaAgenda {
+        guard let r = try? JSONDecoder().decode(RespostaAgenda.self, from: try await chamar("agenda")) else { throw ErroPainel.formato }
+        return r
+    }
+
+    static func concluirAgenda(_ chave: String) async throws {
+        _ = try await chamar("agenda", corpo: ["chave": chave, "acao": "concluir"])
+    }
+}
+
+enum ErroAgenda: LocalizedError {
+    case semPermissao(Bool), semCalendario, dataInvalida
+    var errorDescription: String? {
+        switch self {
+        case .semPermissao(let evento):
+            return evento ? "Sem permissão para o Calendário. Libere o acesso ao Calendário para o StudioLibre nos Ajustes do iPhone e tente de novo."
+                          : "Sem permissão para o app Lembretes. Libere o acesso aos Lembretes para o StudioLibre nos Ajustes do iPhone e tente de novo."
+        case .semCalendario: return "Não foi possível criar o calendário Studio Events neste aparelho. Verifique se há uma conta de calendário ativa nos Ajustes do iPhone."
+        case .dataInvalida: return "A data do compromisso não pôde ser lida."
+        }
+    }
+}
+
+/// Cria eventos e lembretes no aparelho (EventKit), no calendário e na lista chamados Studio Events.
+@MainActor
+final class Agendador {
+    static let compartilhado = Agendador()
+    private let loja = EKEventStore()
+    private static let nome = "Studio Events"
+
+    private func permitir(evento: Bool) async throws {
+        let ok: Bool
+        if #available(iOS 17.0, *) {
+            ok = evento ? try await loja.requestFullAccessToEvents() : try await loja.requestFullAccessToReminders()
+        } else {
+            ok = try await loja.requestAccess(to: evento ? .event : .reminder)
+        }
+        if !ok { throw ErroAgenda.semPermissao(evento) }
+    }
+
+    private func calendario(_ tipo: EKEntityType) throws -> EKCalendar {
+        if let c = loja.calendars(for: tipo).first(where: { $0.title == Self.nome && $0.allowsContentModifications }) { return c }
+        let c = EKCalendar(for: tipo, eventStore: loja)
+        c.title = Self.nome
+        let fonte = (tipo == .event ? loja.defaultCalendarForNewEvents?.source : loja.defaultCalendarForNewReminders()?.source)
+            ?? loja.sources.first(where: { $0.sourceType == .local })
+        guard let origem = fonte else { throw ErroAgenda.semCalendario }
+        c.source = origem
+        do { try loja.saveCalendar(c, commit: true) } catch { throw ErroAgenda.semCalendario }
+        return c
+    }
+
+    private static func data(_ dia: String, _ hora: String) -> Date? {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = TimeZone.current
+        f.dateFormat = hora.isEmpty ? "yyyy-MM-dd" : "yyyy-MM-dd HH:mm"
+        return f.date(from: hora.isEmpty ? dia : dia + " " + hora)
+    }
+
+    /// Cria o evento (com hora: horário e duração; sem hora: dia inteiro) com os avisos indicados. Se um evento igual já existe no dia, não duplica.
+    func criarEvento(titulo: String, dia: String, hora: String, duracaoMin: Int, alertasMinAntes: [Int], notas: String, local: String = "") async throws {
+        try await permitir(evento: true)
+        guard let inicio = Self.data(dia, hora) else { throw ErroAgenda.dataInvalida }
+        let cal = try calendario(.event)
+        let fim = hora.isEmpty ? inicio : inicio.addingTimeInterval(Double(max(duracaoMin, 15)) * 60)
+        let janela = loja.predicateForEvents(withStart: inicio.addingTimeInterval(-60), end: max(fim, inicio).addingTimeInterval(86400), calendars: [cal])
+        if loja.events(matching: janela).contains(where: { $0.title == titulo && Calendar.current.isDate($0.startDate, inSameDayAs: inicio) }) { return }
+        let e = EKEvent(eventStore: loja)
+        e.calendar = cal
+        e.title = titulo
+        e.notes = notas.isEmpty ? nil : notas
+        if !local.isEmpty { e.location = local }
+        e.isAllDay = hora.isEmpty
+        e.startDate = inicio
+        e.endDate = fim
+        for m in alertasMinAntes { e.addAlarm(EKAlarm(relativeOffset: -Double(m) * 60)) }
+        try loja.save(e, span: .thisEvent, commit: true)
+    }
+
+    /// Cria o lembrete com vencimento no dia indicado, às 9 horas (ou na hora dada).
+    func criarLembrete(titulo: String, dia: String, hora: String, notas: String) async throws {
+        try await permitir(evento: false)
+        guard let quando = Self.data(dia, hora.isEmpty ? "09:00" : hora) else { throw ErroAgenda.dataInvalida }
+        let lista = try calendario(.reminder)
+        let l = EKReminder(eventStore: loja)
+        l.calendar = lista
+        l.title = titulo
+        l.notes = notas.isEmpty ? nil : notas
+        l.dueDateComponents = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: quando)
+        l.addAlarm(EKAlarm(absoluteDate: quando))
+        try loja.save(l, commit: true)
+    }
+
+    func criar(_ item: ItemParaCriar) async throws {
+        if item.destino == "evento" {
+            try await criarEvento(titulo: item.titulo, dia: item.dia, hora: item.hora, duracaoMin: item.duracaoMin, alertasMinAntes: item.alertasMinAntes, notas: item.notas)
+        } else {
+            try await criarLembrete(titulo: item.titulo, dia: item.dia, hora: item.hora, notas: item.notas)
+        }
+    }
+}
+
+/// "2026-12-20" vira "20/12/2026".
+func dataBR(_ s: String) -> String {
+    let p = s.split(separator: "-")
+    return p.count == 3 ? "\(p[2])/\(p[1])/\(p[0])" : s
+}
+
+/// Acompanhamento: alertas, sugestões e agenda.
+struct AcompanhamentoView: View {
+    @State private var atual = 0
+    var body: some View {
+        SubabasView(titulos: ["Alertas", "Sugestões", "Agenda"], atual: $atual) { i in
+            switch i {
+            case 0: RelatorioView(chave: "alertas", titulo: "Alertas").id("alertas")
+            case 1: SugestoesView()
+            default: AgendaView()
+            }
+        }
+        .navigationTitle("Acompanhamento")
+        .navigationBarTitleDisplayMode(.inline)
+        .topoPadrao()
+    }
+}
+
+struct SugestoesView: View {
+    @State private var lista: [SugestaoApp] = []
+    @State private var carregou = false
+    @State private var ocupado = false
+    @State private var aviso: String?
+    @State private var erro: String?
+    @State private var recusando: SugestaoApp?
+    @State private var marcada: SugestaoApp?
+    @State private var respondendo: SugestaoApp?
+
+    var body: some View {
+        List {
+            if let aviso = aviso { Section { Text(aviso) }.grupoStudio() }
+            if let erro = erro { Section { Text(erro).foregroundColor(Cor.erro) }.grupoStudio() }
+            if carregou && lista.isEmpty {
+                Section { Text("Nenhuma sugestão aberta. Quando os seus documentos indicarem um acompanhamento, como uma consulta de retorno ou um exame periódico, a sugestão aparece aqui para você aceitar, adiar ou recusar.") }.grupoStudio()
+            }
+            ForEach(lista) { s in
+                Section(s.titulo) {
+                    Text(s.motivo)
+                    if !s.quando.isEmpty { Text("Para: \(dataBR(s.quando))") }
+                    if !s.compromisso.isEmpty { Text("Compromisso em \(dataBR(s.compromisso))") }
+                    if s.tipo == "pergunta" {
+                        Button("Responder") { respondendo = s }.botaoStudio(.principal).disabled(ocupado)
+                    } else {
+                        Button(s.destino == "evento" ? "Aceitar e criar evento" : "Aceitar e criar lembrete") { Task { await aceitar(s, data: "", hora: "") } }
+                            .botaoStudio(.principal).disabled(ocupado)
+                        if s.pedeData {
+                            Button("Já marquei") { marcada = s }.botaoStudio(.secundario).disabled(ocupado)
+                        }
+                    }
+                    Button("Adiar 14 dias") { Task { await simples(s, "adiar", "Sugestão adiada por 14 dias.") } }.botaoStudio(.secundario).disabled(ocupado)
+                    Button("Recusar") { recusando = s }.botaoStudio(.destrutivo).disabled(ocupado)
+                }.grupoStudio()
+            }
+        }
+        .temaStudio()
+        .task { await carregar() }
+        .refreshable { await carregar() }
+        .confirmationDialog("Recusar esta sugestão?", isPresented: Binding(get: { recusando != nil }, set: { if !$0 { recusando = nil } }), titleVisibility: .visible) {
+            Button("Recusar", role: .destructive) { if let s = recusando { Task { await simples(s, "recusar", "Sugestão recusada.") } } }
+            Button("Cancelar", role: .cancel) { recusando = nil }
+        } message: { Text("Ela não será mostrada de novo.") }
+        .sheet(item: $marcada) { s in
+            DataMarcadaView(titulo: s.titulo) { data, hora in await aceitar(s, data: data, hora: hora) }
+        }
+        .sheet(item: $respondendo) { s in
+            RespostaView(titulo: s.titulo) { texto in await responder(s, texto) }
+        }
+    }
+
+    private func carregar() async {
+        do {
+            lista = try await Painel.sugestoes().sugestoes
+            erro = nil
+        } catch {
+            erro = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+        }
+        carregou = true
+    }
+
+    private func aceitar(_ s: SugestaoApp, data: String, hora: String) async {
+        ocupado = true
+        defer { ocupado = false }
+        do {
+            let r = try await Painel.agirSugestao(s.id, acao: "aceitar", data: data, hora: hora)
+            if let item = r.criar {
+                try await Agendador.compartilhado.criar(item)
+                try await Painel.agirSugestao(s.id, acao: "concluir")
+                let t = item.destino == "evento" ? "Evento criado no Calendário." : "Lembrete criado no app Lembretes."
+                aviso = t; erro = nil; anunciar(t)
+            } else {
+                let t = r.texto ?? "Sugestão aceita."
+                aviso = t; erro = nil; anunciar(t)
+            }
+        } catch {
+            erro = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+        }
+        await carregar()
+    }
+
+    private func simples(_ s: SugestaoApp, _ acao: String, _ texto: String) async {
+        ocupado = true
+        defer { ocupado = false }
+        do {
+            try await Painel.agirSugestao(s.id, acao: acao)
+            aviso = texto; erro = nil; anunciar(texto)
+        } catch {
+            erro = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+        }
+        await carregar()
+    }
+
+    private func responder(_ s: SugestaoApp, _ texto: String) async {
+        ocupado = true
+        defer { ocupado = false }
+        do {
+            try await Painel.agirSugestao(s.id, acao: "responder", texto: texto)
+            aviso = "Resposta guardada."; erro = nil; anunciar("Resposta guardada.")
+        } catch {
+            erro = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+        }
+        await carregar()
+    }
+}
+
+/// Data (e hora opcional) de um compromisso que a pessoa já marcou.
+struct DataMarcadaView: View {
+    let titulo: String
+    let confirmar: (String, String) async -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var dia = Date()
+    @State private var comHora = false
+    @State private var hora = Date()
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Quando está marcado") {
+                    DatePicker("Data", selection: $dia, in: Date()..., displayedComponents: .date)
+                    Toggle("Informar o horário", isOn: $comHora)
+                    if comHora { DatePicker("Horário", selection: $hora, displayedComponents: .hourAndMinute) }
+                    Button("Criar evento no Calendário") {
+                        let f = DateFormatter()
+                        f.locale = Locale(identifier: "en_US_POSIX")
+                        f.dateFormat = "yyyy-MM-dd"
+                        let d = f.string(from: dia)
+                        f.dateFormat = "HH:mm"
+                        let h = comHora ? f.string(from: hora) : ""
+                        Task { await confirmar(d, h); dismiss() }
+                    }.botaoStudio(.principal)
+                }.grupoStudio()
+            }
+            .temaStudio()
+            .navigationTitle(titulo)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } } }
+        }
+    }
+}
+
+/// Resposta em texto a uma pergunta para o médico.
+struct RespostaView: View {
+    let titulo: String
+    let enviar: (String) async -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var texto = ""
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Sua resposta") {
+                    TextField("Resposta", text: $texto, axis: .vertical).lineLimit(3...8)
+                    Button("Guardar resposta") { Task { await enviar(texto); dismiss() } }
+                        .botaoStudio(.principal).disabled(texto.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }.grupoStudio()
+            }
+            .temaStudio()
+            .navigationTitle(titulo)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } } }
+        }
+    }
+}
+
+struct AgendaView: View {
+    @State private var modo = ""
+    @State private var itens: [ItemAgenda] = []
+    @State private var carregou = false
+    @State private var ocupado = false
+    @State private var aviso: String?
+    @State private var erro: String?
+
+    var body: some View {
+        List {
+            if let aviso = aviso { Section { Text(aviso) }.grupoStudio() }
+            if let erro = erro { Section { Text(erro).foregroundColor(Cor.erro) }.grupoStudio() }
+            if carregou && itens.isEmpty {
+                Section {
+                    Text(modo == "mac"
+                         ? "Os compromissos aceitos entram direto no Calendário e no app Lembretes."
+                         : "Nenhum compromisso para adicionar. Consultas e prazos de receita futuros aparecem aqui quando o StudioLibre os encontra nos seus documentos.")
+                }.grupoStudio()
+            }
+            if !itens.isEmpty {
+                Section("Para adicionar ao Calendário") {
+                    ForEach(itens) { it in
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(rotulo(it))
+                            Button("Adicionar ao Calendário") { Task { await adicionar(it) } }
+                                .botaoStudio(.principal).disabled(ocupado)
+                        }
+                    }
+                }.grupoStudio()
+            }
+        }
+        .temaStudio()
+        .task { await carregar() }
+        .refreshable { await carregar() }
+    }
+
+    private func rotulo(_ it: ItemAgenda) -> String {
+        var t = "\(it.titulo), \(dataBR(it.dia))"
+        if !it.hora.isEmpty { t += " às \(it.hora)" }
+        if !it.local.isEmpty { t += ", \(it.local)" }
+        return t
+    }
+
+    private func carregar() async {
+        do {
+            let r = try await Painel.agenda()
+            modo = r.modo
+            itens = r.itens
+            erro = nil
+        } catch {
+            erro = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+        }
+        carregou = true
+    }
+
+    private func adicionar(_ it: ItemAgenda) async {
+        ocupado = true
+        defer { ocupado = false }
+        do {
+            try await Agendador.compartilhado.criarEvento(titulo: it.titulo, dia: it.dia, hora: it.hora, duracaoMin: it.duracaoMin,
+                                                          alertasMinAntes: it.alertasMinAntes + (it.alertaDiasAntes > 0 ? [it.alertaDiasAntes * 1440] : []),
+                                                          notas: it.notas, local: it.local)
+            try await Painel.concluirAgenda(it.chave)
+            aviso = "Evento criado no Calendário."; erro = nil; anunciar("Evento criado no Calendário.")
+        } catch {
+            erro = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+        }
+        await carregar()
+    }
+}
