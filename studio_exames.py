@@ -456,6 +456,13 @@ def _ocr(dados: bytes, nome: str) -> str:
             except (OSError, subprocess.SubprocessError):
                 raise ErroExames("O reconhecimento do texto (tesseract) falhou ou demorou demais.")
             partes.append(r.stdout.decode("utf-8", "replace"))
+            if ext != ".pdf":
+                # Foto de documento: uma segunda leitura, que procura texto solto na página, recupera trechos (datas, nomes) que a leitura por blocos perde.
+                try:
+                    r2 = subprocess.run([tess, str(im), "stdout", "-l", lang, "--psm", "11"], capture_output=True, timeout=180)
+                    partes.append(r2.stdout.decode("utf-8", "replace"))
+                except (OSError, subprocess.SubprocessError):
+                    pass
     txt = "\n".join(partes)
     if len(re.findall(r"[A-Za-zÀ-ú]{3,}", txt)) < 8:
         raise ErroExames("Não consegui ler texto neste documento (a imagem pode estar borrada ou escura). Tire outra foto ou envie o PDF original.")

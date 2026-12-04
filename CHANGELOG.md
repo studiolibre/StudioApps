@@ -4,7 +4,7 @@ Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recur
 
 ## 2026-12-04
 
-- Documentos no app: é possível escolher vários arquivos de uma vez, e o aviso diz o nome de cada documento recebido e quais não foram enviados. A leitura de fotos de documentos (JPG, PNG) deixou de falhar quando o serviço inicia sem pasta temporária própria.
+- Documentos no app: é possível escolher vários arquivos de uma vez, e o aviso diz o nome de cada documento recebido e quais não foram enviados. A leitura de fotos de documentos (JPG, PNG) ficou mais completa (datas soltas na página, como o fim de um afastamento, passam a ser lidas) e deixou de falhar quando o serviço inicia sem pasta temporária própria.
 - Exames por categoria mais completos: dentro de cada categoria os exames se organizam em grupos (em Lipídios, Colesterol e Triglicerídeos; em Hormônios, Testosterona e SHBG, Estresse e hipófise e Próstata; em Hemograma, Série vermelha, Série branca e Plaquetas), e exames fora do catálogo vão para a categoria certa pelo nome. A categoria traz um resumo com o que está fora da referência do laboratório e, em Lipídios, conferências das contas do próprio laudo (colesterol não HDL, LDL calculado e relação entre colesterol total e HDL).
 - Perguntar responde também sobre exames, consultas e receitas, conhece a data de hoje e usa os últimos 7 dias quando a pergunta fala em "esta semana", dizendo qual período usou.
 - Correção: os gráficos de Sono, Recuperação, Atividade, Coração e Tendências voltam a aparecer no app, e a janela do Perguntar não mostra mais uma barra vazia.

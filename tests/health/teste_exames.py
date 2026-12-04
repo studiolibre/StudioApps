@@ -422,6 +422,7 @@ except (PermissionError, ValueError):
 confere("banco: consulta livre não apaga nada", apagou is False)
 confere("banco: tabelas novas não estão na gravação por HTTP", all(t not in banco.TABELAS for t in ("exames_resultados", "receitas", "encaminhamentos", "documentos_saude")))
 confere("ocr: a pasta temporária usa o caminho real, não o atalho /tmp", "Path(pasta).resolve()" in (RAIZ / "studio_exames.py").read_text())
+confere("ocr de foto: segunda leitura de texto solto para recuperar datas", '"--psm", "11"' in (RAIZ / "studio_exames.py").read_text())
 
 print("\n" + ("TUDO OK" if not falhas else f"{falhas} FALHA(S)"))
 sys.exit(1 if falhas else 0)
