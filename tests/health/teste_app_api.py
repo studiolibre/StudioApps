@@ -275,6 +275,23 @@ st, j = pedir("/api/app/v1/perguntar", tok_doc)
 with banco.da_pessoa(PC):
     confere("o histórico fica guardado no banco da pessoa (sobrevive a reinício)", ex.historico_perguntas() and ex.historico_perguntas()[0]["pergunta"] == "Como foi meu sono?", ex.historico_perguntas())
 confere("o histórico do dono é separado do convidado", st == 200 and j.get("respostas") == [], (st, str(j)[:200]))
+with banco.da_pessoa(PC):
+    for i, (ch, nm, gr, v, sn, dia) in enumerate((("hemoglobina", "Hemoglobina", "Hemograma", 13.5, "dentro", "2026-11-20"), ("hemoglobina", "Hemoglobina", "Hemograma", 11.0, "abaixo", "2026-05-10"),
+                                                  ("colesterol_ldl", "Colesterol LDL", "Lipídios", 160.0, "acima", "2026-11-20"), ("exame_x", "Exame X", "", 5.0, "", "2026-11-20"))):
+        ex._escrever(lambda con, i=i, ch=ch, nm=nm, gr=gr, v=v, sn=sn, dia=dia: con.execute(
+            "INSERT INTO exames_resultados (documento_id, dia, chave, nome, grupo, valor, valor_texto, unidade, sinal, ordem) VALUES (99,?,?,?,?,?,?,?,?,?)",
+            (dia, ch, nm, gr, v, str(v), "u", sn, i)))
+st, j = pedir("/api/app/v1/categorias", tok4)
+cats = j.get("categorias", [])
+confere("categorias de exames saem dos dados, com alteração primeiro e Outros por último", st == 200 and [c["grupo"] for c in cats] == ["Lipídios", "Hemograma", "Outros"] and cats[0]["fora"] == 1, (st, str(j)[:400]))
+hem = next((c for c in cats if c["grupo"] == "Hemograma"), {})
+confere("cada exame traz último valor, anterior e pontos para o gráfico", hem.get("itens") and hem["itens"][0]["valor"] == "13.5" and "10/05/2026" in hem["itens"][0]["anterior"] and len(hem["itens"][0]["pontos"]) == 2, str(hem)[:300])
+st, j = pedir("/api/app/v1/categorias", tok_doc)
+confere("as categorias do dono não trazem as do convidado", st == 200 and j.get("categorias") == [], (st, str(j)[:200]))
+st, j = pedir("/api/app/v1/categorias", None)
+confere("categorias sem token: 401", st == 401, (st, j))
+hc._falhas_ip.clear()
+hc._falhas_todas.clear()
 st, j = enviar_doc(tok_doc, b"isto nao e um documento")
 confere("arquivo que não é PDF nem imagem: 400", st == 400, (st, j))
 st, j = enviar_doc(tok_doc, pdf_min)

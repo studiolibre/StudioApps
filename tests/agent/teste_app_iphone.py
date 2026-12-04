@@ -112,5 +112,6 @@ confere("agenda pelo app: Acompanhamento com Alertas, Sugestões e Agenda, e Eve
 confere("agenda: duas etapas (preparar, criar no aparelho, concluir) e confirmação ao recusar", 'acao: "concluir"' in fontes["Agenda.swift"] and "Agendador.compartilhado.criar" in fontes["Agenda.swift"] and "Recusar esta sugestão?" in fontes["Agenda.swift"])
 confere("permissões de Calendário e Lembretes com texto de produto", all(k in yml for k in ("NSCalendarsFullAccessUsageDescription", "NSRemindersFullAccessUsageDescription", "NSCalendarsUsageDescription", "NSRemindersUsageDescription")))
 confere("Perguntar no app: janela com histórico acima e campo Faça sua pergunta embaixo", "Faça sua pergunta:" in fontes["Perguntar.swift"] and "PerguntarView" in fontes["Perguntar.swift"] and 'chamar("perguntar"' in fontes["Perguntar.swift"] and "safeAreaInset" in fontes["Perguntar.swift"])
+confere("exames conferidos em categorias dinâmicas, com Outros e alteração primeiro vindos do servidor", "ExamesView" in fontes["Documentos.swift"] and "CategoriaExamesView" in fontes["Exames.swift"] and 'chamar("categorias"' in fontes["Exames.swift"] and "fora da referência" in fontes["Exames.swift"])
 print("falhas:", falhas)
 sys.exit(1 if falhas else 0)

@@ -2391,6 +2391,33 @@ def agenda_marcar_aparelho(chave: str, hoje: date = None) -> dict:
     raise ErroExames("Esse item não está mais na agenda.")
 
 
+def categorias_exames() -> list:
+    """Resultados de exames conferidos, agrupados pelo grupo de cada exame (Hemograma, Lipídios...), sem lista fixa: as categorias saem dos dados.
+    Cada categoria traz o total de exames, quantos estão fora da referência e, por exame, o último valor, o anterior e os pontos para o gráfico.
+    Com alteração primeiro; "Outros" por último."""
+    rows = _ler("SELECT * FROM exames_resultados ORDER BY dia DESC, id DESC")
+    por_chave: dict = {}
+    for r in rows:
+        por_chave.setdefault(r["chave"], []).append(r)
+    grupos: dict = {}
+    for chave, lista in por_chave.items():
+        ult = lista[0]
+        ant = next((x for x in lista[1:] if x["dia"] != ult["dia"]), None)
+        pontos = [[x["dia"], x["valor"]] for x in reversed(lista) if x["valor"] is not None][-24:]
+        v = f"{ult['comparador'] or ''}{ult['valor_texto']}".strip()
+        item = {"chave": chave, "nome": ult["nome"], "valor": v, "unidade": ult["unidade"], "sinal": ult["sinal"], "situacao": _sinal_pt(ult["sinal"]),
+                "dia": ult["dia"], "referencia": ult["ref_texto"],
+                "anterior": (f"{ant['valor_texto']} em {_br(ant['dia'])}" if ant and ant["unidade"] == ult["unidade"] else ""),
+                "pontos": pontos, "ref_min": ult["ref_min"], "ref_max": ult["ref_max"]}
+        grupos.setdefault(ult["grupo"] or "Outros", []).append(item)
+    saida = []
+    for nome, itens in grupos.items():
+        itens.sort(key=lambda i: ({"abaixo": 0, "acima": 0, "": 1, "dentro": 2}.get(i["sinal"], 1), i["nome"]))
+        saida.append({"grupo": nome, "total": len(itens), "fora": sum(1 for i in itens if i["sinal"] in ("abaixo", "acima")), "itens": itens})
+    saida.sort(key=lambda g: (g["grupo"] == "Outros", -g["fora"], g["grupo"]))
+    return saida
+
+
 def guardar_pergunta(pergunta: str, resposta: str, avisos: str = "", limite: int = 50) -> None:
     """Histórico do Perguntar da pessoa (banco dela): guarda as últimas `limite` perguntas e respostas."""
     _escrever(lambda con: (con.execute("INSERT INTO perguntas_saude (pergunta, resposta, avisos, criado) VALUES (?,?,?,?)", (pergunta[:300], resposta[:4000], avisos[:600], _agora())),

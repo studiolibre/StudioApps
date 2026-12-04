@@ -10,7 +10,9 @@ struct ProntuarioView: View {
 
     var body: some View {
         SubabasView(titulos: secoes.map { $0.titulo } + ["Documentos"], atual: $atual) { i in
-            if i < secoes.count {
+            if i < secoes.count && secoes[i].chave == "exames" {
+                ExamesView()
+            } else if i < secoes.count {
                 RelatorioView(chave: secoes[i].chave, titulo: secoes[i].titulo).id(secoes[i].chave)
             } else {
                 DocumentosView()

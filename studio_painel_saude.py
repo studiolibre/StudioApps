@@ -891,6 +891,9 @@ class Painel(nuvem.ManipuladorBase):
                 if chave == "agenda":
                     self._json(200, {"ok": True, "modo": "aparelho", "itens": exames.agenda_do_aparelho()})
                     return
+                if chave == "categorias":
+                    self._json(200, {"ok": True, "categorias": exames.categorias_exames()})
+                    return
                 if chave == "perguntar":
                     dono_p = "app:" + pessoa
                     pend = perguntar.em_andamento(dono_p, "pergunta")
