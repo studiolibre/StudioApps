@@ -54,6 +54,7 @@ struct DocumentosView: View {
                                 Text(rotulo(d))
                                 Text("Aguardando conferência").font(.footnote).foregroundColor(Cor.acento)
                             }
+                            .accessibilityElement(children: .combine)
                         }
                     }
                     ForEach(Array(recebidos.enumerated()), id: \.offset) { _, linha in Text(linha) }
