@@ -504,6 +504,8 @@ def aceitar(sid: int, post=None, hoje: date = None, data: str = "", hora: str = 
 def concluir_no_aparelho(sid: int) -> dict:
     """O app criou o evento ou o lembrete no aparelho da pessoa: marca a sugestão como aceita."""
     s = _sug(sid)
+    if s["estado"] == "aceita":
+        return {"id": s["id"], "estado": "aceita"}
     if s["estado"] not in ("aberta", "adiada"):
         raise ErroClinico(f"A sugestão {sid} está {s['estado']}.")
     ex._escrever(lambda con: con.execute("UPDATE sugestoes_saude SET estado='aceita', atualizado=? WHERE id=?", (ex._agora(), s["id"])))
@@ -512,12 +514,16 @@ def concluir_no_aparelho(sid: int) -> dict:
 
 def recusar(sid: int) -> dict:
     s = _sug(sid)
+    if s["estado"] not in ("aberta", "adiada"):
+        raise ErroClinico(f"A sugestão {sid} está {s['estado']}.")
     ex._escrever(lambda con: con.execute("UPDATE sugestoes_saude SET estado='recusada', atualizado=? WHERE id=?", (ex._agora(), s["id"])))
     return {"id": s["id"], "estado": "recusada"}
 
 
 def adiar(sid: int, dias: int = 14, hoje: date = None) -> dict:
     s = _sug(sid)
+    if s["estado"] not in ("aberta", "adiada"):
+        raise ErroClinico(f"A sugestão {sid} está {s['estado']}.")
     if not 1 <= int(dias) <= 365:
         raise ErroClinico("Adie por 1 a 365 dias.")
     volta = ((hoje or date.today()) + timedelta(days=int(dias))).isoformat()

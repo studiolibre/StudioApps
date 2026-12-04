@@ -68,13 +68,15 @@ extension Painel {
         let (dados, resposta) = try await URLSession.shared.data(for: pedido)
         let c = (resposta as? HTTPURLResponse)?.statusCode ?? 0
         if c == 401 { throw ErroPainel.tokenRecusado }
-        if c == 400, let j = try? JSONSerialization.jsonObject(with: dados) as? [String: Any], let m = j["motivo"] as? String { throw ErroPainel.recusado(m) }
+        if c == 429 { throw ErroPainel.tentativasDemais }
+        if c == 400 || c == 502, let j = try? JSONSerialization.jsonObject(with: dados) as? [String: Any], let m = (j["motivo"] as? String) ?? (j["texto"] as? String) { throw ErroPainel.recusado(m) }
         guard (200..<300).contains(c) else { throw ErroPainel.servidor(c) }
         return dados
     }
 
     static func sugestoes() async throws -> RespostaSugestoes {
-        guard let r = try? JSONDecoder().decode(RespostaSugestoes.self, from: try await chamar("sugestoes")) else { throw ErroPainel.formato }
+        let dados = try await chamar("sugestoes")
+        guard let r = try? JSONDecoder().decode(RespostaSugestoes.self, from: dados) else { throw ErroPainel.formato }
         return r
     }
 
@@ -86,7 +88,8 @@ extension Painel {
     }
 
     static func agenda() async throws -> RespostaAgenda {
-        guard let r = try? JSONDecoder().decode(RespostaAgenda.self, from: try await chamar("agenda")) else { throw ErroPainel.formato }
+        let dados = try await chamar("agenda")
+        guard let r = try? JSONDecoder().decode(RespostaAgenda.self, from: dados) else { throw ErroPainel.formato }
         return r
     }
 
@@ -116,9 +119,9 @@ final class Agendador {
     private static let nome = "Studio Events"
 
     private func permitir(evento: Bool) async throws {
-        let ok: Bool
+        var ok = false
         if #available(iOS 17.0, *) {
-            ok = evento ? try await loja.requestFullAccessToEvents() : try await loja.requestFullAccessToReminders()
+            if evento { ok = try await loja.requestFullAccessToEvents() } else { ok = try await loja.requestFullAccessToReminders() }
         } else {
             ok = try await loja.requestAccess(to: evento ? .event : .reminder)
         }
@@ -161,7 +164,17 @@ final class Agendador {
         e.isAllDay = hora.isEmpty
         e.startDate = inicio
         e.endDate = fim
-        for m in alertasMinAntes { e.addAlarm(EKAlarm(relativeOffset: -Double(m) * 60)) }
+        for m in alertasMinAntes {
+            if hora.isEmpty {
+                // Evento de dia inteiro: o aviso cai às 9h, m/1440 dias antes (nunca de madrugada).
+                let dias = max(1, Int((Double(m) / 1440).rounded(.up)))
+                if let base = Calendar.current.date(byAdding: .day, value: -dias, to: inicio), let nove = Calendar.current.date(bySettingHour: 9, minute: 0, second: 0, of: base) {
+                    e.addAlarm(EKAlarm(absoluteDate: nove))
+                }
+            } else {
+                e.addAlarm(EKAlarm(relativeOffset: -Double(m) * 60))
+            }
+        }
         try loja.save(e, span: .thisEvent, commit: true)
     }
 
@@ -175,7 +188,7 @@ final class Agendador {
         l.title = titulo
         l.notes = notas.isEmpty ? nil : notas
         l.dueDateComponents = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: quando)
-        l.addAlarm(EKAlarm(absoluteDate: quando))
+        l.addAlarm(EKAlarm(absoluteDate: max(quando, Date().addingTimeInterval(60))))
         try loja.save(l, commit: true)
     }
 
@@ -225,7 +238,7 @@ struct SugestoesView: View {
         List {
             if let aviso = aviso { Section { Text(aviso) }.grupoStudio() }
             if let erro = erro { Section { Text(erro).foregroundColor(Cor.erro) }.grupoStudio() }
-            if carregou && lista.isEmpty {
+            if carregou && lista.isEmpty && erro == nil {
                 Section { Text("Nenhuma sugestão aberta. Quando os seus documentos indicarem um acompanhamento, como uma consulta de retorno ou um exame periódico, a sugestão aparece aqui para você aceitar, adiar ou recusar.") }.grupoStudio()
             }
             ForEach(lista) { s in
@@ -237,13 +250,13 @@ struct SugestoesView: View {
                         Button("Responder") { respondendo = s }.botaoStudio(.principal).disabled(ocupado)
                     } else {
                         Button(s.destino == "evento" ? "Aceitar e criar evento" : "Aceitar e criar lembrete") { Task { await aceitar(s, data: "", hora: "") } }
-                            .botaoStudio(.principal).disabled(ocupado)
+                            .botaoStudio(.principal).disabled(ocupado).accessibilityLabel("Aceitar: \(s.titulo)")
                         if s.pedeData {
-                            Button("Já marquei") { marcada = s }.botaoStudio(.secundario).disabled(ocupado)
+                            Button("Já marquei") { marcada = s }.botaoStudio(.secundario).disabled(ocupado).accessibilityLabel("Já marquei: \(s.titulo)")
                         }
                     }
-                    Button("Adiar 14 dias") { Task { await simples(s, "adiar", "Sugestão adiada por 14 dias.") } }.botaoStudio(.secundario).disabled(ocupado)
-                    Button("Recusar") { recusando = s }.botaoStudio(.destrutivo).disabled(ocupado)
+                    Button("Adiar 14 dias") { Task { await simples(s, "adiar", "Sugestão adiada por 14 dias.") } }.botaoStudio(.secundario).disabled(ocupado).accessibilityLabel("Adiar 14 dias: \(s.titulo)")
+                    Button("Recusar") { recusando = s }.botaoStudio(.destrutivo).disabled(ocupado).accessibilityLabel("Recusar: \(s.titulo)")
                 }.grupoStudio()
             }
         }
@@ -253,7 +266,7 @@ struct SugestoesView: View {
         .confirmationDialog("Recusar esta sugestão?", isPresented: Binding(get: { recusando != nil }, set: { if !$0 { recusando = nil } }), titleVisibility: .visible) {
             Button("Recusar", role: .destructive) { if let s = recusando { Task { await simples(s, "recusar", "Sugestão recusada.") } } }
             Button("Cancelar", role: .cancel) { recusando = nil }
-        } message: { Text("Ela não será mostrada de novo.") }
+        } message: { Text("\(recusando?.titulo ?? ""). Ela não será mostrada de novo.") }
         .sheet(item: $marcada) { s in
             DataMarcadaView(titulo: s.titulo) { data, hora in await aceitar(s, data: data, hora: hora) }
         }
@@ -262,10 +275,10 @@ struct SugestoesView: View {
         }
     }
 
-    private func carregar() async {
+    private func carregar(manter: Bool = false) async {
         do {
             lista = try await Painel.sugestoes().sugestoes
-            erro = nil
+            if !manter { erro = nil }
         } catch {
             erro = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         }
@@ -274,12 +287,17 @@ struct SugestoesView: View {
 
     private func aceitar(_ s: SugestaoApp, data: String, hora: String) async {
         ocupado = true
+        anunciar("Processando, aguarde.")
         defer { ocupado = false }
         do {
             let r = try await Painel.agirSugestao(s.id, acao: "aceitar", data: data, hora: hora)
             if let item = r.criar {
                 try await Agendador.compartilhado.criar(item)
-                try await Painel.agirSugestao(s.id, acao: "concluir")
+                do { try await Painel.agirSugestao(s.id, acao: "concluir") } catch {
+                    if (error as? ErroPainel).map({ if case .recusado = $0 { return false } else { return true } }) ?? true {
+                        throw ErroPainel.recusado("O item foi criado neste aparelho, mas não foi possível confirmar no servidor. Toque de novo em Aceitar para confirmar; o evento não será duplicado.")
+                    }
+                }
                 let t = item.destino == "evento" ? "Evento criado no Calendário." : "Lembrete criado no app Lembretes."
                 aviso = t; erro = nil; anunciar(t)
             } else {
@@ -287,38 +305,44 @@ struct SugestoesView: View {
                 aviso = t; erro = nil; anunciar(t)
             }
         } catch {
-            erro = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            let m = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            erro = m; aviso = nil; anunciar(m)
         }
-        await carregar()
+        await carregar(manter: true)
     }
 
     private func simples(_ s: SugestaoApp, _ acao: String, _ texto: String) async {
         ocupado = true
+        anunciar("Processando, aguarde.")
         defer { ocupado = false }
         do {
             try await Painel.agirSugestao(s.id, acao: acao)
             aviso = texto; erro = nil; anunciar(texto)
         } catch {
-            erro = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            let m = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            erro = m; aviso = nil; anunciar(m)
         }
-        await carregar()
+        await carregar(manter: true)
     }
 
     private func responder(_ s: SugestaoApp, _ texto: String) async {
         ocupado = true
+        anunciar("Processando, aguarde.")
         defer { ocupado = false }
         do {
             try await Painel.agirSugestao(s.id, acao: "responder", texto: texto)
             aviso = "Resposta guardada."; erro = nil; anunciar("Resposta guardada.")
         } catch {
-            erro = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            let m = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            erro = m; aviso = nil; anunciar(m)
         }
-        await carregar()
+        await carregar(manter: true)
     }
 }
 
 /// Data (e hora opcional) de um compromisso que a pessoa já marcou.
 struct DataMarcadaView: View {
+    @State private var enviando = false
     let titulo: String
     let confirmar: (String, String) async -> Void
     @Environment(\.dismiss) private var dismiss
@@ -340,8 +364,9 @@ struct DataMarcadaView: View {
                         let d = f.string(from: dia)
                         f.dateFormat = "HH:mm"
                         let h = comHora ? f.string(from: hora) : ""
+                        enviando = true
                         Task { await confirmar(d, h); dismiss() }
-                    }.botaoStudio(.principal)
+                    }.botaoStudio(.principal).disabled(enviando)
                 }.grupoStudio()
             }
             .temaStudio()
@@ -354,6 +379,7 @@ struct DataMarcadaView: View {
 
 /// Resposta em texto a uma pergunta para o médico.
 struct RespostaView: View {
+    @State private var enviando = false
     let titulo: String
     let enviar: (String) async -> Void
     @Environment(\.dismiss) private var dismiss
@@ -364,8 +390,8 @@ struct RespostaView: View {
             List {
                 Section("Sua resposta") {
                     TextField("Resposta", text: $texto, axis: .vertical).lineLimit(3...8)
-                    Button("Guardar resposta") { Task { await enviar(texto); dismiss() } }
-                        .botaoStudio(.principal).disabled(texto.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    Button("Guardar resposta") { enviando = true; Task { await enviar(texto); dismiss() } }
+                        .botaoStudio(.principal).disabled(enviando || texto.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }.grupoStudio()
             }
             .temaStudio()
@@ -388,7 +414,7 @@ struct AgendaView: View {
         List {
             if let aviso = aviso { Section { Text(aviso) }.grupoStudio() }
             if let erro = erro { Section { Text(erro).foregroundColor(Cor.erro) }.grupoStudio() }
-            if carregou && itens.isEmpty {
+            if carregou && itens.isEmpty && erro == nil {
                 Section {
                     Text(modo == "mac"
                          ? "Os compromissos aceitos entram direto no Calendário e no app Lembretes."
@@ -401,7 +427,7 @@ struct AgendaView: View {
                         VStack(alignment: .leading, spacing: 8) {
                             Text(rotulo(it))
                             Button("Adicionar ao Calendário") { Task { await adicionar(it) } }
-                                .botaoStudio(.principal).disabled(ocupado)
+                                .botaoStudio(.principal).disabled(ocupado).accessibilityLabel("Adicionar ao Calendário: \(it.titulo)")
                         }
                     }
                 }.grupoStudio()
@@ -419,12 +445,12 @@ struct AgendaView: View {
         return t
     }
 
-    private func carregar() async {
+    private func carregar(manter: Bool = false) async {
         do {
             let r = try await Painel.agenda()
             modo = r.modo
             itens = r.itens
-            erro = nil
+            if !manter { erro = nil }
         } catch {
             erro = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         }
@@ -433,6 +459,7 @@ struct AgendaView: View {
 
     private func adicionar(_ it: ItemAgenda) async {
         ocupado = true
+        anunciar("Processando, aguarde.")
         defer { ocupado = false }
         do {
             try await Agendador.compartilhado.criarEvento(titulo: it.titulo, dia: it.dia, hora: it.hora, duracaoMin: it.duracaoMin,
@@ -441,8 +468,9 @@ struct AgendaView: View {
             try await Painel.concluirAgenda(it.chave)
             aviso = "Evento criado no Calendário."; erro = nil; anunciar("Evento criado no Calendário.")
         } catch {
-            erro = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            let m = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            erro = m; aviso = nil; anunciar(m)
         }
-        await carregar()
+        await carregar(manter: true)
     }
 }

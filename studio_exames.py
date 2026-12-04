@@ -2379,6 +2379,8 @@ def agenda_do_aparelho(hoje: date = None) -> list:
 def agenda_marcar_aparelho(chave: str, hoje: date = None) -> dict:
     """O app criou o item no aparelho: registra como feito, para não oferecer de novo."""
     hoje = hoje or date.today()
+    if _ler("SELECT 1 FROM agenda_saude WHERE chave = ? AND estado = 'feito'", (chave,)):
+        return {"chave": chave, "estado": "feito"}
     for it in _eventos_pendentes(hoje):
         if it["chave"] == chave:
             _escrever(lambda con: con.execute(
