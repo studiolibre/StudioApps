@@ -70,8 +70,10 @@ struct PerguntarView: View {
                         Section("Pensando") { Text("Pergunta: \(p.pergunta)"); Text("Preparando a resposta, aguarde.") }.grupoStudio()
                     }
                     Color.clear.frame(height: 1).id("fim").accessibilityHidden(true)
+                        .listRowBackground(Color.clear).listRowSeparator(.hidden).listRowInsets(EdgeInsets())
                 }
                 .temaStudio()
+                .environment(\.defaultMinListRowHeight, 1)
                 .onChange(of: historico.count) { _ in withAnimation { leitor.scrollTo("fim") } }
                 .onChange(of: pensando.count) { _ in withAnimation { leitor.scrollTo("fim") } }
             }
@@ -86,7 +88,7 @@ struct PerguntarView: View {
     private var campo: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Faça sua pergunta:").font(.subheadline)
-            TextField("Faça sua pergunta", text: $texto, axis: .vertical)
+            TextField("", text: $texto, axis: .vertical)
                 .lineLimit(1...4)
                 .textFieldStyle(.roundedBorder)
                 .focused($campoEmFoco)

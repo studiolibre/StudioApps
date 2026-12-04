@@ -8,14 +8,15 @@ struct RelatorioView: View {
     @State private var relatorio: RelatorioApp?
     @State private var erro: String?
     @State private var carregando = false
+    @State private var series: [SerieApp] = []
 
     var body: some View {
         List {
             if let erro = erro {
                 Section("Alerta") { Text(erro).foregroundColor(Cor.erro) }.grupoStudio()
             }
-            ForEach(GraficosDaSecao.metricas(para: chave), id: \.self) { m in
-                Section { GraficoView(metrica: m) }.grupoStudio()
+            ForEach(series, id: \.metrica) { s in
+                Section { GraficoView(serie: s) }.grupoStudio()
             }
             if let r = relatorio {
                 // Cada linha do relatório é um item próprio: respiro visual para quem enxerga e um elemento por vez para o leitor de tela.
@@ -50,6 +51,8 @@ struct RelatorioView: View {
         do {
             relatorio = try await Painel.buscar(chave)
             erro = nil
+            // O gráfico vem depois do texto: a tela já é útil enquanto as séries chegam.
+            series = await GraficosDaSecao.carregar(chave)
         } catch {
             let texto = (error as? LocalizedError)?.errorDescription ?? "Sem conexão com o servidor. Confira a internet e tente de novo."
             erro = texto

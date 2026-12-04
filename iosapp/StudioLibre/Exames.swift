@@ -27,8 +27,9 @@ struct ItemExame: Decodable, Identifiable {
     let refMin: Double?
     let refMax: Double?
     let resumo: String
+    let subgrupo: String?
     var id: String { chave }
-    enum CodingKeys: String, CodingKey { case chave, nome, valor, unidade, sinal, situacao, dia, referencia, anterior, pontos, resumo, refMin = "ref_min", refMax = "ref_max" }
+    enum CodingKeys: String, CodingKey { case chave, nome, valor, unidade, sinal, situacao, dia, referencia, anterior, pontos, resumo, subgrupo, refMin = "ref_min", refMax = "ref_max" }
 }
 
 struct CategoriaExames: Decodable, Identifiable {
@@ -36,7 +37,18 @@ struct CategoriaExames: Decodable, Identifiable {
     let total: Int
     let fora: Int
     let itens: [ItemExame]
+    let notas: [String]?
     var id: String { grupo }
+
+    /// Itens na ordem do servidor, repartidos por subgrupo (um só bloco sem título quando a categoria não tem subgrupos).
+    var blocos: [(titulo: String, itens: [ItemExame])] {
+        var saida: [(titulo: String, itens: [ItemExame])] = []
+        for i in itens {
+            let t = i.subgrupo ?? ""
+            if let k = saida.firstIndex(where: { $0.titulo == t }) { saida[k].itens.append(i) } else { saida.append((t, [i])) }
+        }
+        return saida
+    }
 
     var resumo: String {
         var t = "\(grupo), \(total) \(total == 1 ? "exame" : "exames")"
@@ -96,15 +108,22 @@ struct CategoriaExamesView: View {
 
     var body: some View {
         List {
-            Section("\(categoria.total) \(categoria.total == 1 ? "exame" : "exames")") {
-                ForEach(categoria.itens) { i in
-                    if i.pontos.count >= 2 {
-                        NavigationLink(linha(i)) { ExameDetalheView(item: i, linha: linha(i)) }
-                    } else {
-                        Text(linha(i))
+            if let notas = categoria.notas, !notas.isEmpty {
+                Section("Resumo") {
+                    ForEach(notas, id: \.self) { Text($0) }
+                }.grupoStudio()
+            }
+            ForEach(Array(categoria.blocos.enumerated()), id: \.offset) { _, bloco in
+                Section(bloco.titulo.isEmpty || categoria.blocos.count == 1 ? "\(categoria.total) \(categoria.total == 1 ? "exame" : "exames")" : bloco.titulo) {
+                    ForEach(bloco.itens) { i in
+                        if i.pontos.count >= 2 {
+                            NavigationLink(linha(i)) { ExameDetalheView(item: i, linha: linha(i)) }
+                        } else {
+                            Text(linha(i))
+                        }
                     }
-                }
-            }.grupoStudio()
+                }.grupoStudio()
+            }
         }
         .temaStudio()
         .navigationTitle(categoria.grupo)

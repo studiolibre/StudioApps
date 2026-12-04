@@ -2225,7 +2225,7 @@ def relatorio_exames(dias: int = 730) -> str:
     rows = _ler("SELECT r.* FROM exames_resultados r WHERE r.dia >= ? ORDER BY r.dia DESC, r.id", (de,))
     if not rows:
         pend = pendentes()
-        extra = f" Há {len(pend)} documento(s) aguardando conferência: studio health --labs pending." if pend else ""
+        extra = f" Há {len(pend)} documento(s) aguardando conferência; confira em Documentos." if pend else ""
         return "Ainda não há resultados de exames confirmados neste período." + extra
     ultimo, anterior = {}, {}
     for r in rows:
@@ -2322,7 +2322,7 @@ def _eventos_pendentes(hoje: date) -> list:
         itens.append({"chave": f"consulta|{c['id']}|{c['dia']}", "tipo": "consulta", "dia": c["dia"],
                       "dado": {"titulo": "Consulta médica" + (f": {det}" if det else ""), "data": c["dia"], "hora": c["hora"], "duracao_min": 60,
                                "local": c["local"] if DETALHES_NA_AGENDA else "", "alertas_min_antes": [60, 1440],
-                               "notas": "Criado pelo StudioLibre. Detalhes: studio health --labs appointments."}})
+                               "notas": "Criado pelo StudioLibre."}})
     por_doc = {}
     for r in _ler("SELECT * FROM receitas WHERE validade >= ? AND validade != '' ORDER BY validade, id", (hoje.isoformat(),)):
         por_doc.setdefault((r["documento_id"], r["validade"]), []).append(r)
@@ -2331,7 +2331,7 @@ def _eventos_pendentes(hoje: date) -> list:
         nomes = ", ".join(r["medicamento"] for r in rs[:3]) + (f" e mais {len(rs) - 3}" if len(rs) > 3 else "") if DETALHES_NA_AGENDA else ""
         itens.append({"chave": f"renovacao_receita|{doc}|{val}", "tipo": "renovacao_receita", "dia": quando.isoformat(),
                       "dado": {"titulo": "Pedir renovação de receita" + (f": {nomes}" if nomes else ""), "data": quando.isoformat(),
-                               "notas": f"Criado pelo StudioLibre. A receita vence em {_br(val)}. Detalhes: studio health --labs prescriptions.", "alerta_dias_antes": 1}})
+                               "notas": f"Criado pelo StudioLibre. A receita vence em {_br(val)}.", "alerta_dias_antes": 1}})
     return itens
 
 
@@ -2407,6 +2407,82 @@ def _resumo_evolucao(i: dict) -> str:
     return t
 
 
+# Subgrupos dentro de cada categoria (só organização; não muda valor nem referência).
+_SUBGRUPOS = {
+    "Hemograma": [("Série vermelha", ["hemoglobina", "hematocrito", "hemacias", "vcm", "hcm", "chcm", "rdw"]),
+                  ("Série branca", ["leucocitos", "neutrofilos", "eosinofilos", "basofilos", "linfocitos", "monocitos",
+                                    "neutrofilos_abs", "eosinofilos_abs", "basofilos_abs", "linfocitos_abs", "monocitos_abs"]),
+                  ("Plaquetas", ["plaquetas", "vpm"])],
+    "Glicose e insulina": [("Glicose", ["glicemia_jejum", "glicose_media_estimada", "hemoglobina_glicada"]), ("Insulina", ["insulina", "peptideo_c"])],
+    "Lipídios": [("Colesterol", ["colesterol_total", "hdl", "ldl", "vldl", "nao_hdl"]), ("Triglicerídeos", ["triglicerideos"])],
+    "Rins": [("Função renal", ["creatinina", "ureia", "tfg"]), ("Ácido úrico", ["acido_urico"])],
+    "Fígado": [("Enzimas", ["tgo", "tgp", "ggt", "fosfatase_alcalina"]), ("Bilirrubinas", ["bilirrubina_total", "bilirrubina_direta", "bilirrubina_indireta"]),
+               ("Proteínas", ["albumina", "proteinas_totais"])],
+    "Ferro": [("Ferro e reserva", ["ferro_serico", "ferritina"]), ("Transporte", ["transferrina", "saturacao_transferrina", "ctlf", "clf"])],
+    "Eletrólitos e minerais": [("Eletrólitos", ["sodio", "potassio"]), ("Minerais", ["calcio", "calcio_ionico", "magnesio", "fosforo", "zinco"])],
+    "Hormônios": [("Testosterona e SHBG", ["testosterona_total", "testosterona_livre", "testosterona_biodisponivel", "shbg"]),
+                  ("Estresse e hipófise", ["cortisol", "prolactina"]), ("Próstata", ["psa_total", "psa_livre"])],
+    "Vitaminas": [("Complexo B e folato", ["vitamina_b12", "vitamina_b6", "acido_folico"]), ("Vitaminas A, D e E", ["vitamina_a", "vitamina_d", "vitamina_e"]), ("Vitamina C", ["vitamina_c"])],
+}
+
+# Exame fora do catálogo: a categoria sai de palavras do nome (ordem importa: a primeira que casar vale).
+_GRUPO_POR_NOME = [
+    ("Lipídios", r"colesterol|lipid|triglic|apolipoprot|lipoprote"),
+    ("Tireoide", r"\btsh\b|\bt3\b|\bt4\b|tireo|tiroid|tiroxina"),
+    ("Glicose e insulina", r"glic|insulin|peptideo c"),
+    ("Hormônios", r"hormonio|testost|estradiol|progesteron|\bfsh\b|\blh\b|dhea|igf|cortisol|prolactina|\bpsa\b|shbg|\bgh\b|\bacth\b"),
+    ("Vitaminas", r"vitamina|cobalamina|folato|folico"),
+    ("Ferro", r"\bferro\b|ferritina|transferrina"),
+    ("Rins", r"creatinina|ureia|filtracao glomerular|acido urico"),
+    ("Fígado", r"\btgo\b|\btgp\b|transaminase|bilirrubina|fosfatase|gama ?gt|albumina"),
+    ("Eletrólitos e minerais", r"\bsodio\b|potassio|calcio|magnesio|fosforo|zinco"),
+    ("Inflamação", r"proteina c reativa|\bpcr\b|\bvhs\b|homocisteina"),
+    ("Urina", r"urina|urinari|sedimento"),
+    ("Hemograma", r"hemoglobina|hematocrito|hemacia|leucocit|plaqueta|neutrofil|linfocit|monocit|eosinofil|basofil|\bvcm\b|\bhcm\b|\brdw\b"),
+]
+
+
+def _grupo_do_item(chave: str, nome: str, grupo: str) -> str:
+    """Grupo do catálogo; para exame fora dele, tenta pelo nome antes de cair em Outros."""
+    if grupo and grupo != "Outros":
+        return grupo
+    n = _norm(nome)
+    for g, padrao in _GRUPO_POR_NOME:
+        if re.search(padrao, n):
+            return g
+    return "Outros"
+
+
+def _subgrupo_do_item(grupo: str, chave: str) -> str:
+    for nome, chaves in _SUBGRUPOS.get(grupo, []):
+        if chave in chaves:
+            return nome
+    return ""
+
+
+def _notas_da_categoria(grupo: str, itens: list) -> list:
+    """Conferências por regra (sem modelo, sem diagnóstico): contas que o próprio laudo permite checar e o que está fora da referência."""
+    notas = []
+    fora = [i for i in itens if i["sinal"] in ("abaixo", "acima")]
+    if fora:
+        notas.append("Fora da referência do laboratório: " + "; ".join(f"{i['nome']} {i['valor']} {i['unidade']} ({i['situacao']})".replace("  ", " ") for i in fora) + ".")
+    if grupo == "Lipídios":
+        por = {i["chave"]: i for i in itens}
+        def _v(k):
+            i = por.get(k)
+            return (i["pontos"][-1][1], i["dia"]) if i and i["pontos"] else (None, None)
+        ct, d1 = _v("colesterol_total"); hdl, d2 = _v("hdl"); nhdl, d3 = _v("nao_hdl"); ldl, d4 = _v("ldl"); tg, d5 = _v("triglicerideos")
+        if ct is not None and hdl is not None and d1 == d2:
+            notas.append(f"Relação colesterol total / HDL: {str(round(ct / hdl, 1)).replace('.', ',')} (o laudo não traz faixa para essa relação).")
+            if nhdl is not None and d3 == d1:
+                esperado = ct - hdl
+                notas.append("Conferência: colesterol não HDL " + ("bate" if abs(nhdl - esperado) <= 2 else "não bate") + f" com total menos HDL ({round(esperado):d} mg/dL).")
+            if ldl is not None and tg is not None and d4 == d1 and d5 == d1 and tg < 400:
+                calc = ct - hdl - tg / 5
+                notas.append("Conferência: LDL " + ("próximo" if abs(ldl - calc) <= max(5, 0.1 * ldl) else "diferente") + f" do calculado por total menos HDL menos triglicerídeos dividido por 5 ({round(calc):d} mg/dL); diferenças podem vir do método do laboratório.")
+    return notas
+
+
 def categorias_exames() -> list:
     """Resultados de exames conferidos, agrupados pelo grupo de cada exame (Hemograma, Lipídios...), sem lista fixa: as categorias saem dos dados.
     Cada categoria traz o total de exames, quantos estão fora da referência e, por exame, o último valor, o anterior e os pontos para o gráfico.
@@ -2426,11 +2502,14 @@ def categorias_exames() -> list:
                 "anterior": (f"{ant['valor_texto']} em {_br(ant['dia'])}" if ant and ant["unidade"] == ult["unidade"] else ""),
                 "pontos": pontos, "ref_min": ult["ref_min"], "ref_max": ult["ref_max"]}
         item["resumo"] = _resumo_evolucao(item)
-        grupos.setdefault(ult["grupo"] or "Outros", []).append(item)
+        g = _grupo_do_item(chave, ult["nome"], ult["grupo"])
+        item["subgrupo"] = _subgrupo_do_item(g, chave)
+        grupos.setdefault(g, []).append(item)
     saida = []
     for nome, itens in grupos.items():
-        itens.sort(key=lambda i: ({"abaixo": 0, "acima": 0, "": 1, "dentro": 2}.get(i["sinal"], 1), i["nome"]))
-        saida.append({"grupo": nome, "total": len(itens), "fora": sum(1 for i in itens if i["sinal"] in ("abaixo", "acima")), "itens": itens})
+        ordem_sub = [n for n, _ in _SUBGRUPOS.get(nome, [])]
+        itens.sort(key=lambda i: (ordem_sub.index(i["subgrupo"]) if i["subgrupo"] in ordem_sub else 99, {"abaixo": 0, "acima": 0, "": 1, "dentro": 2}.get(i["sinal"], 1), i["nome"]))
+        saida.append({"grupo": nome, "total": len(itens), "fora": sum(1 for i in itens if i["sinal"] in ("abaixo", "acima")), "itens": itens, "notas": _notas_da_categoria(nome, itens)})
     saida.sort(key=lambda g: (g["grupo"] == "Outros", -g["fora"], g["grupo"]))
     return saida
 
@@ -2452,7 +2531,7 @@ def texto_agenda(r: dict) -> str:
         return "Nada para o Calendário (sem consulta futura nem receita com validade futura)."
     t = f"Calendário: {r['criados']} evento(s) criado(s), {r['ja_feitos']} já estavam lá"
     if r["pendentes"]:
-        t += f", {r['pendentes']} pendente(s) ({r['erro']}). Quando o agente do Mac estiver no ar, rode: studio health --labs calendar"
+        t += f", {r['pendentes']} pendente(s) ({r['erro']}). Eles entram no Calendário assim que o agente do Mac estiver no ar."
     return t + "."
 
 

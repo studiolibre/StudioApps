@@ -32,11 +32,19 @@ enum GraficosDaSecao {
         default: return []
         }
     }
+
+    /// Busca as séries da subaba; medida sem pelo menos dois pontos ou com erro fica de fora (o gráfico é um complemento do texto).
+    static func carregar(_ chave: String) async -> [SerieApp] {
+        var achadas: [SerieApp] = []
+        for m in metricas(para: chave) {
+            if let s = try? await Painel.serie(m), s.pontos.count >= 2 { achadas.append(s) }
+        }
+        return achadas
+    }
 }
 
 struct GraficoView: View {
-    let metrica: String
-    @State private var serie: SerieApp?
+    let serie: SerieApp
 
     private static let formato: DateFormatter = {
         let f = DateFormatter()
@@ -46,24 +54,20 @@ struct GraficoView: View {
     }()
 
     var body: some View {
-        Group {
-            if let s = serie, s.pontos.count >= 2 {
-                VStack(alignment: .leading, spacing: 8) {
-                    TextoResumo(base: s.resumo)
-                    Chart {
-                        ForEach(Array(s.pontos.enumerated()), id: \.offset) { _, p in
-                            if let d = Self.formato.date(from: p.dia) {
-                                LineMark(x: .value("Dia", d), y: .value(s.titulo, valor(p.valor, s.metrica)))
-                                    .foregroundStyle(Cor.acento)
-                            }
-                        }
+        let s = serie
+        VStack(alignment: .leading, spacing: 8) {
+            TextoResumo(base: s.resumo)
+            Chart {
+                ForEach(Array(s.pontos.enumerated()), id: \.offset) { _, p in
+                    if let d = Self.formato.date(from: p.dia) {
+                        LineMark(x: .value("Dia", d), y: .value(s.titulo, valor(p.valor, s.metrica)))
+                            .foregroundStyle(Cor.acento)
                     }
-                    .chartYAxisLabel(s.metrica == "sono_total" ? "horas" : s.titulo)
-                    .frame(height: 180)
                 }
             }
+            .chartYAxisLabel(s.metrica == "sono_total" ? "horas" : s.titulo)
+            .frame(height: 180)
         }
-        .task { serie = try? await Painel.serie(metrica) }
     }
 
     /// O sono vem em minutos; o gráfico mostra horas.

@@ -271,6 +271,10 @@ for _ in range(50):
         break
     _t.sleep(0.2)
 confere("o histórico traz pergunta e resposta", st == 200 and j["respostas"] and j["respostas"][0]["pergunta"] == "Como foi meu sono?" and "Resposta de teste" in j["respostas"][0]["texto"], (st, str(j)[:300]))
+with banco.da_pessoa(PC):
+    ctx_t = ps.contexto_saude()
+confere("o contexto do Perguntar traz a data, a regra de 'esta semana' e os exames, consultas e receitas", "Hoje é" in ctx_t and "últimos 7 dias" in ctx_t and "## Exames" in ctx_t and "## Consultas" in ctx_t and "## Receitas" in ctx_t, ctx_t[:300])
+confere("o prompt manda usar o período mais próximo em vez de abrir com 'não há dado'", "período próximo" in ps.SISTEMA_SAUDE and "sem começar por 'não há dado'" in ps.SISTEMA_SAUDE)
 st, j = pedir("/api/app/v1/perguntar", tok_doc)
 with banco.da_pessoa(PC):
     confere("o histórico fica guardado no banco da pessoa (sobrevive a reinício)", ex.historico_perguntas() and ex.historico_perguntas()[0]["pergunta"] == "Como foi meu sono?", ex.historico_perguntas())
@@ -298,6 +302,23 @@ confere("cada exame traz último valor, anterior e pontos para o gráfico", hem.
 st, j = pedir("/api/app/v1/categorias", tok_doc)
 confere("cada exame traz o resumo da evolução em texto, feito por regra", "2 resultados" in hem["itens"][0]["resumo"] and "subiu 2.5" in hem["itens"][0]["resumo"] and "Último: 13.5" in hem["itens"][0]["resumo"], hem["itens"][0].get("resumo"))
 confere("as categorias do dono não trazem as do convidado", st == 200 and j.get("categorias") == [], (st, str(j)[:200]))
+with banco.da_pessoa(PC):
+    for i, (ch, nm, gr, v, sn) in enumerate((("colesterol_total", "Colesterol total", "Lipídios", 167.0, "dentro"), ("hdl", "HDL colesterol", "Lipídios", 37.0, "abaixo"),
+                                             ("nao_hdl", "Colesterol não HDL", "Lipídios", 130.0, ""), ("ldl", "LDL colesterol", "Lipídios", 107.0, ""),
+                                             ("triglicerideos", "Triglicerídeos", "Lipídios", 120.0, "dentro"), ("apo_b", "Apolipoproteína B", "", 90.0, ""),
+                                             ("testosterona_total", "Testosterona total", "Hormônios", 400.0, "dentro"), ("psa_total", "PSA total", "Hormônios", 0.9, "dentro"))):
+        ex._escrever(lambda con, i=i, ch=ch, nm=nm, gr=gr, v=v, sn=sn: con.execute(
+            "INSERT INTO exames_resultados (documento_id, dia, chave, nome, grupo, valor, valor_texto, unidade, sinal, ordem) VALUES (98,'2026-11-20',?,?,?,?,?,'u',?,?)",
+            (ch, nm, gr, v, str(v), sn, 50 + i)))
+    cats2 = ex.categorias_exames()
+lip = next((c for c in cats2 if c["grupo"] == "Lipídios"), {})
+confere("lipídios: subgrupos Colesterol e Triglicerídeos, em ordem", [i["subgrupo"] for i in lip["itens"] if i["chave"] in ("colesterol_total", "hdl", "ldl", "nao_hdl", "triglicerideos")][-1] == "Triglicerídeos"
+        and {i["subgrupo"] for i in lip["itens"] if i["chave"] in ("hdl", "ldl")} == {"Colesterol"}, [(i["chave"], i["subgrupo"]) for i in lip["itens"]])
+confere("exame fora do catálogo vai para a categoria pelo nome (apolipoproteína -> Lipídios)", any(i["chave"] == "apo_b" for i in lip["itens"]), [i["chave"] for i in lip["itens"]])
+notas = " ".join(lip["notas"])
+confere("lipídios: conferências por regra (não HDL, LDL calculado e relação total/HDL)", "não HDL bate" in notas and "LDL próximo" in notas and "4,5" in notas and "Fora da referência" in notas, notas)
+horm = next((c for c in cats2 if c["grupo"] == "Hormônios"), {})
+confere("hormônios: subgrupos Testosterona e SHBG e Próstata", {i["chave"]: i["subgrupo"] for i in horm["itens"]} == {"testosterona_total": "Testosterona e SHBG", "psa_total": "Próstata"}, horm.get("itens"))
 st, j = pedir("/api/app/v1/categorias", None)
 confere("categorias sem token: 401", st == 401, (st, j))
 hc._falhas_ip.clear()
