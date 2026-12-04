@@ -85,33 +85,58 @@ struct DocumentosView: View {
         .fullScreenCover(isPresented: $camera) {
             CameraDocumento { pdf in
                 camera = false
-                if let pdf = pdf { Task { await adicionar(pdf, nome: "Digitalização \(Date().formatted(date: .numeric, time: .omitted)).pdf") } }
+                if let pdf = pdf {
+                    let f = DateFormatter(); f.locale = Locale(identifier: "pt_BR"); f.dateFormat = "dd-MM-yyyy 'às' HH.mm"
+                    Task { await adicionar([(pdf, "Digitalização de \(f.string(from: Date())).pdf")]) }
+                }
             }
             .ignoresSafeArea()
         }
-        .fileImporter(isPresented: $arquivo, allowedContentTypes: [.pdf, .image], allowsMultipleSelection: false) { resultado in
-            guard case .success(let urls) = resultado, let url = urls.first else { return }
-            let acesso = url.startAccessingSecurityScopedResource()
-            defer { if acesso { url.stopAccessingSecurityScopedResource() } }
-            guard let dados = try? Data(contentsOf: url) else {
-                erro = "Não consegui abrir o arquivo escolhido."
-                anunciar("Não consegui abrir o arquivo escolhido.")
+        .fileImporter(isPresented: $arquivo, allowedContentTypes: [.pdf, .image], allowsMultipleSelection: true) { resultado in
+            guard case .success(let urls) = resultado, !urls.isEmpty else { return }
+            var lidos: [(Data, String)] = []
+            var naoAbriu: [String] = []
+            for url in urls {
+                let acesso = url.startAccessingSecurityScopedResource()
+                defer { if acesso { url.stopAccessingSecurityScopedResource() } }
+                if let dados = try? Data(contentsOf: url) { lidos.append((dados, url.lastPathComponent)) } else { naoAbriu.append(url.lastPathComponent) }
+            }
+            if lidos.isEmpty {
+                let t = naoAbriu.count == 1 ? "Não consegui abrir o arquivo \(naoAbriu[0])." : "Não consegui abrir os arquivos escolhidos."
+                erro = t
+                anunciar(t)
                 return
             }
-            Task { await adicionar(dados, nome: url.lastPathComponent) }
+            Task { await adicionar(lidos, naoAbriu: naoAbriu) }
         }
     }
 
-    private func adicionar(_ dados: Data, nome: String) async {
+    /// Envia um ou mais documentos, um de cada vez, e diz quais foram recebidos e quais falharam.
+    private func adicionar(_ docs: [(Data, String)], naoAbriu: [String] = []) async {
         enviando = true; aviso = nil; erro = nil
         defer { enviando = false }
-        do {
-            try await Painel.adicionarDocumento(dados, nome: nome)
-            aviso = "Documento adicionado. O StudioLibre vai ler e avisar quando houver o que conferir."
+        var recebidos: [String] = []
+        var falhas: [String] = naoAbriu
+        var motivo: String?
+        for (dados, nome) in docs {
+            do {
+                try await Painel.adicionarDocumento(dados, nome: nome)
+                recebidos.append(nome)
+            } catch {
+                falhas.append(nome)
+                motivo = (error as? LocalizedError)?.errorDescription
+            }
+        }
+        if !recebidos.isEmpty {
+            let lista = recebidos.joined(separator: "; ")
+            let quando = "O StudioLibre vai ler e avisar quando houver o que conferir."
+            aviso = recebidos.count == 1 ? "Recebido: \(lista). \(quando)" : "Recebidos \(recebidos.count) documentos: \(lista). \(quando)"
             anunciar(aviso ?? "")
             await recarregar()
-        } catch {
-            let t = (error as? LocalizedError)?.errorDescription ?? "Não consegui adicionar o documento. Tente de novo."
+        }
+        if !falhas.isEmpty {
+            let lista = falhas.joined(separator: "; ")
+            let t = (falhas.count == 1 ? "Não consegui adicionar \(lista)." : "Não consegui adicionar \(falhas.count) documentos: \(lista).") + " " + (motivo ?? "Tente de novo.")
             erro = t
             anunciar(t)
         }

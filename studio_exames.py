@@ -422,7 +422,8 @@ def _ocr(dados: bytes, nome: str) -> str:
         raise ErroExames("O documento é uma imagem e não achei o tesseract para lê-lo. Instale com: brew install tesseract tesseract-lang poppler")
     ext = Path(nome).suffix.lower()
     with tempfile.TemporaryDirectory(prefix="studio-ocr-") as pasta:
-        d = Path(pasta)
+        # O reconhecimento de texto não abre arquivos pelo atalho /tmp (sem a variável de pasta temporária, o serviço usa esse caminho): usa o caminho real.
+        d = Path(pasta).resolve()
         if ext == ".pdf":
             exe = shutil.which("pdftoppm")
             if not exe:

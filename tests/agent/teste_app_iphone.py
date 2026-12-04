@@ -102,6 +102,7 @@ confere("envio automático não fala nem avisa na tela (só o manual)", "origem 
 confere("relatório: uma linha por item, sem título repetido, e seletor sem texto cortado", 'separatedBy: "\\n")' in fontes["Relatorios.swift"] and "Section(titulo)" not in fontes["Relatorios.swift"] and "apportionsSegmentWidthsByContent" in fontes["Telas.swift"])
 confere("Ajuda mostra a versão e a compilação", "CFBundleVersion" in fontes["Ajustes.swift"])
 confere("documentos pelo app: câmera de digitalização, arquivo e envio autenticado", "VNDocumentCameraViewController" in fontes["Documentos.swift"] and "fileImporter" in fontes["Documentos.swift"] and "/api/app/v1/documento" in todo and "NSCameraUsageDescription" in yml)
+confere("documentos: vários arquivos de uma vez e aviso com o nome de cada documento recebido", "allowsMultipleSelection: true" in fontes["Documentos.swift"] and "Recebidos \\(recebidos.count) documentos" in fontes["Documentos.swift"] and "Recebido: \\(lista)" in fontes["Documentos.swift"])
 confere("prontuário com Exames, Consultas, Receitas e Documentos, sem passar de 5 abas", "ProntuarioView" in fontes["Telas.swift"] and "Painel.prontuario" in fontes["Documentos.swift"])
 confere("permissão de saúde fala em coletar, não em enviar", "para coletar" in yml and "para enviar ao seu" not in yml)
 confere("conferência: descartados podem ser reabertos", "Descartados" in fontes["Documentos.swift"] and 'acao: "reabrir"' in fontes["Documentos.swift"] and "DocumentoDescartado" in fontes["Painel.swift"])
