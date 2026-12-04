@@ -86,6 +86,7 @@ body{font-size:19px;line-height:1.7;max-width:50rem}main{overflow-wrap:anywhere}
 .meta{color:var(--suave);font-size:.9em}.lista{list-style:none;padding:0}.lista li{border-bottom:1px solid var(--linha);padding:.6rem 0}
 form.campos label{display:block;margin-top:.9rem;font-weight:700}form.campos input[type=text],form.campos select,form.campos input[type=file]{display:block;width:100%;max-width:30rem}
 """
+CSS += design.tom("learn")  # tom do aplicativo dentro da família de cores (studiolibre_design.ACENTOS_APP)
 
 
 def plural(n: int, um: str, varios: str) -> str:

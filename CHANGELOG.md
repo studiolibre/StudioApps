@@ -4,7 +4,7 @@ Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recur
 
 ## 2026-12-03
 
-- Identidade visual comum entre web e app: o índigo passa a ser a cor-mãe dos aplicativos na web, e cada aplicativo (Health, Games, Finance, Hub e News) tem o próprio tom, dentro da mesma família, nos temas claro e escuro. O app do iPhone ganha acento, fundo, bordas e botões nas cores da mesma família da web, e o texto de erro usa a cor de erro da família, com contraste conferido. Rótulos e leitura por VoiceOver não mudam.
+- Identidade visual comum entre web e app: o índigo passa a ser a cor-mãe dos aplicativos na web, e cada aplicativo (Health, Games, Finance, Hub, News, Learn e Trading) tem o próprio tom, dentro da mesma família, nos temas claro e escuro. O app do iPhone ganha acento, fundo, bordas e botões nas cores da mesma família da web, e o texto de erro usa a cor de erro da família, com contraste conferido. Rótulos e leitura por VoiceOver não mudam.
 - Studio Health: ao descartar um documento, a leitura dele é mantida. No app, em Documentos › Conferir, a seção Descartados permite reabrir o documento e devolvê-lo à conferência.
 - Studio Health: o resumo diário de saúde passa a sair às 7h, para todas as pessoas.
 - Notificações pelo app: quem instala o app do iPhone passa a receber os avisos do Studio Health por ele, com toque que abre o aviso. Ajustes › Avisos tem a opção de ligar e desligar neste aparelho, e sair da conta remove o aparelho. Sem o app, a conta principal segue recebendo como antes; convidados sem o app veem os avisos no painel.
