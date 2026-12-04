@@ -31,6 +31,7 @@ struct DocumentosView: View {
     @State private var erro: String?
     @State private var recebidos: [String] = []
     @State private var aConferir: [DocumentoAConferir] = []
+    @State private var descartados: [DocumentoDescartado] = []
     @State private var idConferir: Int?
     @State private var abrirConferir = false
 
@@ -46,15 +47,21 @@ struct DocumentosView: View {
                 if let erro = erro { Text(erro).foregroundColor(Cor.erro) }
             }.grupoStudio()
             Section("Recebidos") {
-                if recebidos.isEmpty && aConferir.isEmpty {
+                if recebidos.isEmpty && aConferir.isEmpty && descartados.isEmpty {
                     Text("Nenhum documento recebido ainda. Adicione um exame, uma receita ou um encaminhamento; o StudioLibre lê o documento e avisa quando houver o que conferir.")
                 } else {
                     // Documento que aguarda conferência: uma linha de texto e, logo abaixo, o botão Conferir.
                     ForEach(aConferir) { d in
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("\(rotulo(d)), pendente")
+                            Text("\(Self.rotulo(d.tipo, d.dia)), pendente")
                             Button("Conferir") { idConferir = d.id; abrirConferir = true }
                                 .botaoStudio(.principal)
+                        }
+                    }
+                    ForEach(descartados) { d in
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("\(Self.rotulo(d.tipo, d.dia)), descartado")
+                            Button("Reabrir") { Task { await reabrir(d.id) } }.botaoStudio(.secundario)
                         }
                     }
                     ForEach(Array(recebidos.enumerated()), id: \.offset) { _, linha in Text(Self.limpar(linha)) }
@@ -102,8 +109,10 @@ struct DocumentosView: View {
 
     private func recarregar() async {
         do {
-            aConferir = try await Painel.aConferir()
-            let pendentes = Set(aConferir.map { $0.id })
+            let c = try await Painel.conferencia()
+            aConferir = c.documentos
+            descartados = c.descartados ?? []
+            let pendentes = Set(aConferir.map { $0.id } + descartados.map { $0.id })
             let r = try await Painel.buscar("documentos")
             recebidos = r.texto.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { linha in
                 guard !linha.isEmpty, !linha.hasPrefix("Ainda não há dados"), !linha.contains("aguardam a sua conferência") else { return false }
@@ -126,10 +135,22 @@ struct DocumentosView: View {
     }
 
     /// "Exame de laboratório, 20/11/2026" a partir do tipo e do dia (AAAA-MM-DD) do servidor.
-    private func rotulo(_ d: DocumentoAConferir) -> String {
-        let tipo = d.tipo.prefix(1).uppercased() + d.tipo.dropFirst()
-        let p = d.dia.split(separator: "-")
-        return p.count == 3 ? "\(tipo), \(p[2])/\(p[1])/\(p[0])" : tipo
+    static func rotulo(_ tipo: String, _ dia: String) -> String {
+        let t = tipo.prefix(1).uppercased() + tipo.dropFirst()
+        let p = dia.split(separator: "-")
+        return p.count == 3 ? "\(t), \(p[2])/\(p[1])/\(p[0])" : t
+    }
+
+    private func reabrir(_ id: Int) async {
+        do {
+            try await Painel.decidir(id, acao: "reabrir")
+            aviso = "Documento devolvido à conferência."
+            anunciar("Documento devolvido à conferência.")
+            await recarregar()
+        } catch {
+            erro = (error as? LocalizedError)?.errorDescription ?? "Não consegui reabrir o documento. Tente de novo."
+            anunciar(erro ?? "")
+        }
     }
 }
 
@@ -177,10 +198,10 @@ struct ConferirView: View {
     /// Quando informado, mostra só esse documento (vindo do botão Conferir da lista).
     var soId: Int? = nil
     @State private var docs: [DocumentoAConferir] = []
-    @State private var descartados: [DocumentoDescartado] = []
     @State private var carregou = false
     @State private var erro: String?
     @State private var aviso: String?
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         List {
@@ -193,18 +214,12 @@ struct ConferirView: View {
                 ConferirDocumento(doc: d) { texto in
                     aviso = texto
                     anunciar(texto)
-                    Task { await recarregar() }
+                    // Vindo da lista, depois de guardar ou descartar volta para ela (o aviso é anunciado pelo leitor de tela).
+                    if soId != nil { dismiss() } else { Task { await recarregar() } }
                 } falha: { texto in
                     erro = texto
                     anunciar(texto)
                 }
-            }
-            if !descartados.isEmpty {
-                Section("Descartados") {
-                    ForEach(descartados) { d in
-                        Button("Reabrir \(d.tipo)" + (d.dia.isEmpty ? "" : " de \(d.dia)")) { Task { await reabrir(d.id) } }.botaoStudio(.secundario)
-                    }
-                }.grupoStudio()
             }
             Text("O StudioLibre não substitui um profissional de saúde.").font(.footnote)
         }.temaStudio()
@@ -218,26 +233,11 @@ struct ConferirView: View {
         do {
             let r = try await Painel.conferencia()
             docs = r.documentos
-            descartados = r.descartados ?? []
             erro = nil
         } catch {
             erro = (error as? LocalizedError)?.errorDescription ?? "Não consegui carregar os documentos."
         }
         carregou = true
-    }
-}
-
-extension ConferirView {
-    fileprivate func reabrir(_ id: Int) async {
-        do {
-            try await Painel.decidir(id, acao: "reabrir")
-            aviso = "Documento devolvido à conferência."
-            anunciar("Documento devolvido à conferência.")
-            await recarregar()
-        } catch {
-            erro = (error as? LocalizedError)?.errorDescription ?? "Não consegui reabrir o documento. Tente de novo."
-            anunciar(erro ?? "")
-        }
     }
 }
 
