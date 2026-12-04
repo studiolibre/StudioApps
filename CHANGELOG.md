@@ -4,6 +4,7 @@ Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recur
 
 ## 2026-12-04
 
+- Documentos no app: um arquivo recém-enviado aparece na lista de recebidos como "aguardando processamento" até a leitura terminar, e a lista se atualiza sozinha enquanto houver arquivo esperando; ao ser lido, a linha passa a ter o botão Conferir, e depois de guardado o documento fica na lista como confirmado.
 - Documentos no app: cada documento da lista de recebidos traz o que o distingue de outro do mesmo tipo e dia (por exemplo o medicamento e quem prescreveu numa receita, a especialidade num encaminhamento, o grupo de exames num resultado de laboratório), antes só havia o tipo e a data.
 - Conferência no app: guardar um documento responde assim que os dados são gravados, sem esperar a agenda e as sugestões; repetir o pedido de um documento já guardado deixa de dar erro, o app tenta de novo sozinho quando o servidor está ocupado, a tela diz "Guardando, aguarde." enquanto processa e a lista de recebidos se atualiza ao voltar.
 - Conferência de documentos no app: cada ponto lido tem os botões Editar, para corrigir à mão o que não foi lido direito, e Deixar de fora. Os documentos enviados ficam guardados e podem ser baixados de volta pelo app, com a folha de compartilhamento do iPhone (Salvar em Arquivos, AirDrop e outros).

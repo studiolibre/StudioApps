@@ -361,7 +361,9 @@ confere("pastas criadas", all((ex.DIR / s).is_dir() for s in ("inbox", "archive"
 (entrada / "novo.pdf").touch()
 os.utime(entrada / "novo.pdf", (datetime.now().timestamp() - 10,) * 2)
 os.utime(entrada / "quebrado.pdf", (datetime.now().timestamp() - 10,) * 2)
+confere("arquivo na entrada aparece como aguardando processamento", {a["nome"] for a in ex.aguardando_processamento()} == {"novo.pdf", "quebrado.pdf", "nota.docx"}, ex.aguardando_processamento())
 rs = ex.processar_entrada()
+confere("depois da leitura, só espera o arquivo ainda sendo copiado", [a["nome"] for a in ex.aguardando_processamento()] == ["nota.docx"], ex.aguardando_processamento())
 nomes = {x["arquivo"]: x for x in rs}
 confere("pasta: documento bom vira pendente e sai da entrada", nomes["novo.pdf"]["ok"] and not (entrada / "novo.pdf").exists())
 confere("pasta: arquivo ruim vai para revisar com o motivo", not nomes["quebrado.pdf"]["ok"] and (ex.DIR / "review" / "quebrado.pdf").exists() and (ex.DIR / "review" / "quebrado.pdf.motivo.txt").exists(), nomes)

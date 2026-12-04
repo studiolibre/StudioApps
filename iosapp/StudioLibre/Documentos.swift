@@ -34,6 +34,8 @@ struct DocumentosView: View {
     @State private var confirmados: [DocumentoConfirmado] = []
     @State private var verConfirmados = false
     @State private var aConferir: [DocumentoAConferir] = []
+    @State private var aguardando: [DocumentoAguardando] = []
+    @State private var acompanhando = false
     @State private var descartados: [DocumentoDescartado] = []
     @State private var idConferir: Int?
     @State private var abrirConferir = false
@@ -50,9 +52,13 @@ struct DocumentosView: View {
                 if let erro = erro { Text(erro).foregroundColor(Cor.erro) }
             }.grupoStudio()
             Section("Recebidos") {
-                if confirmados.isEmpty && aConferir.isEmpty && descartados.isEmpty {
+                if confirmados.isEmpty && aConferir.isEmpty && descartados.isEmpty && aguardando.isEmpty {
                     Text("Nenhum documento recebido ainda. Adicione um exame, uma receita ou um encaminhamento; o StudioLibre lê o documento e avisa quando houver o que conferir.")
                 } else {
+                    // Arquivo recebido que ainda não foi lido: só a linha de situação (o botão Conferir aparece quando a leitura termina).
+                    ForEach(aguardando) { a in
+                        Text("\(a.nome), aguardando processamento")
+                    }
                     // Documento que aguarda conferência: uma linha de texto e, logo abaixo, o botão Conferir.
                     ForEach(aConferir) { d in
                         VStack(alignment: .leading, spacing: 8) {
@@ -88,7 +94,7 @@ struct DocumentosView: View {
         .onChange(of: abrirConferir) { aberta in
             if !aberta { Task { await recarregar() } }   // ao voltar da conferência a lista já mostra o que mudou
         }
-        .task { await recarregar() }
+        .task { await recarregar(); await acompanhar() }
         .refreshable { await recarregar() }
         .fullScreenCover(isPresented: $camera) {
             CameraDocumento { pdf in
@@ -141,6 +147,7 @@ struct DocumentosView: View {
             aviso = recebidos.count == 1 ? "Recebido: \(lista). \(quando)" : "Recebidos \(recebidos.count) documentos: \(lista). \(quando)"
             anunciar(aviso ?? "")
             await recarregar()
+            await acompanhar()
         }
         if !falhas.isEmpty {
             let lista = falhas.joined(separator: "; ")
@@ -154,11 +161,25 @@ struct DocumentosView: View {
         do {
             let c = try await Painel.conferencia()
             aConferir = c.documentos
+            aguardando = c.aguardando ?? []
             descartados = c.descartados ?? []
             confirmados = c.confirmados ?? []
             erro = nil
         } catch {
             erro = (error as? LocalizedError)?.errorDescription ?? "Não consegui carregar os documentos. Puxe a tela para baixo para tentar de novo."
+        }
+    }
+
+    /// Enquanto houver arquivo esperando a leitura, atualiza a lista a cada poucos segundos (no máximo cerca de 4 minutos).
+    private func acompanhar() async {
+        guard !acompanhando else { return }
+        acompanhando = true
+        defer { acompanhando = false }
+        var voltas = 0
+        while !aguardando.isEmpty && voltas < 30 && !Task.isCancelled {
+            try? await Task.sleep(nanoseconds: 8_000_000_000)
+            await recarregar()
+            voltas += 1
         }
     }
 

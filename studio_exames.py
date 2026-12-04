@@ -2125,6 +2125,21 @@ def detalhe_documento(doc_id: int) -> str:
     return (base or pessoa)[:90]
 
 
+def aguardando_processamento() -> list:
+    """Arquivos já recebidos que ainda esperam a leitura (estão na pasta de entrada), do mais antigo ao mais novo: [{nome}]."""
+    pasta = _pasta_inbox()
+    if not pasta.is_dir():
+        return []
+    achados = []
+    for arq in pasta.iterdir():
+        if arq.is_file() and not arq.name.startswith(".") and arq.suffix.lower() in EXT_OK:
+            try:
+                achados.append((arq.stat().st_mtime, arq.name))
+            except OSError:
+                continue
+    return [{"nome": n} for _, n in sorted(achados)]
+
+
 def pendentes() -> list:
     return _ler("SELECT id, tipo, arquivo, dia, emissor, criado FROM documentos_saude WHERE estado = 'pendente' ORDER BY id")
 

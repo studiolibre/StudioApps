@@ -936,7 +936,7 @@ class Painel(nuvem.ManipuladorBase):
                                      "respostas": exames.historico_perguntas()})
                     return
                 if chave == "conferir":
-                    self._json(200, {"ok": True, "documentos": [
+                    self._json(200, {"ok": True, "aguardando": exames.aguardando_processamento(), "documentos": [
                         {"id": d["id"], "tipo": exames._TIPO_PT.get(d["tipo"], d["tipo"]), "dia": d["dia"] or "", "arquivo": d["arquivo"] or "", "detalhe": exames.detalhe_documento(d["id"]), "resumo": exames.resumo_documento(d["id"], para_app=True),
                          "itens": exames.itens_do_documento(d["id"])}
                         for d in exames.pendentes()],

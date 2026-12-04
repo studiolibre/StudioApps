@@ -218,6 +218,7 @@ st, j = pedir("/api/app/v1/conferir", tok4, metodo="POST", corpo={"id": doc_c, "
 confere("convidado confirma o documento sem ir ao Calendário do Mac", st == 200 and j.get("ok") and j.get("guardados") == 1, (st, j))
 st, j = pedir("/api/app/v1/conferir", tok4)
 confere("a fila traz os documentos já confirmados (id, tipo e dia) e o confirmado sai dos pendentes", st == 200 and any(c["id"] == doc_c and c["dia"] == "2026-12-01" and c["tipo"] for c in j.get("confirmados", [])) and all(d["id"] != doc_c for d in j.get("documentos", [])), (st, str(j)[:300]))
+confere("a fila lista os arquivos recebidos que ainda esperam a leitura", isinstance(pedir("/api/app/v1/conferir", tok4)[1].get("aguardando"), list))
 st, j = pedir("/api/app/v1/conferir", tok4, metodo="POST", corpo={"id": doc_c, "acao": "confirmar"})
 confere("repetir a confirmação (a resposta se perdeu) responde que já está guardado, sem erro", st == 200 and j.get("ok") and j.get("repetido"), (st, j))
 confere("a fila traz o detalhe de cada documento confirmado", any(c["id"] == doc_c and "Medicamento Y" in c.get("detalhe", "") for c in pedir("/api/app/v1/conferir", tok4)[1].get("confirmados", [])), pedir("/api/app/v1/conferir", tok4)[1].get("confirmados"))

@@ -288,7 +288,14 @@ struct DocumentoConfirmado: Decodable, Identifiable {
     var detalhe: String? = nil
 }
 
+/// Arquivo recebido que ainda espera a leitura.
+struct DocumentoAguardando: Decodable, Identifiable {
+    let nome: String
+    var id: String { nome }
+}
+
 struct RespostaConferir: Decodable {
+    var aguardando: [DocumentoAguardando]? = nil
     let documentos: [DocumentoAConferir]
     let descartados: [DocumentoDescartado]?
     let confirmados: [DocumentoConfirmado]?
