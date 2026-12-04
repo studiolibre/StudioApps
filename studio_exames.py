@@ -2359,6 +2359,36 @@ def sincronizar_agenda(post=None, hoje: date = None) -> dict:
     return res
 
 
+def agenda_do_aparelho(hoje: date = None) -> list:
+    """Itens da agenda (consultas futuras e dia do pedido de renovação) que ainda não foram criados e que o app cria no aparelho da pessoa."""
+    hoje = hoje or date.today()
+    feitos = {r["chave"] for r in _ler("SELECT chave FROM agenda_saude WHERE estado = 'feito'")}
+    saida = []
+    for it in _eventos_pendentes(hoje):
+        if it["chave"] in feitos:
+            continue
+        d = dict(it["dado"])
+        d["notas"] = re.sub(r"\s*Detalhes:.*$", "", d["notas"]).strip()
+        saida.append({"chave": it["chave"], "tipo": it["tipo"], "titulo": d["titulo"], "dia": d["data"], "hora": d.get("hora") or "",
+                      "local": d.get("local") or "", "duracao_min": d.get("duracao_min") or 60,
+                      "alertas_min_antes": d.get("alertas_min_antes") or [], "alerta_dias_antes": d.get("alerta_dias_antes") or 0,
+                      "notas": d["notas"], "evento": True})
+    return saida
+
+
+def agenda_marcar_aparelho(chave: str, hoje: date = None) -> dict:
+    """O app criou o item no aparelho: registra como feito, para não oferecer de novo."""
+    hoje = hoje or date.today()
+    for it in _eventos_pendentes(hoje):
+        if it["chave"] == chave:
+            _escrever(lambda con: con.execute(
+                "INSERT INTO agenda_saude (chave, tipo, dia, titulo, estado, detalhe, atualizado) VALUES (?,?,?,?,?,?,?) "
+                "ON CONFLICT(chave) DO UPDATE SET estado = excluded.estado, detalhe = excluded.detalhe, atualizado = excluded.atualizado",
+                (it["chave"], it["tipo"], it["dia"], it["dado"]["titulo"], "feito", "aparelho", _agora())))
+            return {"chave": chave, "estado": "feito"}
+    raise ErroExames("Esse item não está mais na agenda.")
+
+
 def texto_agenda(r: dict) -> str:
     if not (r["criados"] or r["pendentes"] or r["ja_feitos"]):
         return "Nada para o Calendário (sem consulta futura nem receita com validade futura)."

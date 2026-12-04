@@ -213,6 +213,48 @@ st, j = pedir("/api/app/v1/conferir", tok4, metodo="POST", corpo={"id": doc_c, "
 confere("ação desconhecida: 400", st == 400, (st, j))
 st, j = pedir("/api/app/v1/conferir", None, metodo="POST", corpo={"id": 1, "acao": "descartar"})
 confere("conferência sem token: 401", st == 401, (st, j))
+import studio_clinico as _cl  # noqa: E402
+amanha = (datetime.now() + timedelta(days=20)).strftime("%Y-%m-%d")
+with banco.da_pessoa(PC):
+    for ch, tp, ti in (("t-cons", "consulta", "Consulta de retorno"), ("t-perg", "pergunta", "Perguntar ao médico sobre o resultado")):
+        ex._escrever(lambda con, ch=ch, tp=tp, ti=ti: con.execute(
+            "INSERT INTO sugestoes_saude (chave, tipo, titulo, motivo, quando, base, origem, estado, criado, atualizado, compromisso, acao) VALUES (?,?,?,?,?,?,?,'aberta',?,?,?,?)",
+            (ch, tp, ti, "Motivo de teste", "", "", "regra", agora, agora, "", "marcar consulta" if tp == "consulta" else "")))
+    ids_s = {r["chave"]: r["id"] for r in ex._ler("SELECT id, chave FROM sugestoes_saude")}
+st, j = pedir("/api/app/v1/sugestoes", tok4)
+confere("convidado lista as sugestões abertas no modo aparelho", st == 200 and j.get("modo") == "aparelho" and {ids_s["t-cons"], ids_s["t-perg"]} <= {x["id"] for x in j.get("sugestoes", [])}, (st, str(j)[:300]))
+st, j = pedir("/api/app/v1/sugestoes", tok_doc)
+confere("a lista do dono não traz as sugestões do convidado e o modo é Mac", st == 200 and j.get("modo") == "mac" and all(x["titulo"] != "Consulta de retorno" for x in j["sugestoes"]), (st, str(j)[:200]))
+st, j = pedir("/api/app/v1/sugestoes", None)
+confere("sugestões sem token: 401", st == 401, (st, j))
+st, j = pedir("/api/app/v1/sugestoes", tok4, metodo="POST", corpo={"id": ids_s["t-cons"], "acao": "aceitar", "data": amanha, "hora": "14:30"})
+cr = j.get("criar", {})
+confere("aceitar no convidado só prepara: devolve o evento para o app criar", st == 200 and j.get("modo") == "aparelho" and cr.get("destino") == "evento" and cr.get("dia") == amanha and cr.get("hora") == "14:30" and "Studio Health" in cr.get("titulo", ""), (st, j))
+with banco.da_pessoa(PC):
+    estado = ex._ler("SELECT estado FROM sugestoes_saude WHERE id = ?", (ids_s["t-cons"],))[0]["estado"]
+confere("preparar não muda o estado da sugestão", estado == "aberta", estado)
+st, j = pedir("/api/app/v1/sugestoes", tok4, metodo="POST", corpo={"id": ids_s["t-cons"], "acao": "aceitar", "data": "2020-01-01"})
+confere("data passada é recusada", st == 400 and "motivo" in j, (st, j))
+st, j = pedir("/api/app/v1/sugestoes", tok4, metodo="POST", corpo={"id": ids_s["t-cons"], "acao": "aceitar"})
+confere("sem data a consulta vira lembrete", st == 200 and j.get("criar", {}).get("destino") == "lembrete", (st, j))
+st, j = pedir("/api/app/v1/sugestoes", tok4, metodo="POST", corpo={"id": ids_s["t-cons"], "acao": "concluir"})
+confere("concluir marca como aceita", st == 200 and j.get("estado") == "aceita", (st, j))
+st, j = pedir("/api/app/v1/sugestoes", tok4, metodo="POST", corpo={"id": ids_s["t-cons"], "acao": "concluir"})
+confere("concluir duas vezes é recusado", st == 400, (st, j))
+st, j = pedir("/api/app/v1/sugestoes", tok4, metodo="POST", corpo={"id": ids_s["t-perg"], "acao": "responder", "texto": "Perguntei, está tudo bem."})
+confere("responder uma pergunta", st == 200 and j.get("ok"), (st, j))
+st, j = pedir("/api/app/v1/sugestoes", tok4)
+confere("as tratadas saem da lista", st == 200 and not ({ids_s["t-cons"], ids_s["t-perg"]} & {x["id"] for x in j.get("sugestoes", [])}), (st, str(j)[:200]))
+st, j = pedir("/api/app/v1/sugestoes", tok4, metodo="POST", corpo={"id": 99999, "acao": "recusar"})
+confere("sugestão inexistente: 400 sem terminal", st == 400 and "studio" not in j.get("motivo", ""), (st, j))
+st, j = pedir("/api/app/v1/sugestoes", tok4, metodo="POST", corpo={"id": 1, "acao": "voar"})
+confere("ação desconhecida nas sugestões: 400", st == 400, (st, j))
+st, j = pedir("/api/app/v1/agenda", tok4)
+confere("agenda do convidado responde no modo aparelho", st == 200 and j.get("modo") == "aparelho" and isinstance(j.get("itens"), list), (st, str(j)[:200]))
+st, j = pedir("/api/app/v1/agenda", tok_doc)
+confere("agenda do dono fica no Mac: modo mac e sem itens", st == 200 and j.get("modo") == "mac" and j.get("itens") == [], (st, str(j)[:200]))
+st, j = pedir("/api/app/v1/agenda", tok4, metodo="POST", corpo={"chave": "inexistente", "acao": "concluir"})
+confere("marcar item que não existe na agenda: 400", st == 400, (st, j))
 st, j = enviar_doc(tok_doc, b"isto nao e um documento")
 confere("arquivo que não é PDF nem imagem: 400", st == 400, (st, j))
 st, j = enviar_doc(tok_doc, pdf_min)

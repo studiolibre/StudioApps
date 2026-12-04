@@ -850,6 +850,9 @@ class Painel(nuvem.ManipuladorBase):
         if app_api.ativa() and self.command == "POST" and chave0 == "conferir":
             self._api_conferir()
             return
+        if app_api.ativa() and self.command == "POST" and chave0 in ("sugestoes", "agenda"):
+            self._api_agenda(chave0)
+            return
         if not app_api.ativa() or self.command not in ("GET", "HEAD"):
             self._json(404, {"ok": False, "motivo": "indisponível"})
             return
@@ -870,6 +873,17 @@ class Painel(nuvem.ManipuladorBase):
                     return
                 if chave == "conta":
                     self._json(200, {"ok": True, **app_api.conta(app_api.token_do_cabecalho(self.headers))})
+                    return
+                if chave == "sugestoes":
+                    modo = "mac" if pessoa == "dono" else "aparelho"
+                    self._json(200, {"ok": True, "modo": modo, "sugestoes": [
+                        {"id": x["id"], "tipo": x["tipo"], "titulo": x["titulo"], "motivo": x["motivo"], "quando": x["quando"] or "", "compromisso": x["compromisso"] or "",
+                         "destino": clinico.destino_da_sugestao(x), "pede_data": x["tipo"] in ("consulta", "exame") and not x["compromisso"]}
+                        for x in clinico.listar()]})
+                    return
+                if chave == "agenda":
+                    modo = "mac" if pessoa == "dono" else "aparelho"
+                    self._json(200, {"ok": True, "modo": modo, "itens": exames.agenda_do_aparelho() if modo == "aparelho" else []})
                     return
                 if chave == "conferir":
                     self._json(200, {"ok": True, "documentos": [
@@ -1032,6 +1046,66 @@ class Painel(nuvem.ManipuladorBase):
             self._json(400, {"ok": False, "motivo": "Falta a data do documento. Informe a data e tente de novo." if "Falta a data" in m else m[:200]})
         except Exception as ex:  # noqa: BLE001
             sys.stderr.write(f"{time.strftime('%H:%M:%S')} erro na conferência pelo app: {type(ex).__name__}: {str(ex)[:200]}\n")
+            self._json(500, {"ok": False, "motivo": "erro interno"})
+
+    def _api_agenda(self, quem: str) -> None:
+        """Sugestões de acompanhamento e itens da agenda pelo app. Dono: o Calendário e o Lembretes do Mac criam (e sincronizam com o iPhone).
+        Convidado: o servidor só valida e devolve o que criar; o app cria no aparelho da pessoa e depois confirma com acao=concluir."""
+        ip = self._ip()
+        if nuvem.login_bloqueado(ip):
+            self._json(429, {"ok": False, "motivo": "tentativas demais"})
+            return
+        pessoa = app_api.validar(app_api.token_do_cabecalho(self.headers))
+        if not pessoa:
+            nuvem.registrar_falha(ip)
+            self._json(401, {"ok": False, "motivo": "token inválido"})
+            return
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            dado = json.loads(self.rfile.read(n).decode("utf-8")) if 0 < n <= 65536 else None
+            if not isinstance(dado, dict):
+                raise ValueError("formato")
+            acao = str(dado.get("acao", ""))
+            ident = str(dado.get("chave", ""))[:200] if quem == "agenda" else ""
+            sid = int(dado.get("id")) if quem == "sugestoes" else 0
+            data, hora = str(dado.get("data") or "")[:10], str(dado.get("hora") or "")[:5]
+            texto = str(dado.get("texto") or "")[:400]
+        except (ValueError, TypeError):
+            self._json(400, {"ok": False, "motivo": "pedido inválido"})
+            return
+        dono = pessoa == "dono"
+        try:
+            with banco.da_pessoa(pessoa):
+                if quem == "agenda":
+                    if acao != "concluir" or dono:
+                        self._json(400, {"ok": False, "motivo": "ação desconhecida"})
+                    else:
+                        self._json(200, {"ok": True, **exames.agenda_marcar_aparelho(ident)})
+                elif acao == "aceitar":
+                    sug = clinico._sug(sid)
+                    if dono or sug["tipo"] == "pergunta":
+                        r = clinico.aceitar(sid, data=data, hora=hora)
+                        ok = bool(r.get("evento") or r.get("lembrete") or sug["tipo"] == "pergunta")
+                        self._json(200 if ok else 502, {"ok": ok, "modo": "mac", "texto": r["texto"]})
+                    else:
+                        p = clinico.preparar_aceite(sid, data=data, hora=hora)
+                        self._json(200, {"ok": True, "modo": "aparelho", "texto": p["feito"], "criar": {
+                            "destino": p["destino"], "titulo": p["titulo"], "dia": p["dia"], "hora": p["hora"], "notas": p["notas"],
+                            "duracao_min": p["dado"].get("duracao_min", 60), "alertas_min_antes": p["dado"].get("alertas_min_antes", [])}})
+                elif acao == "concluir" and not dono:
+                    self._json(200, {"ok": True, **clinico.concluir_no_aparelho(sid)})
+                elif acao == "recusar":
+                    self._json(200, {"ok": True, **clinico.recusar(sid)})
+                elif acao == "adiar":
+                    self._json(200, {"ok": True, **clinico.adiar(sid, 14)})
+                elif acao == "responder":
+                    self._json(200, {"ok": True, **clinico.responder(sid, texto)})
+                else:
+                    self._json(400, {"ok": False, "motivo": "ação desconhecida"})
+        except (clinico.ErroClinico, exames.ErroExames) as ex:
+            self._json(400, {"ok": False, "motivo": str(ex)[:200]})
+        except Exception as ex:  # noqa: BLE001
+            sys.stderr.write(f"{time.strftime('%H:%M:%S')} erro na agenda pelo app: {type(ex).__name__}: {str(ex)[:200]}\n")
             self._json(500, {"ok": False, "motivo": "erro interno"})
 
     def _app_entrar(self) -> None:

@@ -414,7 +414,7 @@ def listar(todas: bool = False, hoje: date = None) -> list:
 def _sug(sid: int) -> dict:
     r = ex._ler("SELECT * FROM sugestoes_saude WHERE id = ?", (int(sid),))
     if not r:
-        raise ErroClinico(f"Não há sugestão {sid}. Veja a lista: studio health --labs suggestions")
+        raise ErroClinico(f"Não há sugestão {sid}.")
     return r[0]
 
 
@@ -455,16 +455,12 @@ def destino_da_sugestao(s: dict, data: str = "", hoje: date = None) -> str:
     return "evento" if fixa and fixa >= hoje.isoformat() else "lembrete"
 
 
-def aceitar(sid: int, post=None, hoje: date = None, data: str = "", hora: str = "") -> dict:
-    """Aceita a sugestão. `data` (AAAA-MM-DD) e `hora` (HH:MM) opcionais: quem já marcou a consulta informa quando, e ela vira evento no Calendário."""
+def preparar_aceite(sid: int, hoje: date = None, data: str = "", hora: str = "") -> dict:
+    """Valida o aceite e devolve o que iria à agenda, sem gravar nada: {destino, dia, hora, titulo, notas, dado, feito}. `dado` é o corpo do agente do Mac."""
     s = _sug(sid)
     if s["estado"] not in ("aberta", "adiada"):
         raise ErroClinico(f"A sugestão {sid} está {s['estado']}.")
     hoje = hoje or date.today()
-    agora = ex._agora()
-    if s["tipo"] == "pergunta":
-        ex._escrever(lambda con: con.execute("UPDATE sugestoes_saude SET estado='aceita', atualizado=? WHERE id=?", (agora, s["id"])))
-        return {"id": s["id"], "lembrete": False, "evento": False, "texto": "Pergunta registrada como vista. Para guardar a resposta: studio health --labs suggestions answer ID TEXTO."}
     if data and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", data):
         raise ErroClinico("A data é AAAA-MM-DD.")
     if data and data < hoje.isoformat():
@@ -473,22 +469,45 @@ def aceitar(sid: int, post=None, hoje: date = None, data: str = "", hora: str = 
         raise ErroClinico("A hora é HH:MM, por exemplo 14:30.")
     dest = destino_da_sugestao(s, data, hoje)
     titulo = _titulo_agenda(s)
-    notas = "Criado pelo StudioLibre a partir de uma sugestão que você aceitou. Detalhes: studio health --labs suggestions."
+    notas = "Criado pelo StudioLibre a partir de uma sugestão que você aceitou."
     if dest == "evento":
         dia = data or s["compromisso"]
         dado = {"titulo": titulo, "data": dia, "duracao_min": 60, "alertas_min_antes": [60, 1440], "notas": notas}
         if hora:
             dado["hora"] = hora
-        ok, msg = agenda.enviar("sugestao_saude_evento", dado, post)
         feito = f"Evento criado no Calendário para {ex._br(dia)}" + (f" às {hora}" if hora else " (dia inteiro)") + "."
     else:
         dia = s["quando"] if s["quando"] and s["quando"] >= hoje.isoformat() else hoje.isoformat()
-        ok, msg = agenda.enviar("sugestao_saude", {"titulo": titulo, "vencimento": dia, "hora": 9, "notas": notas}, post)
+        dado = {"titulo": titulo, "vencimento": dia, "hora": 9, "notas": notas}
         feito = f"Lembrete criado para {ex._br(dia)}."
+    return {"destino": dest, "dia": dia, "hora": hora, "titulo": titulo, "notas": notas, "dado": dado, "feito": feito, "tipo": s["tipo"]}
+
+
+def aceitar(sid: int, post=None, hoje: date = None, data: str = "", hora: str = "") -> dict:
+    """Aceita a sugestão. `data` (AAAA-MM-DD) e `hora` (HH:MM) opcionais: quem já marcou a consulta informa quando, e ela vira evento no Calendário."""
+    s = _sug(sid)
+    if s["estado"] not in ("aberta", "adiada"):
+        raise ErroClinico(f"A sugestão {sid} está {s['estado']}.")
+    agora = ex._agora()
+    if s["tipo"] == "pergunta":
+        ex._escrever(lambda con: con.execute("UPDATE sugestoes_saude SET estado='aceita', atualizado=? WHERE id=?", (agora, s["id"])))
+        return {"id": s["id"], "lembrete": False, "evento": False, "texto": "Pergunta registrada como vista."}
+    p = preparar_aceite(sid, hoje, data, hora)
+    dest, dia = p["destino"], p["dia"]
+    ok, msg = agenda.enviar("sugestao_saude_evento" if dest == "evento" else "sugestao_saude", p["dado"], post)
     if ok:
         ex._escrever(lambda con: con.execute("UPDATE sugestoes_saude SET estado='aceita', atualizado=? WHERE id=?", (agora, s["id"])))
     return {"id": s["id"], "evento": ok and dest == "evento", "lembrete": ok and dest == "lembrete", "destino": dest, "dia": dia,
-            "texto": feito if ok else f"Não criei o {dest} ({msg}). A sugestão continua aberta."}
+            "texto": p["feito"] if ok else f"Não criei o {dest} ({msg}). A sugestão continua aberta."}
+
+
+def concluir_no_aparelho(sid: int) -> dict:
+    """O app criou o evento ou o lembrete no aparelho da pessoa: marca a sugestão como aceita."""
+    s = _sug(sid)
+    if s["estado"] not in ("aberta", "adiada"):
+        raise ErroClinico(f"A sugestão {sid} está {s['estado']}.")
+    ex._escrever(lambda con: con.execute("UPDATE sugestoes_saude SET estado='aceita', atualizado=? WHERE id=?", (ex._agora(), s["id"])))
+    return {"id": s["id"], "estado": "aceita"}
 
 
 def recusar(sid: int) -> dict:
