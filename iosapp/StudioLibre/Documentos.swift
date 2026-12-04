@@ -95,9 +95,13 @@ struct DocumentosView: View {
     }
 
     private func recarregar() async {
-        aConferir = (try? await Painel.aConferir().count) ?? 0
-        if let r = try? await Painel.buscar("documentos") {
+        do {
+            aConferir = try await Painel.aConferir().count
+            let r = try await Painel.buscar("documentos")
             recebidos = r.texto.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && !$0.hasPrefix("Ainda não há dados") }
+            erro = nil
+        } catch {
+            erro = (error as? LocalizedError)?.errorDescription ?? "Não consegui carregar os documentos. Puxe a tela para baixo para tentar de novo."
         }
     }
 }
