@@ -2169,6 +2169,121 @@ def descartados(limite: int = 30) -> list:
     return _ler("SELECT id, tipo, arquivo, dia, atualizado FROM documentos_saude WHERE estado = 'descartado' ORDER BY id DESC LIMIT ?", (int(limite),))
 
 
+# Campos que a pessoa pode corrigir à mão na conferência, por tipo de documento: (chave, rótulo, formato). Formato: t = texto, d = data AAAA-MM-DD, h = hora HH:MM, n = número.
+_LISTA_DO_TIPO = {"exame": "resultados", "receita": "receitas", "encaminhamento": "encaminhamentos", "consulta": "consultas", "atestado": "atestados", "laudo": "laudos", "pedido": "pedidos"}
+CAMPOS_EDITAVEIS = {
+    "exame": (("nome", "Nome do exame", "t"), ("valor_texto", "Valor", "t"), ("unidade", "Unidade", "t"), ("ref_texto", "Referência do laboratório", "t")),
+    "receita": (("medicamento", "Medicamento", "t"), ("dose", "Dose", "t"), ("posologia", "Como tomar", "t"), ("quantidade", "Quantidade", "t"), ("validade", "Validade (AAAA-MM-DD)", "d")),
+    "encaminhamento": (("especialidade", "Especialidade", "t"), ("motivo", "Motivo", "t"), ("cid", "CID", "t"), ("validade", "Validade (AAAA-MM-DD)", "d")),
+    "consulta": (("dia", "Data (AAAA-MM-DD)", "d"), ("hora", "Hora (HH:MM)", "h"), ("especialidade", "Especialidade", "t"), ("medico", "Médico", "t"), ("local", "Local", "t")),
+    "atestado": (("inicio", "Início (AAAA-MM-DD)", "d"), ("fim", "Fim (AAAA-MM-DD)", "d"), ("dias", "Dias de afastamento", "n"), ("cid", "CID", "t"), ("cid_texto", "Descrição do CID", "t"), ("medico", "Médico", "t")),
+    "laudo": (("titulo", "Título", "t"), ("conclusao", "Conclusão", "t"), ("medico", "Médico", "t")),
+    "pedido": (("exame", "Exame", "t"), ("tuss", "Código TUSS", "t"), ("medico", "Médico", "t")),
+}
+_OBRIGATORIO = {"exame": ("nome", "valor_texto"), "receita": ("medicamento",), "encaminhamento": ("especialidade",), "consulta": ("dia",), "atestado": (), "laudo": (), "pedido": ("exame",)}
+
+
+def itens_do_documento(doc_id: int) -> list:
+    """Itens lidos de um documento pendente, para o app: número (o mesmo de `sem`), texto, grupo, aviso de leitura e os campos editáveis com o valor atual.
+    Nos exames, o que está fora da referência vem primeiro, depois o que não tem faixa clara e por fim o que está dentro."""
+    d = _doc(doc_id)
+    if d["estado"] != "pendente":
+        return []
+    ext = json.loads(d["extraido"] or "{}")
+    lista = ext.get(_LISTA_DO_TIPO.get(d["tipo"], ""), [])
+    por_imagem = bool(ext.get("ocr"))
+    saida = []
+    for i, it in enumerate(lista, 1):
+        if d["tipo"] == "exame":
+            texto, grupo = _linha_resultado(it), {"abaixo": "Fora da referência", "acima": "Fora da referência", "dentro": "Dentro da referência"}.get(it["sinal"], "Sem faixa clara para comparar")
+            aviso = "Sem faixa de referência clara; confira com o documento." if not it["sinal"] else ""
+        else:
+            texto = {"receita": lambda r: f"{r['medicamento']}" + (f", {r['dose']}" if r["dose"] else "") + (f". {r['posologia'].rstrip('.')}" if r["posologia"] else "") + (f". Quantidade: {r['quantidade']}" if r.get("quantidade") else ""),
+                     "consulta": lambda c: f"Consulta em {_br(c['dia'])}" + (f" às {c['hora']}" if c["hora"] else "") + (f", {c['especialidade']}" if c["especialidade"] else "") + (f", {c['medico']}" if c["medico"] else ""),
+                     "encaminhamento": lambda e: f"{e['especialidade']}" + (f". Motivo: {e['motivo']}" if e["motivo"] else "") + (f". CID {e['cid']}" if e.get("cid") else ""),
+                     "atestado": _linha_atestado, "laudo": _linha_laudo, "pedido": lambda p: p["exame"] + (f" (TUSS {p['tuss']})" if p.get("tuss") else "")}[d["tipo"]](it)
+            grupo, aviso = "", ""
+        if not aviso and por_imagem:
+            aviso = "Lido de uma imagem; confira com o documento."
+        campos = [{"chave": k, "rotulo": r, "valor": "" if it.get(k) is None else str(it.get(k))} for k, r, _ in CAMPOS_EDITAVEIS.get(d["tipo"], ())]
+        saida.append({"numero": i, "texto": texto.strip().rstrip(".") + ".", "grupo": grupo, "aviso": aviso, "campos": campos})
+    if d["tipo"] == "exame":
+        ordem = {"Fora da referência": 0, "Sem faixa clara para comparar": 1, "Dentro da referência": 2}
+        saida.sort(key=lambda x: (ordem[x["grupo"]], x["numero"]))
+    return saida
+
+
+def editar_item(doc_id: int, numero: int, campos: dict) -> dict:
+    """Corrige à mão um item de um documento pendente. Só os campos de CAMPOS_EDITAVEIS; datas, horas e números são validados. No exame, o resultado é
+    remontado (valor, sinal e faixa), como na leitura. Nada vai para os registros antes de confirmar."""
+    d = _doc(doc_id)
+    if d["estado"] != "pendente":
+        raise ErroExames(f"O documento {doc_id} já está {d['estado']}.")
+    lista_chave = _LISTA_DO_TIPO.get(d["tipo"])
+    ext = json.loads(d["extraido"] or "{}")
+    lista = ext.get(lista_chave, []) if lista_chave else []
+    if not 1 <= int(numero) <= len(lista):
+        raise ErroExames("Item inexistente.")
+    item = dict(lista[int(numero) - 1])
+    permitidos = {k: (r, f) for k, r, f in CAMPOS_EDITAVEIS.get(d["tipo"], ())}
+    novo = {}
+    for k, v in (campos or {}).items():
+        if k not in permitidos:
+            continue
+        rotulo, fmt = permitidos[k]
+        v = re.sub(r"\s+", " ", str(v if v is not None else "")).strip()[:300]
+        if fmt == "d" and v and not (re.fullmatch(r"\d{4}-\d{2}-\d{2}", v) and _data_valida(v)):
+            raise ErroExames(f"{rotulo.split(' (')[0]}: use o formato AAAA-MM-DD, por exemplo 2026-12-31.")
+        if fmt == "h" and v and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", v):
+            raise ErroExames("Hora: use o formato HH:MM, por exemplo 14:30.")
+        if fmt == "n":
+            if v and not (v.isdigit() and 1 <= int(v) <= 730):
+                raise ErroExames(f"{rotulo}: informe um número de dias entre 1 e 730.")
+            v = int(v) if v else None
+        novo[k] = v
+    for k in _OBRIGATORIO.get(d["tipo"], ()):
+        if k in novo and not novo[k]:
+            raise ErroExames(f"Falta preencher: {permitidos[k][0].lower()}.")
+    if d["tipo"] == "exame":
+        r, motivo = _montar(novo.get("nome", item["nome_original"]), novo.get("valor_texto", item["valor_texto"]), item.get("comparador", ""),
+                            novo.get("unidade", item["unidade"]), novo.get("ref_texto", item["ref_texto"]), item.get("fonte", "laudo"))
+        if motivo:
+            raise ErroExames(motivo[:200])
+        r["historico"] = item.get("historico", [])
+        item = r
+    else:
+        item.update(novo)
+        if d["tipo"] == "atestado" and item.get("inicio") and item.get("fim") and not novo.get("dias"):
+            try:
+                item["dias"] = (date.fromisoformat(item["fim"]) - date.fromisoformat(item["inicio"])).days + 1
+            except ValueError:
+                raise ErroExames("O fim do afastamento não pode ser antes do início.")
+    lista[int(numero) - 1] = item
+    ext[lista_chave] = lista
+    _escrever(lambda con: con.execute("UPDATE documentos_saude SET extraido=?, atualizado=? WHERE id=?", (json.dumps(ext, ensure_ascii=False), _agora(), d["id"])))
+    return {"id": d["id"], "numero": int(numero)}
+
+
+def _data_valida(v: str) -> bool:
+    try:
+        date.fromisoformat(v)
+        return True
+    except ValueError:
+        return False
+
+
+def original(doc_id: int) -> tuple:
+    """(bytes, nome do arquivo) do documento guardado, para a pessoa baixar o original. Vale para qualquer situação (pendente, confirmado ou descartado)."""
+    d = _doc(doc_id)
+    arq = next(iter(sorted(_pasta_archive().glob(f"{d['id']:05d}.*"))), None)
+    if not arq:
+        raise ErroExames("O arquivo original deste documento não está mais guardado.")
+    nome = re.sub(r"[^\w.\- ]", "_", Path(d["arquivo"] or "documento").name)[:120] or "documento"
+    if Path(nome).suffix.lower() != arq.suffix.lower():
+        nome = Path(nome).stem + arq.suffix.lower()
+    return arq.read_bytes(), nome
+
+
 def reabrir(doc_id: int) -> dict:
     """Devolve um documento descartado à conferência. Se a leitura foi apagada (descarte antigo), lê de novo o arquivo guardado."""
     d = _doc(doc_id)

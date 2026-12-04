@@ -65,6 +65,7 @@ import studio_saude as saude  # noqa: E402  (as análises)
 import studio_perguntar as perguntar  # noqa: E402  (campo Perguntar, só com o modelo local)
 import studio_avisos as avisos_mod  # noqa: E402  (subaba Alertas: relatórios que antes iam para o app Notas)
 import studio_exames as exames  # noqa: E402  (exames, receitas e encaminhamentos já confirmados)
+import studio_sono as sono_resumo  # noqa: E402  (resumo da última noite: hora de dormir, interrupções, duração e classificação)
 import studio_graficos as graficos  # noqa: E402  (gráficos com descrição em texto, sem custo de modelo)
 import studio_clinico as clinico  # noqa: E402  (perfil de saúde e sugestões de acompanhamento)
 import studio_app_api as app_api  # noqa: E402  (leitura em JSON para o app do iPhone, com token por pessoa; desligada por padrão)
@@ -905,6 +906,24 @@ class Painel(nuvem.ManipuladorBase):
                     sr = graficos.serie(met, int(dd) if dd.isdigit() else 30)
                     self._json(200 if sr else 404, {"ok": True, **sr} if sr else {"ok": False, "motivo": "métrica sem gráfico"})
                     return
+                if chave == "original":
+                    try:
+                        dados_arq, nome_arq = exames.original(int((q.get("id") or ["0"])[0] or 0))
+                    except (exames.ErroExames, ValueError) as ex:
+                        self._json(404, {"ok": False, "motivo": str(ex)[:160]})
+                        return
+                    self.send_response(200)   # arquivo binário: sem a política de página, só os cabeçalhos de proteção
+                    self.send_header("Content-Type", "application/octet-stream")
+                    self.send_header("Content-Length", str(len(dados_arq)))
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.end_headers()
+                    if self.command != "HEAD":
+                        self.wfile.write(dados_arq)
+                    return
+                if chave == "noite":
+                    self._json(200, {"ok": True, **sono_resumo.ultima_noite()})
+                    return
                 if chave == "categorias":
                     self._json(200, {"ok": True, "categorias": exames.categorias_exames()})
                     return
@@ -918,11 +937,12 @@ class Painel(nuvem.ManipuladorBase):
                     return
                 if chave == "conferir":
                     self._json(200, {"ok": True, "documentos": [
-                        {"id": d["id"], "tipo": exames._TIPO_PT.get(d["tipo"], d["tipo"]), "dia": d["dia"] or "", "resumo": exames.resumo_documento(d["id"], para_app=True)}
+                        {"id": d["id"], "tipo": exames._TIPO_PT.get(d["tipo"], d["tipo"]), "dia": d["dia"] or "", "arquivo": d["arquivo"] or "", "resumo": exames.resumo_documento(d["id"], para_app=True),
+                         "itens": exames.itens_do_documento(d["id"])}
                         for d in exames.pendentes()],
                         "descartados": [{"id": d["id"], "tipo": exames._TIPO_PT.get(d["tipo"], d["tipo"]), "dia": d["dia"] or "", "arquivo": d["arquivo"] or ""}
                                         for d in exames.descartados()],
-                        "confirmados": [{"id": d["id"], "tipo": exames._TIPO_PT.get(d["tipo"], d["tipo"]), "dia": d["dia"] or ""} for d in exames.confirmados()]})
+                        "confirmados": [{"id": d["id"], "tipo": exames._TIPO_PT.get(d["tipo"], d["tipo"]), "dia": d["dia"] or "", "arquivo": d["arquivo"] or ""} for d in exames.confirmados()]})
                     return
                 dias = int((q.get("dias") or ["30"])[0]) if (q.get("dias") or ["30"])[0].isdigit() else 30
                 r = app_api.relatorio(chave, dias)
@@ -1037,7 +1057,7 @@ class Painel(nuvem.ManipuladorBase):
             self._json(400, {"ok": False, "motivo": "token de notificação inválido"})
 
     def _api_conferir(self) -> None:
-        """Conferência de um documento lido: guardar nos registros (com itens de fora, se houver), descartar ou reabrir um descartado. Corpo: {id, acao, dia?, sem?}."""
+        """Conferência de um documento lido: guardar nos registros (com itens de fora, se houver), descartar ou reabrir um descartado. Corpo: {id, acao, dia?, sem?}; acao=editar leva também {item, campos} e corrige à mão um item ainda pendente."""
         ip = self._ip()
         if nuvem.login_bloqueado(ip):
             self._json(429, {"ok": False, "motivo": "tentativas demais"})
@@ -1056,12 +1076,17 @@ class Painel(nuvem.ManipuladorBase):
             acao = str(dado.get("acao", ""))
             sem = [int(x) for x in (dado.get("sem") or [])][:200]
             dia = str(dado.get("dia") or "")[:10]
+            item = int(dado.get("item") or 0)
+            campos = dado.get("campos") if isinstance(dado.get("campos"), dict) else {}
         except (ValueError, TypeError):
             self._json(400, {"ok": False, "motivo": "pedido inválido"})
             return
         try:
             with banco.da_pessoa(pessoa):
-                if acao == "confirmar":
+                if acao == "editar":
+                    exames.editar_item(doc_id, item, campos)
+                    self._json(200, {"ok": True})
+                elif acao == "confirmar":
                     r = exames.confirmar(doc_id, dia, sem)
                     self._json(200, {"ok": True, "guardados": r["guardados"], "sugestoes": r["sugestoes"]})
                 elif acao == "descartar":

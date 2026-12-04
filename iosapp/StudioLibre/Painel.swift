@@ -151,15 +151,15 @@ enum Painel {
         return r
     }
 
-    /// Guarda nos registros (acao "confirmar", com itens de fora e data opcionais) descarta (acao "descartar") ou reabre um descartado (acao "reabrir").
-    static func decidir(_ id: Int, acao: String, dia: String = "", sem: [Int] = []) async throws {
+    /// Guarda nos registros (acao "confirmar", com itens de fora e data opcionais) descarta (acao "descartar") reabre um descartado (acao "reabrir") ou corrige um item à mão (acao "editar", com o número do item e os campos).
+    static func decidir(_ id: Int, acao: String, dia: String = "", sem: [Int] = [], item: Int = 0, campos: [String: String] = [:]) async throws {
         guard let token = await Estado.compartilhado.tokenPainel else { throw ErroPainel.semToken }
         guard let url = URL(string: Estado.enderecoPainelPadrao + "/api/app/v1/conferir") else { throw ErroPainel.formato }
         var pedido = URLRequest(url: url, timeoutInterval: 60)
         pedido.httpMethod = "POST"
         pedido.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
         pedido.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        pedido.httpBody = try JSONSerialization.data(withJSONObject: ["id": id, "acao": acao, "dia": dia, "sem": sem])
+        pedido.httpBody = try JSONSerialization.data(withJSONObject: ["id": id, "acao": acao, "dia": dia, "sem": sem, "item": item, "campos": campos] as [String: Any])
         let (corpo, resposta) = try await URLSession.shared.data(for: pedido)
         let c = (resposta as? HTTPURLResponse)?.statusCode ?? 0
         if c == 401 { throw ErroPainel.tokenRecusado }
@@ -233,6 +233,25 @@ struct DocumentoAConferir: Decodable, Identifiable {
     let tipo: String
     let dia: String
     let resumo: String
+    var arquivo: String? = nil
+    var itens: [ItemConferencia]? = nil
+}
+
+/// Um ponto identificado pela leitura de um documento: pode ser corrigido à mão ou deixado de fora antes de guardar.
+struct ItemConferencia: Decodable, Identifiable {
+    let numero: Int
+    let texto: String
+    let grupo: String
+    let aviso: String
+    let campos: [CampoItem]
+    var id: Int { numero }
+}
+
+struct CampoItem: Decodable, Identifiable {
+    let chave: String
+    let rotulo: String
+    let valor: String
+    var id: String { chave }
 }
 
 struct DocumentoDescartado: Decodable, Identifiable {
@@ -246,6 +265,7 @@ struct DocumentoConfirmado: Decodable, Identifiable {
     let id: Int
     let tipo: String
     let dia: String
+    var arquivo: String? = nil
 }
 
 struct RespostaConferir: Decodable {

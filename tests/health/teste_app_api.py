@@ -87,6 +87,8 @@ st, j = pedir("/api/app/v1/", tok)
 confere("índice lista as seções", st == 200 and j.get("ok") and {s["chave"] for s in j["secoes"]} == set(api.CHAVES_VALIDAS), (st, j))
 st, j = pedir("/api/app/v1/sono?dias=30", tok)
 confere("relatório de sono em texto", st == 200 and j["titulo"] == "Sono" and len(j["texto"]) > 20 and "gerado" in j, (st, str(j)[:300]))
+st, j = pedir("/api/app/v1/noite", tok)
+confere("última noite: duração em texto, sem porcentagem", st == 200 and any(l["rotulo"] == "Duração" and "%" not in l["valor"] for l in j.get("linhas", [])), (st, str(j)[:300]))
 st, j = pedir("/api/app/v1/hoje", tok)
 confere("hoje responde", st == 200 and j["titulo"] == "Hoje", (st, str(j)[:300]))
 st, j = pedir("/api/app/v1/inexistente", tok)
@@ -201,6 +203,16 @@ confere("convidado vê a fila de conferência dele com o resumo", st == 200 and 
 st, j = pedir("/api/app/v1/conferir", tok_doc)
 confere("a fila do dono não mostra o documento do convidado", st == 200 and all("Medicamento X" not in d["resumo"] for d in j.get("documentos", [])), (st, str(j)[:200]))
 doc_c = pedir("/api/app/v1/conferir", tok4)[1]["documentos"][0]["id"]
+st, j = pedir("/api/app/v1/conferir", tok4)
+confere("a fila traz os itens lidos com campos para corrigir", st == 200 and j["documentos"][0]["itens"][0]["campos"][0]["chave"] == "medicamento" and j["documentos"][0]["itens"][0]["numero"] == 1, (st, str(j)[:300]))
+st, j = pedir("/api/app/v1/conferir", tok4, metodo="POST", corpo={"id": doc_c, "acao": "editar", "item": 1, "campos": {"medicamento": "Medicamento Y"}})
+confere("editar um item pelo app", st == 200 and j.get("ok"), (st, j))
+st, j = pedir("/api/app/v1/conferir", tok4)
+confere("o item editado aparece na fila", "Medicamento Y" in j["documentos"][0]["itens"][0]["texto"], (st, str(j)[:300]))
+st, j = pedir("/api/app/v1/conferir", tok4, metodo="POST", corpo={"id": doc_c, "acao": "editar", "item": 1, "campos": {"validade": "amanhã"}})
+confere("edição inválida: 400 com o motivo", st == 400 and "AAAA-MM-DD" in j.get("motivo", ""), (st, j))
+st, j = pedir("/api/app/v1/conferir", tok_doc, metodo="POST", corpo={"id": doc_c, "acao": "editar", "item": 1, "campos": {"medicamento": "Invasor"}})
+confere("o token de outra pessoa não edita o documento", st == 400 and "Medicamento Y" in pedir("/api/app/v1/conferir", tok4)[1]["documentos"][0]["itens"][0]["texto"], (st, j))
 st, j = pedir("/api/app/v1/conferir", tok4, metodo="POST", corpo={"id": doc_c, "acao": "confirmar"})
 confere("convidado confirma o documento sem ir ao Calendário do Mac", st == 200 and j.get("ok") and j.get("guardados") == 1, (st, j))
 st, j = pedir("/api/app/v1/conferir", tok4)
@@ -211,6 +223,25 @@ st, j = pedir("/api/app/v1/conferir", tok4, metodo="POST", corpo={"id": doc_c, "
 confere("documento confirmado não é reaberto", st == 400 and "motivo" in j, (st, j))
 st, j = pedir("/api/app/v1/conferir", tok4, metodo="POST", corpo={"id": doc_c, "acao": "voar"})
 confere("ação desconhecida: 400", st == 400, (st, j))
+with banco.da_pessoa(PC):
+    (ex._pasta_archive() / f"{doc_c:05d}.pdf").write_bytes(b"%PDF-1.4 original de teste")
+
+
+def baixar(token, doc):
+    req = urllib.request.Request(BASE + f"/api/app/v1/original?id={doc}", headers={"Authorization": f"Bearer {token}"})
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return r.status, r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read()
+
+
+st, raw = baixar(tok4, doc_c)
+confere("baixar o original: devolve o arquivo guardado, byte a byte", st == 200 and raw == b"%PDF-1.4 original de teste", (st, raw[:60]))
+st, raw = baixar(tok_doc, doc_c)
+confere("o original de um convidado não abre com o token de outra pessoa", st == 404, (st, raw[:60]))
+st, raw = baixar(tok4, 99999)
+confere("original de documento inexistente: 404", st == 404, (st, raw[:60]))
 st, j = pedir("/api/app/v1/conferir", None, metodo="POST", corpo={"id": 1, "acao": "descartar"})
 confere("conferência sem token: 401", st == 401, (st, j))
 import studio_clinico as _cl  # noqa: E402

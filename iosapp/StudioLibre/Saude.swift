@@ -266,7 +266,7 @@ final class Saude {
             }
             loja.execute(q)
         }
-        struct Noite { var inicio = Date.distantFuture; var fim = Date.distantPast; var dormiu = 0.0; var profundo = 0.0; var rem = 0.0; var leve = 0.0; var cama = 0.0 }
+        struct Noite { var inicio = Date.distantFuture; var fim = Date.distantPast; var dormiu = 0.0; var profundo = 0.0; var rem = 0.0; var leve = 0.0; var cama = 0.0; var primeiroSono = Date.distantFuture; var ultimoSono = Date.distantPast; var acordados: [(Date, Date)] = [] }
         var noites: [Date: Noite] = [:]
         let cal = Calendar.current
         for a in amostras {
@@ -281,6 +281,12 @@ final class Saude {
             case .asleepREM: n.rem += horas; n.dormiu += horas
             case .asleepCore: n.leve += horas; n.dormiu += horas
             case .asleepUnspecified: n.dormiu += horas
+            case .awake: n.acordados.append((a.startDate, a.endDate))
+            default: break
+            }
+            switch HKCategoryValueSleepAnalysis(rawValue: a.value) {
+            case .asleepDeep, .asleepREM, .asleepCore, .asleepUnspecified:
+                n.primeiroSono = min(n.primeiroSono, a.startDate); n.ultimoSono = max(n.ultimoSono, a.endDate)
             default: break
             }
             noites[dia] = n
@@ -288,11 +294,20 @@ final class Saude {
         return noites.keys.sorted().compactMap { dia in
             let n = noites[dia]!
             guard n.dormiu > 0 || n.cama > 0 else { return nil }
-            return [
+            // Interrupções: só o tempo acordado entre o primeiro e o último período de sono, sem contar antes de dormir nem depois de acordar.
+            let entre = n.acordados.filter { $0.0 >= n.primeiroSono && $0.1 <= n.ultimoSono && $0.1.timeIntervalSince($0.0) >= 60 }
+            let acordado = entre.reduce(0.0) { $0 + $1.1.timeIntervalSince($1.0) / 3600 }
+            var saida: [String: Any] = [
                 "date": Formato.data(dia), "sleepStart": Formato.data(n.inicio), "sleepEnd": Formato.data(n.fim),
                 "totalSleep": arredondar(n.dormiu), "deep": arredondar(n.profundo), "rem": arredondar(n.rem),
                 "core": arredondar(n.leve), "inBed": arredondar(n.cama),
             ]
+            if n.dormiu > 0 {
+                saida["asleepStart"] = Formato.data(n.primeiroSono)
+                saida["awake"] = arredondar(acordado)
+                saida["awakeCount"] = entre.count
+            }
+            return saida
         }
     }
 

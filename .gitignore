@@ -66,3 +66,5 @@ iosapp/build/
 iosapp/*.xcodeproj/
 iosapp/StudioLibre/Info.plist
 iosapp/StudioLibre/StudioLibre.entitlements
+iosapp/StudioCompartilhar/Info.plist
+iosapp/StudioCompartilhar/StudioCompartilhar.entitlements

@@ -19,7 +19,7 @@ SOMA = re.compile(r"^(basal_energy_burned|flights_climbed|walking_running_distan
                   r"apple_exercise_time|apple_move_time|apple_stand_time|apple_stand_hour|time_in_daylight|mindful_minutes|number_of_times_fallen|handwashing|toothbrushing|"
                   r"dietary_.*|carbohydrates|protein|total_fat|saturated_fat|caffeine|fiber|alcohol_consumption|inhaler_usage|insulin_delivery|uv_exposure)$")
 UNIDADE = {"passos": "count", "energia": "kcal", "fc_repouso": "bpm", "hrv": "ms", "resp": "rpm", "spo2": "%", "spo2_min": "%", "glicose": "mg/dL", "glicose_min": "mg/dL",
-           "sono_total": "min", "sono_profundo": "min", "sono_rem": "min", "sono_cama": "min",
+           "sono_total": "min", "sono_profundo": "min", "sono_rem": "min", "sono_cama": "min", "sono_acordado": "min", "sono_despertares": "count", "sono_inicio": "min",
            "x:pressao_sistolica": "mmHg", "x:pressao_diastolica": "mmHg"}
 _DIA = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
@@ -126,6 +126,15 @@ def acumular(payload) -> dict:
                         ultimo(dd, "sono_profundo", deep)
                     if rem is not None:
                         ultimo(dd, "sono_rem", rem)
+                    acordado = _horas_min(p.get("awake"))
+                    if acordado is not None:
+                        ultimo(dd, "sono_acordado", acordado)
+                        n_acordou = _num(p.get("awakeCount"))
+                        if n_acordou is not None:
+                            ultimo(dd, "sono_despertares", n_acordou)
+                    hm = re.fullmatch(r"(\d\d):(\d\d)", str(p.get("asleepStart") or "")[11:16])
+                    if hm:   # hora em que adormeceu, em minutos contados desde as 12h do dia anterior (23h40 = 700; 1h30 = 810)
+                        ultimo(dd, "sono_inicio", (int(hm.group(1)) * 60 + int(hm.group(2)) - 720) % 1440)
             elif nome == "blood_pressure":
                 for chave, k in (("systolic", "x:pressao_sistolica"), ("diastolic", "x:pressao_diastolica")):
                     reg(dia, k, _num(p.get(chave)), "media")

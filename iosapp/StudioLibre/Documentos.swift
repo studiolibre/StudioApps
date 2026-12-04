@@ -59,17 +59,22 @@ struct DocumentosView: View {
                             Text("\(Self.rotulo(d.tipo, d.dia)), pendente")
                             Button("Conferir") { idConferir = d.id; abrirConferir = true }
                                 .botaoStudio(.principal)
+                            BotaoOriginal(id: d.id, arquivo: d.arquivo ?? "", rotulo: Self.rotulo(d.tipo, d.dia))
                         }
                     }
                     ForEach(descartados) { d in
                         VStack(alignment: .leading, spacing: 8) {
                             Text("\(Self.rotulo(d.tipo, d.dia)), descartado")
                             Button("Reabrir") { Task { await reabrir(d.id) } }.botaoStudio(.secundario)
+                            BotaoOriginal(id: d.id, arquivo: d.arquivo, rotulo: Self.rotulo(d.tipo, d.dia))
                         }
                     }
                     // Só os mais recentes ficam na lista; os demais abrem numa janela com filtro de mês e ano.
                     ForEach(confirmados.prefix(Self.recentes)) { d in
-                        Text("\(Self.rotulo(d.tipo, d.dia)), confirmado")
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("\(Self.rotulo(d.tipo, d.dia)), confirmado")
+                            BotaoOriginal(id: d.id, arquivo: d.arquivo ?? "", rotulo: Self.rotulo(d.tipo, d.dia))
+                        }
                     }
                     if confirmados.count > Self.recentes {
                         Button("Ver todos os confirmados (\(confirmados.count))") { verConfirmados = true }.botaoStudio(.secundario)
@@ -224,6 +229,7 @@ struct ConferirView: View {
     @State private var carregou = false
     @State private var erro: String?
     @State private var aviso: String?
+    @State private var edicao: EdicaoPendente?
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -242,12 +248,17 @@ struct ConferirView: View {
                 } falha: { texto in
                     erro = texto
                     anunciar(texto)
+                } editar: { item in
+                    edicao = EdicaoPendente(docId: d.id, item: item)
                 }
             }
             Text("O StudioLibre não substitui um profissional de saúde.").font(.footnote)
         }.temaStudio()
         .navigationTitle("Conferir")
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $edicao) { e in
+            EditarItemView(docId: e.docId, item: e.item) { edicao = nil; Task { await recarregar() } }
+        }
         .task { await recarregar() }
         .refreshable { await recarregar() }
     }
@@ -268,19 +279,49 @@ struct ConferirDocumento: View {
     let doc: DocumentoAConferir
     let pronto: (String) -> Void
     let falha: (String) -> Void
-    @State private var sem = ""
+    let editar: (ItemConferencia) -> Void
+    @State private var fora: Set<Int> = []
     @State private var data = Date()
     @State private var confirmarDescarte = false
     @State private var ocupado = false
 
+    private var linhas: [String] { doc.resumo.components(separatedBy: "\n") }
+    private var itens: [ItemConferencia] { doc.itens ?? [] }
+    /// Cabeçalho do documento, sem a situação (todo documento desta tela está pendente).
+    private var cabecalho: String { (linhas.first ?? "").replacingOccurrences(of: " Situação: pendente.", with: "") }
+    /// Avisos que vêm depois dos itens (o que não foi incluído, atenção de leitura).
+    private var rodape: [String] {
+        guard let i = linhas.firstIndex(where: { $0.hasPrefix("Não incluí") || $0.hasPrefix("Atenção") || $0.hasPrefix("Ao confirmar") }) else { return [] }
+        return Array(linhas[i...])
+    }
+
     var body: some View {
         Section(doc.tipo) {
-            ForEach(Array(doc.resumo.components(separatedBy: "\n").enumerated()), id: \.offset) { _, l in Text(l) }
+            if itens.isEmpty {
+                ForEach(Array(linhas.enumerated()), id: \.offset) { _, l in Text(l) }
+            } else {
+                Text(cabecalho)
+                ForEach(Array(itens.enumerated()), id: \.element.id) { k, it in
+                    if it.grupo != "" && (k == 0 || itens[k - 1].grupo != it.grupo) { Text(it.grupo).font(.headline) }
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(it.texto)
+                        if !it.aviso.isEmpty { Text(it.aviso).font(.footnote) }
+                        if fora.contains(it.numero) { Text("Este item não será guardado.").font(.footnote) }
+                        Button("Editar") { editar(it) }
+                            .botaoStudio(.secundario).disabled(ocupado)
+                            .accessibilityLabel("Editar: \(String(it.texto.prefix(60)))")
+                        Button(fora.contains(it.numero) ? "Incluir de novo" : "Deixar de fora") {
+                            if fora.contains(it.numero) { fora.remove(it.numero) } else { fora.insert(it.numero) }
+                        }
+                        .botaoStudio(.secundario).disabled(ocupado)
+                        .accessibilityLabel((fora.contains(it.numero) ? "Incluir de novo: " : "Deixar de fora: ") + String(it.texto.prefix(60)))
+                    }
+                }
+                ForEach(Array(rodape.enumerated()), id: \.offset) { _, l in Text(l) }
+            }
             if doc.dia.isEmpty {
                 DatePicker("Data do documento", selection: $data, displayedComponents: .date)
             }
-            TextField("Itens a deixar de fora (números separados por vírgula)", text: $sem)
-                .keyboardType(.numbersAndPunctuation)
             Button("Guardar nos meus registros") { Task { await decidir("confirmar") } }.botaoStudio(.principal).disabled(ocupado)
             Button("Descartar o documento", role: .destructive) { confirmarDescarte = true }.botaoStudio(.destrutivo).disabled(ocupado)
                 .confirmationDialog("Descartar este documento? Os dados lidos dele não serão guardados, mas você pode reabri-lo depois em Descartados.", isPresented: $confirmarDescarte, titleVisibility: .visible) {
@@ -293,17 +334,65 @@ struct ConferirDocumento: View {
     private func decidir(_ acao: String) async {
         ocupado = true
         defer { ocupado = false }
-        let itens = sem.split(whereSeparator: { ",; ".contains($0) }).compactMap { Int($0) }
         var dia = ""
         if doc.dia.isEmpty {
             let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.locale = Locale(identifier: "en_US_POSIX")
             dia = f.string(from: data)
         }
         do {
-            try await Painel.decidir(doc.id, acao: acao, dia: dia, sem: itens)
+            try await Painel.decidir(doc.id, acao: acao, dia: dia, sem: fora.sorted())
             pronto(acao == "confirmar" ? "Documento guardado nos seus registros." : "Documento descartado.")
         } catch {
             falha((error as? LocalizedError)?.errorDescription ?? "Não consegui concluir. Tente de novo.")
+        }
+    }
+}
+
+struct EdicaoPendente: Identifiable { let id = UUID(); let docId: Int; let item: ItemConferencia }
+
+/// Correção à mão de um item lido: um campo com rótulo para cada informação. Nada é guardado nos registros antes de a pessoa confirmar o documento.
+struct EditarItemView: View {
+    let docId: Int
+    let item: ItemConferencia
+    let salvo: () -> Void
+    @State private var valores: [String: String] = [:]
+    @State private var ocupado = false
+    @State private var erro: String?
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Item lido") { Text(item.texto) }.grupoStudio()
+                Section("Corrigir") {
+                    ForEach(item.campos) { c in
+                        TextField(c.rotulo, text: Binding(get: { valores[c.chave] ?? c.valor }, set: { valores[c.chave] = $0 }), axis: .vertical)
+                            .keyboardType(c.rotulo.contains("AAAA") || c.rotulo.contains("HH:MM") ? .numbersAndPunctuation : .default)
+                            .accessibilityLabel(c.rotulo)
+                    }
+                    if let erro = erro { Text(erro).foregroundColor(Cor.erro) }
+                    Button(ocupado ? "Salvando, aguarde." : "Salvar correção") { Task { await salvar() } }.botaoStudio(.principal).disabled(ocupado)
+                }.grupoStudio()
+            }.temaStudio()
+            .navigationTitle("Editar item")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } } }
+        }
+    }
+
+    private func salvar() async {
+        ocupado = true; erro = nil
+        defer { ocupado = false }
+        var envio: [String: String] = [:]
+        for c in item.campos { envio[c.chave] = valores[c.chave] ?? c.valor }
+        do {
+            try await Painel.decidir(docId, acao: "editar", item: item.numero, campos: envio)
+            anunciar("Correção salva.")
+            salvo()
+        } catch {
+            let t = (error as? LocalizedError)?.errorDescription ?? "Não consegui salvar a correção. Tente de novo."
+            erro = t
+            anunciar(t)
         }
     }
 }
@@ -351,7 +440,12 @@ struct ConfirmadosView: View {
                     if filtrados.isEmpty {
                         Text("Nenhum documento confirmado neste período. Escolha outro mês ou ano.")
                     } else {
-                        ForEach(filtrados) { d in Text(DocumentosView.rotulo(d.tipo, d.dia)) }
+                        ForEach(filtrados) { d in
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text(DocumentosView.rotulo(d.tipo, d.dia))
+                                BotaoOriginal(id: d.id, arquivo: d.arquivo ?? "", rotulo: DocumentosView.rotulo(d.tipo, d.dia))
+                            }
+                        }
                     }
                 }.grupoStudio()
             }.temaStudio()
@@ -360,4 +454,67 @@ struct ConfirmadosView: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fechar") { dismiss() } } }
         }
     }
+}
+
+
+/// Baixa o arquivo original que o servidor guardou e abre a folha de compartilhamento do iOS (Salvar em Arquivos, AirDrop, Mensagens e outros).
+struct BotaoOriginal: View {
+    let id: Int
+    let arquivo: String
+    let rotulo: String
+    @State private var baixando = false
+    @State private var pronto: ArquivoBaixado?
+    @State private var erro: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Button(baixando ? "Baixando, aguarde." : "Baixar original") { Task { await baixar() } }
+                .botaoStudio(.secundario).disabled(baixando)
+                .accessibilityLabel("Baixar original de \(rotulo)")
+            if let erro = erro { Text(erro).foregroundColor(Cor.erro) }
+        }
+        .sheet(item: $pronto) { a in CompartilharView(url: a.url).ignoresSafeArea() }
+    }
+
+    private func baixar() async {
+        baixando = true; erro = nil
+        defer { baixando = false }
+        do {
+            let dados = try await Painel.original(id)
+            let pasta = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+            try FileManager.default.createDirectory(at: pasta, withIntermediateDirectories: true)
+            let url = pasta.appendingPathComponent(Self.nome(arquivo, dados))
+            try dados.write(to: url)
+            pronto = ArquivoBaixado(url: url)
+        } catch {
+            let t = "Não consegui baixar o original. Ele pode não estar mais guardado; tente de novo."
+            erro = t
+            anunciar(t)
+        }
+    }
+
+    /// Nome do arquivo com a extensão certa, descoberta pelo conteúdo quando o nome não a traz.
+    static func nome(_ arquivo: String, _ dados: Data) -> String {
+        let base = arquivo.isEmpty ? "Documento" : arquivo.replacingOccurrences(of: "/", with: "-")
+        if !(base as NSString).pathExtension.isEmpty { return base }
+        let ext: String
+        if dados.starts(with: [0x25, 0x50, 0x44, 0x46]) { ext = "pdf" }
+        else if dados.starts(with: [0xFF, 0xD8, 0xFF]) { ext = "jpg" }
+        else if dados.starts(with: [0x89, 0x50, 0x4E, 0x47]) { ext = "png" }
+        else { ext = "bin" }
+        return base + "." + ext
+    }
+}
+
+struct ArquivoBaixado: Identifiable { let id = UUID(); let url: URL }
+
+/// Folha de compartilhamento do iOS para um arquivo.
+struct CompartilharView: UIViewControllerRepresentable {
+    let url: URL
+    func makeUIViewController(context: Context) -> UIActivityViewController { UIActivityViewController(activityItems: [url], applicationActivities: nil) }
+    func updateUIViewController(_ v: UIActivityViewController, context: Context) {}
+}
+
+extension Painel {
+    static func original(_ id: Int) async throws -> Data { try await chamar("original?id=\(id)") }
 }

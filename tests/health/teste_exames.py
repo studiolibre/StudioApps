@@ -297,12 +297,47 @@ except ex.ErroExames:
     inexistente = True
 confere("documento inexistente dá erro claro", inexistente)
 
+# edição de um resultado de exame: o valor é remontado (número, sinal e faixa)
+de1 = ex.registrar(pdf_com_texto(EXAME.replace("14,2", "9,1").splitlines()), "hemo.pdf", "pasta")
+it1 = next(x for x in ex.itens_do_documento(de1["id"]) if "Hemoglobina" in x["texto"])
+confere("exame: item abaixo da referência vem no grupo Fora da referência", it1["grupo"] == "Fora da referência", it1)
+ex.editar_item(de1["id"], it1["numero"], {"valor_texto": "14,0"})
+it2 = next(x for x in ex.itens_do_documento(de1["id"]) if "Hemoglobina" in x["texto"])
+confere("exame editado: o sinal é recalculado e o item passa para Dentro da referência", it2["grupo"] == "Dentro da referência" and "14,0" in it2["texto"], it2)
+try:
+    ex.editar_item(de1["id"], it1["numero"], {"valor_texto": "abc"})
+    recusou = False
+except ex.ErroExames:
+    recusou = True
+confere("exame: valor que não é número é recusado", recusou)
+ex.descartar(de1["id"])
+
 # receita e encaminhamento
 dr = ex.registrar(pdf_com_texto(RECEITA.splitlines()), "receita.pdf", "iphone")
+# edição à mão de cada item, antes de confirmar
+its = ex.itens_do_documento(dr["id"])
+confere("itens para o app: número, texto e campos editáveis", len(its) == 2 and all(i["texto"] and i["campos"] for i in its), its)
+ex.editar_item(dr["id"], 1, {"dose": "  50 mcg  "})
+confere("editar: o campo muda e os espaços sobrando saem", next(i for i in ex.itens_do_documento(dr["id"]) if i["numero"] == 1)["campos"][1]["valor"] == "50 mcg")
+for rotulo, campos in (("data inválida", {"validade": "31/12/2026"}), ("medicamento vazio", {"medicamento": ""}), ("data impossível", {"validade": "2026-02-31"})):
+    try:
+        ex.editar_item(dr["id"], 1, campos)
+        recusou = False
+    except ex.ErroExames:
+        recusou = True
+    confere(f"editar recusa {rotulo}", recusou)
+try:
+    ex.editar_item(dr["id"], 9, {"dose": "x"})
+    recusou = False
+except ex.ErroExames:
+    recusou = True
+confere("editar recusa item inexistente", recusou)
+ex.editar_item(dr["id"], 1, {"campo_que_nao_existe": "x", "validade": "2026-12-05"})
+confere("campo fora da lista é ignorado", "campo_que_nao_existe" not in json.loads(sql("SELECT extraido FROM documentos_saude WHERE id = ?", dr["id"])[0]["extraido"])["receitas"][0])
 confere("receita lida do PDF", dr["tipo"] == "receita" and dr["itens"] == 2, dr)
 ex.confirmar(dr["id"])
 rows_r = sql("SELECT * FROM receitas ORDER BY medicamento")
-confere("receitas gravadas", [r["medicamento"] for r in rows_r] == ["Levotiroxina", "Vitamina D3"] and rows_r[0]["validade"] == "2026-12-05", rows_r)
+confere("receitas gravadas, com a dose corrigida à mão", [r["medicamento"] for r in rows_r] == ["Levotiroxina", "Vitamina D3"] and rows_r[0]["validade"] == "2026-12-05" and rows_r[0]["dose"] == "50 mcg", rows_r)
 de = ex.registrar(pdf_com_texto(ENCAMINHAMENTO.splitlines()), "enc.pdf", "iphone")
 ex.confirmar(de["id"])
 confere("encaminhamento gravado", sql("SELECT especialidade FROM encaminhamentos")[0]["especialidade"] == "Endocrinologia")

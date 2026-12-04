@@ -20,6 +20,21 @@ extension Painel {
     }
 }
 
+/// Resumo da última noite de sono, feito no servidor por regra.
+struct NoiteApp: Decodable {
+    struct Linha: Decodable { let rotulo: String; let valor: String }
+    let linhas: [Linha]
+    let motivos: [String]
+}
+
+extension Painel {
+    static func noiteDeSono() async throws -> NoiteApp? {
+        let dados = try await chamar("noite")
+        guard let n = try? JSONDecoder().decode(NoiteApp.self, from: dados), !n.linhas.isEmpty else { return nil }
+        return n
+    }
+}
+
 enum GraficosDaSecao {
     /// Medidas com gráfico em cada subaba (a chave é a da API do painel).
     static func metricas(para chave: String) -> [String] {
