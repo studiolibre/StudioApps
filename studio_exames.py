@@ -2391,6 +2391,18 @@ def agenda_marcar_aparelho(chave: str, hoje: date = None) -> dict:
     raise ErroExames("Esse item não está mais na agenda.")
 
 
+def guardar_pergunta(pergunta: str, resposta: str, avisos: str = "", limite: int = 50) -> None:
+    """Histórico do Perguntar da pessoa (banco dela): guarda as últimas `limite` perguntas e respostas."""
+    _escrever(lambda con: (con.execute("INSERT INTO perguntas_saude (pergunta, resposta, avisos, criado) VALUES (?,?,?,?)", (pergunta[:300], resposta[:4000], avisos[:600], _agora())),
+                           con.execute("DELETE FROM perguntas_saude WHERE id NOT IN (SELECT id FROM perguntas_saude ORDER BY id DESC LIMIT ?)", (int(limite),))))
+
+
+def historico_perguntas(limite: int = 50) -> list:
+    """Da mais recente para a mais antiga: [{pergunta, texto, avisos, quando}]."""
+    return [{"pergunta": r["pergunta"], "texto": r["resposta"], "avisos": r["avisos"], "quando": _br(r["criado"][:10]) + " " + r["criado"][11:16]}
+            for r in _ler("SELECT * FROM perguntas_saude ORDER BY id DESC LIMIT ?", (int(limite),))]
+
+
 def texto_agenda(r: dict) -> str:
     if not (r["criados"] or r["pendentes"] or r["ja_feitos"]):
         return "Nada para o Calendário (sem consulta futura nem receita com validade futura)."

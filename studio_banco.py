@@ -380,6 +380,14 @@ CREATE TABLE IF NOT EXISTS perfil_ajustes (
     valor TEXT NOT NULL DEFAULT ''
 );
 
+CREATE TABLE IF NOT EXISTS perguntas_saude (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    pergunta TEXT NOT NULL,
+    resposta TEXT NOT NULL DEFAULT '',
+    avisos TEXT NOT NULL DEFAULT '',
+    criado TEXT NOT NULL DEFAULT ''
+);
+
 CREATE TABLE IF NOT EXISTS sugestoes_saude (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     chave TEXT NOT NULL UNIQUE,                 -- a mesma sugestão nunca aparece duas vezes, nem depois de recusada

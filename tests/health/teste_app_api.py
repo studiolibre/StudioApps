@@ -272,6 +272,8 @@ for _ in range(50):
     _t.sleep(0.2)
 confere("o histórico traz pergunta e resposta", st == 200 and j["respostas"] and j["respostas"][0]["pergunta"] == "Como foi meu sono?" and "Resposta de teste" in j["respostas"][0]["texto"], (st, str(j)[:300]))
 st, j = pedir("/api/app/v1/perguntar", tok_doc)
+with banco.da_pessoa(PC):
+    confere("o histórico fica guardado no banco da pessoa (sobrevive a reinício)", ex.historico_perguntas() and ex.historico_perguntas()[0]["pergunta"] == "Como foi meu sono?", ex.historico_perguntas())
 confere("o histórico do dono é separado do convidado", st == 200 and j.get("respostas") == [], (st, str(j)[:200]))
 st, j = enviar_doc(tok_doc, b"isto nao e um documento")
 confere("arquivo que não é PDF nem imagem: 400", st == 400, (st, j))
