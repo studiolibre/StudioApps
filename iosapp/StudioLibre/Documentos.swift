@@ -36,6 +36,8 @@ struct DocumentosView: View {
     @State private var aConferir: [DocumentoAConferir] = []
     @State private var aguardando: [DocumentoAguardando] = []
     @State private var acompanhando = false
+    /// Documentos cuja decisão (guardar ou descartar) já foi pedida e ainda está sendo processada: id -> ação.
+    @State private var processando: [Int: String] = [:]
     @State private var descartados: [DocumentoDescartado] = []
     @State private var idConferir: Int?
     @State private var abrirConferir = false
@@ -62,10 +64,15 @@ struct DocumentosView: View {
                     // Documento que aguarda conferência: uma linha de texto e, logo abaixo, o botão Conferir.
                     ForEach(aConferir) { d in
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("\(Self.rotulo(d.tipo, d.dia, d.detalhe)), pendente")
-                            Button("Conferir") { idConferir = d.id; abrirConferir = true }
-                                .botaoStudio(.principal)
-                            BotaoOriginal(id: d.id, arquivo: d.arquivo ?? "", rotulo: Self.rotulo(d.tipo, d.dia, d.detalhe))
+                            if let acao = processando[d.id] {
+                                // Decisão já pedida: só a situação, sem botões, até o servidor terminar.
+                                Text("\(Self.rotulo(d.tipo, d.dia, d.detalhe)), aguardando processamento\(acao == "descartar" ? " (descarte)" : "")")
+                            } else {
+                                Text("\(Self.rotulo(d.tipo, d.dia, d.detalhe)), pendente")
+                                Button("Conferir") { idConferir = d.id; abrirConferir = true }
+                                    .botaoStudio(.principal)
+                                BotaoOriginal(id: d.id, arquivo: d.arquivo ?? "", rotulo: Self.rotulo(d.tipo, d.dia, d.detalhe))
+                            }
                         }
                     }
                     ForEach(descartados) { d in
@@ -90,7 +97,7 @@ struct DocumentosView: View {
             Text("O StudioLibre não substitui um profissional de saúde.").font(.footnote)
         }.temaStudio()
         .sheet(isPresented: $verConfirmados) { ConfirmadosView(documentos: confirmados) }
-        .navigationDestination(isPresented: $abrirConferir) { ConferirView(soId: idConferir) }
+        .navigationDestination(isPresented: $abrirConferir) { ConferirView(soId: idConferir, delegar: delegar) }
         .onChange(of: abrirConferir) { aberta in
             if !aberta { Task { await recarregar() } }   // ao voltar da conferência a lista já mostra o que mudou
         }
@@ -167,6 +174,33 @@ struct DocumentosView: View {
             erro = nil
         } catch {
             erro = (error as? LocalizedError)?.errorDescription ?? "Não consegui carregar os documentos. Puxe a tela para baixo para tentar de novo."
+        }
+    }
+
+    /// Pedido da conferência: a tela de conferência fecha na hora e a lista mostra "aguardando processamento" até o servidor responder.
+    private func delegar(_ id: Int, _ acao: String, _ dia: String, _ sem: [Int]) {
+        processando[id] = acao
+        aviso = acao == "confirmar" ? "Documento enviado para processamento." : "Descarte enviado para processamento."
+        erro = nil
+        anunciar(aviso ?? "")
+        Task {
+            var falhou: String?
+            do {
+                try await Painel.decidir(id, acao: acao, dia: dia, sem: sem)
+            } catch {
+                falhou = (error as? LocalizedError)?.errorDescription ?? "Tente de novo."
+            }
+            await recarregar()
+            processando[id] = nil
+            if let f = falhou, aConferir.contains(where: { $0.id == id }) {
+                // O servidor pode ter concluído mesmo sem resposta: só avisa se o documento ainda aguarda conferência.
+                let t = "Não consegui concluir o documento \(id). " + f + " Toque em Conferir para tentar de novo."
+                erro = t; aviso = nil
+                anunciar(t)
+            } else {
+                aviso = acao == "confirmar" ? "Documento guardado nos seus registros." : "Documento descartado."
+                anunciar(aviso ?? "")
+            }
         }
     }
 
@@ -251,6 +285,8 @@ struct CameraDocumento: UIViewControllerRepresentable {
 struct ConferirView: View {
     /// Quando informado, mostra só esse documento (vindo do botão Conferir da lista).
     var soId: Int? = nil
+    /// Quando informado (vindo da lista), guardar ou descartar fecha esta tela na hora e a lista cuida do pedido.
+    var delegar: ((Int, String, String, [Int]) -> Void)? = nil
     @State private var docs: [DocumentoAConferir] = []
     @State private var carregou = false
     @State private var erro: String?
@@ -278,6 +314,9 @@ struct ConferirView: View {
                     edicao = EdicaoPendente(docId: d.id, item: item)
                 } comecou: {
                     aviso = nil; erro = nil
+                } delegar: { acao, dia, sem in
+                    delegar?(d.id, acao, dia, sem)
+                    dismiss()
                 }
             }
             Text("O StudioLibre não substitui um profissional de saúde.").font(.footnote)
@@ -309,6 +348,7 @@ struct ConferirDocumento: View {
     let falha: (String) -> Void
     let editar: (ItemConferencia) -> Void
     var comecou: () -> Void = {}
+    var delegar: ((String, String, [Int]) -> Void)? = nil
     @State private var fora: Set<Int> = []
     @State private var data = Date()
     @State private var confirmarDescarte = false
@@ -365,11 +405,15 @@ struct ConferirDocumento: View {
         ocupado = true
         defer { ocupado = false }
         comecou()
-        anunciar(acao == "confirmar" ? "Guardando, aguarde." : "Descartando, aguarde.")
+        if delegar == nil { anunciar(acao == "confirmar" ? "Guardando, aguarde." : "Descartando, aguarde.") }
         var dia = ""
         if doc.dia.isEmpty {
             let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.locale = Locale(identifier: "en_US_POSIX")
             dia = f.string(from: data)
+        }
+        if let delegar = delegar {
+            delegar(acao, dia, fora.sorted())
+            return
         }
         do {
             try await Painel.decidir(doc.id, acao: acao, dia: dia, sem: fora.sorted())
