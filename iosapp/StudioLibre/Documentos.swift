@@ -31,6 +31,8 @@ struct DocumentosView: View {
     @State private var erro: String?
     @State private var recebidos: [String] = []
     @State private var aConferir: [DocumentoAConferir] = []
+    @State private var idConferir: Int?
+    @State private var abrirConferir = false
 
     var body: some View {
         List {
@@ -47,14 +49,14 @@ struct DocumentosView: View {
                 if recebidos.isEmpty && aConferir.isEmpty {
                     Text("Nenhum documento recebido ainda. Adicione um exame, uma receita ou um encaminhamento; o StudioLibre lê o documento e avisa quando houver o que conferir.")
                 } else {
-                    // Documento que aguarda conferência é a própria linha da lista: tocar nela abre a conferência.
+                    // Cada documento que aguarda conferência é uma linha de texto com o próprio botão Conferir.
                     ForEach(aConferir) { d in
-                        NavigationLink { ConferirView() } label: {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(rotulo(d))
-                                Text("Aguardando conferência").font(.footnote).foregroundColor(Cor.acento)
-                            }
-                            .accessibilityElement(children: .combine)
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(rotulo(d))
+                            Text("Aguardando conferência").font(.footnote).foregroundColor(Cor.acento)
+                            Button("Conferir") { idConferir = d.id; abrirConferir = true }
+                                .botaoStudio(.principal)
+                                .accessibilityLabel("Conferir \(rotulo(d))")
                         }
                     }
                     ForEach(Array(recebidos.enumerated()), id: \.offset) { _, linha in Text(linha) }
@@ -62,6 +64,7 @@ struct DocumentosView: View {
             }.grupoStudio()
             Text("O StudioLibre não substitui um profissional de saúde.").font(.footnote)
         }.temaStudio()
+        .navigationDestination(isPresented: $abrirConferir) { ConferirView(soId: idConferir) }
         .task { await recarregar() }
         .refreshable { await recarregar() }
         .fullScreenCover(isPresented: $camera) {
@@ -164,6 +167,8 @@ struct CameraDocumento: UIViewControllerRepresentable {
 
 /// Conferência: o StudioLibre leu o documento; a pessoa confere o que foi lido antes de ele entrar nos registros.
 struct ConferirView: View {
+    /// Quando informado, mostra só esse documento (vindo do botão Conferir da lista).
+    var soId: Int? = nil
     @State private var docs: [DocumentoAConferir] = []
     @State private var descartados: [DocumentoDescartado] = []
     @State private var carregou = false
@@ -177,7 +182,7 @@ struct ConferirView: View {
             if carregou && docs.isEmpty {
                 Text("Nenhum documento aguarda conferência. Quando um documento for lido, ele aparece aqui para você conferir antes de entrar nos seus registros.")
             }
-            ForEach(docs) { d in
+            ForEach(docs.filter { soId == nil || $0.id == soId }) { d in
                 ConferirDocumento(doc: d) { texto in
                     aviso = texto
                     anunciar(texto)
