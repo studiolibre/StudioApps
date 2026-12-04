@@ -14,6 +14,9 @@ struct RelatorioView: View {
             if let erro = erro {
                 Section("Alerta") { Text(erro).foregroundColor(Cor.erro) }.grupoStudio()
             }
+            ForEach(GraficosDaSecao.metricas(para: chave), id: \.self) { m in
+                Section { GraficoView(metrica: m) }.grupoStudio()
+            }
             if let r = relatorio {
                 // Cada linha do relatório é um item próprio: respiro visual para quem enxerga e um elemento por vez para o leitor de tela.
                 // O título da seção não se repete aqui: o seletor do topo já diz qual é.

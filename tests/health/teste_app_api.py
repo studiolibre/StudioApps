@@ -281,6 +281,15 @@ with banco.da_pessoa(PC):
         ex._escrever(lambda con, i=i, ch=ch, nm=nm, gr=gr, v=v, sn=sn, dia=dia: con.execute(
             "INSERT INTO exames_resultados (documento_id, dia, chave, nome, grupo, valor, valor_texto, unidade, sinal, ordem) VALUES (99,?,?,?,?,?,?,?,?,?)",
             (dia, ch, nm, gr, v, str(v), "u", sn, i)))
+st, j = pedir("/api/app/v1/serie?metrica=passos&dias=30", tok)
+confere("série de passos para o gráfico traz pontos e resumo em texto por regra", st == 200 and len(j.get("pontos", [])) >= 20 and "Média" in j.get("resumo", "") and "Último valor" in j["resumo"], (st, str(j)[:300]))
+st, j = pedir("/api/app/v1/serie?metrica=inexistente", tok)
+confere("métrica sem gráfico: 404", st == 404, (st, j))
+import studio_graficos as _gr  # noqa: E402
+with banco.da_pessoa("dono"):
+    h = _gr.html_grafico("passos", 30)
+confere("gráfico da web: SVG com título e descrição, resumo e tabela de valores, só cores por variável", "<svg" in h and 'role="img"' in h and "<desc" in h and "<table>" in h and "var(--acento)" in h and "#" not in h.split("<svg")[1].split("</svg>")[0].replace("&#", ""), h[:300])
+confere("sem dados suficientes não há gráfico", _gr.descrever("Sono", "sono_total", [], 30).startswith("Sono: sem dados"))
 st, j = pedir("/api/app/v1/categorias", tok4)
 cats = j.get("categorias", [])
 confere("categorias de exames saem dos dados, com alteração primeiro e Outros por último", st == 200 and [c["grupo"] for c in cats] == ["Lipídios", "Hemograma", "Outros"] and cats[0]["fora"] == 1, (st, str(j)[:400]))

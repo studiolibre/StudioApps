@@ -65,6 +65,7 @@ import studio_saude as saude  # noqa: E402  (as análises)
 import studio_perguntar as perguntar  # noqa: E402  (campo Perguntar, só com o modelo local)
 import studio_avisos as avisos_mod  # noqa: E402  (subaba Alertas: relatórios que antes iam para o app Notas)
 import studio_exames as exames  # noqa: E402  (exames, receitas e encaminhamentos já confirmados)
+import studio_graficos as graficos  # noqa: E402  (gráficos com descrição em texto, sem custo de modelo)
 import studio_clinico as clinico  # noqa: E402  (perfil de saúde e sugestões de acompanhamento)
 import studio_app_api as app_api  # noqa: E402  (leitura em JSON para o app do iPhone, com token por pessoa; desligada por padrão)
 
@@ -289,7 +290,7 @@ def pg_inicio(q: dict) -> tuple:
 
 def pg_tendencias(q: dict) -> tuple:
     dias = dias_de(q, 90)
-    return "Tendências", seletor("/tendencias", dias, 90) + secao(f"Últimos {dias} dias", saude.relatorio_tendencias(dias).split("\n", 1)[-1])
+    return "Tendências", seletor("/tendencias", dias, 90) + "".join(graficos.html_grafico(m, dias) for m in ("sono_total", "fc_repouso", "passos")) + secao(f"Últimos {dias} dias", saude.relatorio_tendencias(dias).split("\n", 1)[-1])
 
 
 def pg_anomalias(q: dict) -> tuple:
@@ -302,15 +303,15 @@ def pg_semana(q: dict) -> tuple:
     return r["titulo"], texto_html(r["audio"].replace(saude.AVISO, "").strip()) + AVISO_HTML
 
 
-def pg_relatorio(titulo: str, rota: str, funcao, padrao: int, q: dict, vazio: str) -> tuple:
+def pg_relatorio(titulo: str, rota: str, funcao, padrao: int, q: dict, vazio: str, metricas: tuple = ()) -> tuple:
     dias = dias_de(q, padrao)
     txt = funcao(dias)
-    return titulo, seletor(rota, dias, padrao) + (texto_html(txt) if txt else f"<p>{e(vazio)}</p>") + AVISO_HTML
+    return titulo, seletor(rota, dias, padrao) + "".join(graficos.html_grafico(m, dias) for m in metricas) + (texto_html(txt) if txt else f"<p>{e(vazio)}</p>") + AVISO_HTML
 
 
 def pg_coracao(q: dict) -> tuple:
     dias = dias_de(q, 90)
-    corpo = seletor("/coracao", dias, 90) + secao("Frequência cardíaca", saude.relatorio_fc(dias))
+    corpo = seletor("/coracao", dias, 90) + "".join(graficos.html_grafico(m, dias) for m in ("fc_repouso", "spo2")) + secao("Frequência cardíaca", saude.relatorio_fc(dias))
     corpo += secao("ECG", saude.relatorio_ecg(max(dias, 365)).replace(saude.AVISO, "").strip())
     return "Coração", corpo + AVISO_HTML
 
@@ -569,10 +570,10 @@ ROTAS = {
     "/": pg_inicio,
     "/tendencias": pg_tendencias,
     "/semana": pg_semana,
-        "/sono": lambda q: pg_relatorio("Sono", "/sono", saude.relatorio_sono, 90, q, "Poucos dados de sono neste período."),
-    "/atividade": lambda q: pg_relatorio("Atividade", "/atividade", saude.relatorio_atividade, 90, q, "Poucos dados de atividade neste período."),
+        "/sono": lambda q: pg_relatorio("Sono", "/sono", saude.relatorio_sono, 90, q, "Poucos dados de sono neste período.", ("sono_total",)),
+    "/atividade": lambda q: pg_relatorio("Atividade", "/atividade", saude.relatorio_atividade, 90, q, "Poucos dados de atividade neste período.", ("passos", "energia")),
     "/recuperacao": lambda q: pg_relatorio("Recuperação", "/recuperacao", lambda d: saude.relatorio_recuperacao(max(d, 30)), 180, q,
-                                           "Poucos dados para a recuperação (precisa de pelo menos 20 dias de HRV e sono)."),
+                                           "Poucos dados para a recuperação (precisa de pelo menos 20 dias de HRV e sono).", ("hrv", "fc_repouso", "resp")),
     "/coracao": pg_coracao,
     "/treinos": pg_treinos,
     "/registro-diario": lambda q: pg_relatorio("Registro diário", "/registro-diario", saude.relatorio_eventos, 30, q, "Nenhum sintoma, humor ou medicamento registrado."),
@@ -890,6 +891,12 @@ class Painel(nuvem.ManipuladorBase):
                     return
                 if chave == "agenda":
                     self._json(200, {"ok": True, "modo": "aparelho", "itens": exames.agenda_do_aparelho()})
+                    return
+                if chave == "serie":
+                    met = (q.get("metrica") or [""])[0]
+                    dd = (q.get("dias") or ["30"])[0]
+                    sr = graficos.serie(met, int(dd) if dd.isdigit() else 30)
+                    self._json(200 if sr else 404, {"ok": True, **sr} if sr else {"ok": False, "motivo": "métrica sem gráfico"})
                     return
                 if chave == "categorias":
                     self._json(200, {"ok": True, "categorias": exames.categorias_exames()})
