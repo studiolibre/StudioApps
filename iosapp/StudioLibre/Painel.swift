@@ -243,7 +243,14 @@ struct DocumentoDescartado: Decodable, Identifiable {
     let arquivo: String
 }
 
+struct DocumentoConfirmado: Decodable, Identifiable {
+    let id: Int
+    let tipo: String
+    let dia: String
+}
+
 struct RespostaConferir: Decodable {
     let documentos: [DocumentoAConferir]
     let descartados: [DocumentoDescartado]?
+    let confirmados: [DocumentoConfirmado]?
 }

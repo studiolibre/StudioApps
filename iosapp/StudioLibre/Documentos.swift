@@ -29,7 +29,8 @@ struct DocumentosView: View {
     @State private var enviando = false
     @State private var aviso: String?
     @State private var erro: String?
-    @State private var recebidos: [String] = []
+    @State private var confirmados: [DocumentoConfirmado] = []
+    @State private var verConfirmados = false
     @State private var aConferir: [DocumentoAConferir] = []
     @State private var descartados: [DocumentoDescartado] = []
     @State private var idConferir: Int?
@@ -47,7 +48,7 @@ struct DocumentosView: View {
                 if let erro = erro { Text(erro).foregroundColor(Cor.erro) }
             }.grupoStudio()
             Section("Recebidos") {
-                if recebidos.isEmpty && aConferir.isEmpty && descartados.isEmpty {
+                if confirmados.isEmpty && aConferir.isEmpty && descartados.isEmpty {
                     Text("Nenhum documento recebido ainda. Adicione um exame, uma receita ou um encaminhamento; o StudioLibre lê o documento e avisa quando houver o que conferir.")
                 } else {
                     // Documento que aguarda conferência: uma linha de texto e, logo abaixo, o botão Conferir.
@@ -64,11 +65,18 @@ struct DocumentosView: View {
                             Button("Reabrir") { Task { await reabrir(d.id) } }.botaoStudio(.secundario)
                         }
                     }
-                    ForEach(Array(recebidos.enumerated()), id: \.offset) { _, linha in Text(Self.limpar(linha)) }
+                    // Só os mais recentes ficam na lista; os demais abrem numa janela com filtro de mês e ano.
+                    ForEach(confirmados.prefix(Self.recentes)) { d in
+                        Text("\(Self.rotulo(d.tipo, d.dia)), confirmado")
+                    }
+                    if confirmados.count > Self.recentes {
+                        Button("Ver todos os confirmados (\(confirmados.count))") { verConfirmados = true }.botaoStudio(.secundario)
+                    }
                 }
             }.grupoStudio()
             Text("O StudioLibre não substitui um profissional de saúde.").font(.footnote)
         }.temaStudio()
+        .sheet(isPresented: $verConfirmados) { ConfirmadosView(documentos: confirmados) }
         .navigationDestination(isPresented: $abrirConferir) { ConferirView(soId: idConferir) }
         .task { await recarregar() }
         .refreshable { await recarregar() }
@@ -112,27 +120,15 @@ struct DocumentosView: View {
             let c = try await Painel.conferencia()
             aConferir = c.documentos
             descartados = c.descartados ?? []
-            let pendentes = Set(aConferir.map { $0.id } + descartados.map { $0.id })
-            let r = try await Painel.buscar("documentos")
-            recebidos = r.texto.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { linha in
-                guard !linha.isEmpty, !linha.hasPrefix("Ainda não há dados"), !linha.contains("aguardam a sua conferência") else { return false }
-                if let id = Int(linha.prefix(while: { $0.isNumber })), pendentes.contains(id) { return false }
-                return true
-            }
+            confirmados = c.confirmados ?? []
             erro = nil
         } catch {
             erro = (error as? LocalizedError)?.errorDescription ?? "Não consegui carregar os documentos. Puxe a tela para baixo para tentar de novo."
         }
     }
 
-    /// Tira o número do início ("1: exame...") e põe a primeira letra em maiúscula.
-    static func limpar(_ linha: String) -> String {
-        var t = linha
-        if let i = t.firstIndex(of: ":"), t[t.startIndex..<i].allSatisfy({ $0.isNumber }), !t[t.startIndex..<i].isEmpty {
-            t = String(t[t.index(after: i)...]).trimmingCharacters(in: .whitespaces)
-        }
-        return t.prefix(1).uppercased() + t.dropFirst()
-    }
+    /// Quantos documentos confirmados ficam na lista; o restante abre em "Ver todos os confirmados".
+    static let recentes = 3
 
     /// "Exame de laboratório, 20/11/2026" a partir do tipo e do dia (AAAA-MM-DD) do servidor.
     static func rotulo(_ tipo: String, _ dia: String) -> String {
@@ -281,6 +277,60 @@ struct ConferirDocumento: View {
             pronto(acao == "confirmar" ? "Documento guardado nos seus registros." : "Documento descartado.")
         } catch {
             falha((error as? LocalizedError)?.errorDescription ?? "Não consegui concluir. Tente de novo.")
+        }
+    }
+}
+
+
+/// Todos os documentos já confirmados, com filtro de mês e ano.
+struct ConfirmadosView: View {
+    let documentos: [DocumentoConfirmado]
+    @State private var mes = 0   // 0 = todos
+    @State private var ano = 0   // 0 = todos
+    @Environment(\.dismiss) private var dismiss
+
+    private static let meses = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"]
+
+    private func partes(_ dia: String) -> (ano: Int, mes: Int)? {
+        let p = dia.split(separator: "-")
+        guard p.count == 3, let a = Int(p[0]), let m = Int(p[1]) else { return nil }
+        return (a, m)
+    }
+
+    private var anos: [Int] { Array(Set(documentos.compactMap { partes($0.dia)?.ano })).sorted(by: >) }
+
+    private var filtrados: [DocumentoConfirmado] {
+        documentos.filter { d in
+            if mes == 0 && ano == 0 { return true }
+            guard let p = partes(d.dia) else { return false }
+            return (mes == 0 || p.mes == mes) && (ano == 0 || p.ano == ano)
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Filtro") {
+                    Picker("Mês", selection: $mes) {
+                        Text("Todos").tag(0)
+                        ForEach(1...12, id: \.self) { Text(Self.meses[$0 - 1].capitalized).tag($0) }
+                    }.pickerStyle(.menu)
+                    Picker("Ano", selection: $ano) {
+                        Text("Todos").tag(0)
+                        ForEach(anos, id: \.self) { Text(String($0)).tag($0) }
+                    }.pickerStyle(.menu)
+                }.grupoStudio()
+                Section("\(filtrados.count) documento(s)") {
+                    if filtrados.isEmpty {
+                        Text("Nenhum documento confirmado neste período. Escolha outro mês ou ano.")
+                    } else {
+                        ForEach(filtrados) { d in Text(DocumentosView.rotulo(d.tipo, d.dia)) }
+                    }
+                }.grupoStudio()
+            }.temaStudio()
+            .navigationTitle("Documentos confirmados")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fechar") { dismiss() } } }
         }
     }
 }

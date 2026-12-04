@@ -876,7 +876,8 @@ class Painel(nuvem.ManipuladorBase):
                         {"id": d["id"], "tipo": exames._TIPO_PT.get(d["tipo"], d["tipo"]), "dia": d["dia"] or "", "resumo": exames.resumo_documento(d["id"], para_app=True)}
                         for d in exames.pendentes()],
                         "descartados": [{"id": d["id"], "tipo": exames._TIPO_PT.get(d["tipo"], d["tipo"]), "dia": d["dia"] or "", "arquivo": d["arquivo"] or ""}
-                                        for d in exames.descartados()]})
+                                        for d in exames.descartados()],
+                        "confirmados": [{"id": d["id"], "tipo": exames._TIPO_PT.get(d["tipo"], d["tipo"]), "dia": d["dia"] or ""} for d in exames.confirmados()]})
                     return
                 dias = int((q.get("dias") or ["30"])[0]) if (q.get("dias") or ["30"])[0].isdigit() else 30
                 r = app_api.relatorio(chave, dias)

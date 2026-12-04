@@ -203,6 +203,8 @@ confere("a fila do dono não mostra o documento do convidado", st == 200 and all
 doc_c = pedir("/api/app/v1/conferir", tok4)[1]["documentos"][0]["id"]
 st, j = pedir("/api/app/v1/conferir", tok4, metodo="POST", corpo={"id": doc_c, "acao": "confirmar"})
 confere("convidado confirma o documento sem ir ao Calendário do Mac", st == 200 and j.get("ok") and j.get("guardados") == 1, (st, j))
+st, j = pedir("/api/app/v1/conferir", tok4)
+confere("a fila traz os documentos já confirmados (id, tipo e dia) e o confirmado sai dos pendentes", st == 200 and any(c["id"] == doc_c and c["dia"] == "2026-12-01" and c["tipo"] for c in j.get("confirmados", [])) and all(d["id"] != doc_c for d in j.get("documentos", [])), (st, str(j)[:300]))
 st, j = pedir("/api/app/v1/conferir", tok4, metodo="POST", corpo={"id": doc_c, "acao": "descartar"})
 confere("documento já confirmado não é descartado", st == 400 and "motivo" in j, (st, j))
 st, j = pedir("/api/app/v1/conferir", tok4, metodo="POST", corpo={"id": doc_c, "acao": "reabrir"})

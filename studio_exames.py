@@ -2152,6 +2152,11 @@ def descartar(doc_id: int) -> dict:
     return {"id": d["id"], "estado": "descartado"}
 
 
+def confirmados(limite: int = 500) -> list:
+    """Documentos já guardados nos registros, do mais recente para o mais antigo (pela data do documento)."""
+    return _ler("SELECT id, tipo, arquivo, dia FROM documentos_saude WHERE estado = 'confirmado' ORDER BY COALESCE(dia, '') DESC, id DESC LIMIT ?", (int(limite),))
+
+
 def descartados(limite: int = 30) -> list:
     return _ler("SELECT id, tipo, arquivo, dia, atualizado FROM documentos_saude WHERE estado = 'descartado' ORDER BY id DESC LIMIT ?", (int(limite),))
 
