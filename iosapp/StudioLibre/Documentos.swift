@@ -30,15 +30,10 @@ struct DocumentosView: View {
     @State private var aviso: String?
     @State private var erro: String?
     @State private var recebidos: [String] = []
-    @State private var aConferir = 0
+    @State private var aConferir: [DocumentoAConferir] = []
 
     var body: some View {
         List {
-            if aConferir > 0 {
-                Section("Conferir") {
-                    NavigationLink("\(aConferir) documento(s) para conferir") { ConferirView() }
-                }.grupoStudio()
-            }
             Section("Adicionar documento") {
                 if VNDocumentCameraViewController.isSupported {
                     Button("Digitalizar com a câmera") { camera = true }.botaoStudio(.principal).disabled(enviando)
@@ -49,9 +44,18 @@ struct DocumentosView: View {
                 if let erro = erro { Text(erro).foregroundColor(Cor.erro) }
             }.grupoStudio()
             Section("Recebidos") {
-                if recebidos.isEmpty {
+                if recebidos.isEmpty && aConferir.isEmpty {
                     Text("Nenhum documento recebido ainda. Adicione um exame, uma receita ou um encaminhamento; o StudioLibre lê o documento e avisa quando houver o que conferir.")
                 } else {
+                    // Documento que aguarda conferência é a própria linha da lista: tocar nela abre a conferência.
+                    ForEach(aConferir) { d in
+                        NavigationLink { ConferirView() } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(rotulo(d))
+                                Text("Aguardando conferência").font(.footnote).foregroundColor(Cor.acento)
+                            }
+                        }
+                    }
                     ForEach(Array(recebidos.enumerated()), id: \.offset) { _, linha in Text(linha) }
                 }
             }.grupoStudio()
@@ -96,13 +100,25 @@ struct DocumentosView: View {
 
     private func recarregar() async {
         do {
-            aConferir = try await Painel.aConferir().count
+            aConferir = try await Painel.aConferir()
+            let pendentes = Set(aConferir.map { $0.id })
             let r = try await Painel.buscar("documentos")
-            recebidos = r.texto.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && !$0.hasPrefix("Ainda não há dados") }
+            recebidos = r.texto.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { linha in
+                guard !linha.isEmpty, !linha.hasPrefix("Ainda não há dados"), !linha.contains("aguardam a sua conferência") else { return false }
+                if let id = Int(linha.prefix(while: { $0.isNumber })), pendentes.contains(id) { return false }
+                return true
+            }
             erro = nil
         } catch {
             erro = (error as? LocalizedError)?.errorDescription ?? "Não consegui carregar os documentos. Puxe a tela para baixo para tentar de novo."
         }
+    }
+
+    /// "Exame de laboratório, 20/11/2026" a partir do tipo e do dia (AAAA-MM-DD) do servidor.
+    private func rotulo(_ d: DocumentoAConferir) -> String {
+        let tipo = d.tipo.prefix(1).uppercased() + d.tipo.dropFirst()
+        let p = d.dia.split(separator: "-")
+        return p.count == 3 ? "\(tipo), \(p[2])/\(p[1])/\(p[0])" : tipo
     }
 }
 
