@@ -111,11 +111,11 @@ struct GrupoView: View {
 }
 
 extension View {
-    /// Conta à esquerda e Ajustes à direita, no topo de toda tela principal.
+    /// Conta à esquerda e Perguntar à direita, no topo de toda tela principal. Ajustes fica dentro de Conta.
     func topoPadrao() -> some View {
         toolbar {
             ToolbarItem(placement: .navigationBarLeading) { BotaoConta() }
-            ToolbarItem(placement: .navigationBarTrailing) { BotaoAjustes() }
+            ToolbarItem(placement: .navigationBarTrailing) { BotaoPerguntar() }
         }
     }
 }
@@ -165,6 +165,9 @@ struct ContaView: View {
             } else if erro == nil {
                 Text("Carregando.")
             }
+            Section {
+                NavigationLink("Ajustes") { AjustesView() }
+            }.grupoStudio()
             Section {
                 Button("Sair deste aparelho", role: .destructive) { confirmarSaida = true }.botaoStudio(.destrutivo)
                     .confirmationDialog("Sair deste aparelho? A coleta de dados e os relatórios param até você entrar de novo.",

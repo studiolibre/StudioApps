@@ -55,7 +55,7 @@ struct ItemAgenda: Decodable, Identifiable {
 struct RespostaAgenda: Decodable { let modo: String; let itens: [ItemAgenda] }
 
 extension Painel {
-    private static func chamar(_ caminho: String, corpo: [String: Any]? = nil) async throws -> Data {
+    static func chamar(_ caminho: String, corpo: [String: Any]? = nil) async throws -> Data {
         guard let token = await Estado.compartilhado.tokenPainel else { throw ErroPainel.semToken }
         guard let url = URL(string: Estado.enderecoPainelPadrao + "/api/app/v1/" + caminho) else { throw ErroPainel.formato }
         var pedido = URLRequest(url: url, timeoutInterval: 30)
@@ -416,9 +416,7 @@ struct AgendaView: View {
             if let erro = erro { Section { Text(erro).foregroundColor(Cor.erro) }.grupoStudio() }
             if carregou && itens.isEmpty && erro == nil {
                 Section {
-                    Text(modo == "mac"
-                         ? "Os compromissos aceitos entram direto no Calendário e no app Lembretes."
-                         : "Nenhum compromisso para adicionar. Consultas e prazos de receita futuros aparecem aqui quando o StudioLibre os encontra nos seus documentos.")
+                    Text("Nenhum compromisso para adicionar. Consultas e prazos de receita futuros aparecem aqui quando o StudioLibre os encontra nos seus documentos.")
                 }.grupoStudio()
             }
             if !itens.isEmpty {

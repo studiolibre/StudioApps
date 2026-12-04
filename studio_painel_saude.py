@@ -850,7 +850,7 @@ class Painel(nuvem.ManipuladorBase):
         if app_api.ativa() and self.command == "POST" and chave0 == "conferir":
             self._api_conferir()
             return
-        if app_api.ativa() and self.command == "POST" and chave0 in ("sugestoes", "agenda"):
+        if app_api.ativa() and self.command == "POST" and chave0 in ("sugestoes", "agenda", "perguntar"):
             self._api_agenda(chave0)
             return
         if not app_api.ativa() or self.command not in ("GET", "HEAD"):
@@ -875,15 +875,21 @@ class Painel(nuvem.ManipuladorBase):
                     self._json(200, {"ok": True, **app_api.conta(app_api.token_do_cabecalho(self.headers))})
                     return
                 if chave == "sugestoes":
-                    modo = "mac" if pessoa == "dono" else "aparelho"
-                    self._json(200, {"ok": True, "modo": modo, "sugestoes": [
+                    self._json(200, {"ok": True, "modo": "aparelho", "sugestoes": [
                         {"id": x["id"], "tipo": x["tipo"], "titulo": x["titulo"], "motivo": x["motivo"], "quando": x["quando"] or "", "compromisso": x["compromisso"] or "",
                          "destino": clinico.destino_da_sugestao(x), "pede_data": x["tipo"] in ("consulta", "exame") and not x["compromisso"]}
                         for x in clinico.listar()]})
                     return
                 if chave == "agenda":
-                    modo = "mac" if pessoa == "dono" else "aparelho"
-                    self._json(200, {"ok": True, "modo": modo, "itens": exames.agenda_do_aparelho() if modo == "aparelho" else []})
+                    self._json(200, {"ok": True, "modo": "aparelho", "itens": exames.agenda_do_aparelho()})
+                    return
+                if chave == "perguntar":
+                    dono_p = "app:" + pessoa
+                    pend = perguntar.em_andamento(dono_p, "pergunta")
+                    self._json(200, {"ok": True,
+                                     "pensando": [{"pergunta": t.get("info", "")} for t in pend if t["estado"] == "pensando"],
+                                     "erro": "Não foi possível responder agora. Tente de novo em instantes." if any(t["estado"] == "erro" for t in pend) and not any(t["estado"] == "pensando" for t in pend) else "",
+                                     "respostas": perguntar.respostas(dono_p)})
                     return
                 if chave == "conferir":
                     self._json(200, {"ok": True, "documentos": [
@@ -1073,17 +1079,25 @@ class Painel(nuvem.ManipuladorBase):
         except (ValueError, TypeError):
             self._json(400, {"ok": False, "motivo": "pedido inválido"})
             return
-        dono = pessoa == "dono"
         try:
             with banco.da_pessoa(pessoa):
-                if quem == "agenda":
-                    if acao != "concluir" or dono:
+                if quem == "perguntar":
+                    q_ = " ".join(str(dado.get("pergunta", "")).split())[:300]
+                    if len(q_) < 3:
+                        self._json(400, {"ok": False, "motivo": "Escreva a pergunta com pelo menos 3 letras."})
+                    else:
+                        ctx = contexto_saude()
+                        dono_p = "app:" + pessoa
+                        perguntar.iniciar(dono_p, "pergunta", lambda: perguntar.guardar_resposta(dono_p, q_, perguntar.responder(ctx, q_, SISTEMA_SAUDE)), q_)
+                        self._json(200, {"ok": True})
+                elif quem == "agenda":
+                    if acao != "concluir":
                         self._json(400, {"ok": False, "motivo": "ação desconhecida"})
                     else:
                         self._json(200, {"ok": True, **exames.agenda_marcar_aparelho(ident)})
                 elif acao == "aceitar":
                     sug = clinico._sug(sid)
-                    if dono or sug["tipo"] == "pergunta":
+                    if sug["tipo"] == "pergunta":
                         r = clinico.aceitar(sid, data=data, hora=hora)
                         ok = bool(r.get("evento") or r.get("lembrete") or sug["tipo"] == "pergunta")
                         self._json(200 if ok else 502, {"ok": ok, "modo": "mac", "texto": r["texto"]})
@@ -1092,7 +1106,7 @@ class Painel(nuvem.ManipuladorBase):
                         self._json(200, {"ok": True, "modo": "aparelho", "texto": p["feito"], "criar": {
                             "destino": p["destino"], "titulo": p["titulo"], "dia": p["dia"], "hora": p["hora"], "notas": p["notas"],
                             "duracao_min": p["dado"].get("duracao_min", 60), "alertas_min_antes": p["dado"].get("alertas_min_antes", [])}})
-                elif acao == "concluir" and not dono:
+                elif acao == "concluir":
                     self._json(200, {"ok": True, **clinico.concluir_no_aparelho(sid)})
                 elif acao == "recusar":
                     self._json(200, {"ok": True, **clinico.recusar(sid)})

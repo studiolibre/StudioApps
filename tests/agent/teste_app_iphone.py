@@ -85,7 +85,7 @@ confere("token do painel no Keychain, criado pelo login", "contaPainel" in todo 
 confere("no máximo 5 abas e uma palavra em cada", len(re.findall(r"\.tabItem", fontes["Telas.swift"])) <= 5 and all(" " not in x for x in re.findall(r'tabItem \{ Label\("([^"]+)"', fontes["Telas.swift"])))
 
 confere("subabas no topo de cada aba", "SubabasView" in fontes["Telas.swift"] and "GrupoView" in fontes["Telas.swift"] and "UISegmentedControl" in fontes["Telas.swift"])
-confere("menu Conta à esquerda e Ajustes à direita", "BotaoConta" in fontes["Telas.swift"] and "navigationBarLeading" in fontes["Telas.swift"] and "/api/app/v1/conta" in todo)
+confere("menu Conta à esquerda e Perguntar à direita, com Ajustes dentro de Conta", "BotaoConta" in fontes["Telas.swift"] and "navigationBarLeading" in fontes["Telas.swift"] and "BotaoPerguntar()" in fontes["Telas.swift"] and 'NavigationLink("Ajustes")' in fontes["Telas.swift"] and "/api/app/v1/conta" in todo)
 confere("Sair da conta pede confirmação", "Sair deste aparelho" in fontes["Telas.swift"] and "confirmationDialog" in fontes["Telas.swift"])
 confere("Ajustes com subabas e Ajuda por último", '["Dados", "Avisos", "Ajuda"]' in fontes["Ajustes.swift"])
 confere("nenhum campo de token digitado em Ajustes", "TokenGrupo" not in fontes["Ajustes.swift"] and "Token" not in fontes["Ajustes.swift"] and "ServidorGrupo" not in fontes["Ajustes.swift"])
@@ -111,5 +111,6 @@ confere("avisos do servidor pelo app: permissão, registro do aparelho e remoç�
 confere("agenda pelo app: Acompanhamento com Alertas, Sugestões e Agenda, e EventKit só ao aceitar", "AcompanhamentoView" in fontes["Telas.swift"] and '["Alertas", "Sugestões", "Agenda"]' in fontes["Agenda.swift"] and "EKEventStore" in fontes["Agenda.swift"] and "Studio Events" in fontes["Agenda.swift"] and 'chamar("sugestoes"' in fontes["Agenda.swift"] and 'chamar("agenda"' in fontes["Agenda.swift"] and "/api/app/v1/" in fontes["Agenda.swift"])
 confere("agenda: duas etapas (preparar, criar no aparelho, concluir) e confirmação ao recusar", 'acao: "concluir"' in fontes["Agenda.swift"] and "Agendador.compartilhado.criar" in fontes["Agenda.swift"] and "Recusar esta sugestão?" in fontes["Agenda.swift"])
 confere("permissões de Calendário e Lembretes com texto de produto", all(k in yml for k in ("NSCalendarsFullAccessUsageDescription", "NSRemindersFullAccessUsageDescription", "NSCalendarsUsageDescription", "NSRemindersUsageDescription")))
+confere("Perguntar no app: janela com histórico acima e campo Faça sua pergunta embaixo", "Faça sua pergunta:" in fontes["Perguntar.swift"] and "PerguntarView" in fontes["Perguntar.swift"] and 'chamar("perguntar"' in fontes["Perguntar.swift"] and "safeAreaInset" in fontes["Perguntar.swift"])
 print("falhas:", falhas)
 sys.exit(1 if falhas else 0)
