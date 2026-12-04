@@ -49,17 +49,15 @@ struct DocumentosView: View {
                 if recebidos.isEmpty && aConferir.isEmpty {
                     Text("Nenhum documento recebido ainda. Adicione um exame, uma receita ou um encaminhamento; o StudioLibre lê o documento e avisa quando houver o que conferir.")
                 } else {
-                    // Cada documento que aguarda conferência é uma linha de texto com o próprio botão Conferir.
+                    // Documento que aguarda conferência: uma linha de texto e, logo abaixo, o botão Conferir.
                     ForEach(aConferir) { d in
                         VStack(alignment: .leading, spacing: 8) {
-                            Text(rotulo(d))
-                            Text("Aguardando conferência").font(.footnote).foregroundColor(Cor.acento)
+                            Text("\(rotulo(d)), pendente")
                             Button("Conferir") { idConferir = d.id; abrirConferir = true }
                                 .botaoStudio(.principal)
-                                .accessibilityLabel("Conferir \(rotulo(d))")
                         }
                     }
-                    ForEach(Array(recebidos.enumerated()), id: \.offset) { _, linha in Text(linha) }
+                    ForEach(Array(recebidos.enumerated()), id: \.offset) { _, linha in Text(Self.limpar(linha)) }
                 }
             }.grupoStudio()
             Text("O StudioLibre não substitui um profissional de saúde.").font(.footnote)
@@ -116,6 +114,15 @@ struct DocumentosView: View {
         } catch {
             erro = (error as? LocalizedError)?.errorDescription ?? "Não consegui carregar os documentos. Puxe a tela para baixo para tentar de novo."
         }
+    }
+
+    /// Tira o número do início ("1: exame...") e põe a primeira letra em maiúscula.
+    static func limpar(_ linha: String) -> String {
+        var t = linha
+        if let i = t.firstIndex(of: ":"), t[t.startIndex..<i].allSatisfy({ $0.isNumber }), !t[t.startIndex..<i].isEmpty {
+            t = String(t[t.index(after: i)...]).trimmingCharacters(in: .whitespaces)
+        }
+        return t.prefix(1).uppercased() + t.dropFirst()
     }
 
     /// "Exame de laboratório, 20/11/2026" a partir do tipo e do dia (AAAA-MM-DD) do servidor.

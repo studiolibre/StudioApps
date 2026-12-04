@@ -4,7 +4,7 @@ Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recur
 
 ## 2026-12-03
 
-- Documentos no app: cada documento que aguarda conferência aparece na lista de recebidos com a indicação "Aguardando conferência" e o próprio botão Conferir, que abre só aquele documento (some a seção separada); erro de carregamento aparece na tela em vez de lista vazia.
+- Documentos no app: cada documento que aguarda conferência é uma linha da lista de recebidos, com "pendente" na mesma linha e o botão Conferir logo abaixo, que abre só aquele documento (some a seção separada); documentos já conferidos aparecem sem número na frente; erro de carregamento aparece na tela em vez de lista vazia.
 - Identidade visual comum entre web e app: o índigo passa a ser a cor-mãe dos aplicativos na web, e cada aplicativo (Health, Games, Finance, Hub, News, Learn e Trading) tem o próprio tom, dentro da mesma família, nos temas claro e escuro. O app do iPhone ganha acento, fundo, bordas e botões nas cores da mesma família da web, e o texto de erro usa a cor de erro da família, com contraste conferido. Rótulos e leitura por VoiceOver não mudam.
 - Studio Health: ao descartar um documento, a leitura dele é mantida. No app, em Documentos › Conferir, a seção Descartados permite reabrir o documento e devolvê-lo à conferência.
 - Studio Health: o resumo diário de saúde passa a sair às 7h, para todas as pessoas.
