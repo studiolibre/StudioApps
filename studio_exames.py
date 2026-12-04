@@ -2067,6 +2067,64 @@ def resumo_documento(doc_id: int, para_app: bool = False) -> str:
     return "\n".join(linhas)
 
 
+def _resumir_nomes(nomes: list, limite: int = 2) -> str:
+    """Primeiros nomes sem repetir, com "e mais N" quando há outros (rótulo curto para listas)."""
+    vistos = []
+    for n in nomes:
+        n = " ".join(str(n or "").split())
+        if n and n.lower() not in [v.lower() for v in vistos]:
+            vistos.append(n)
+    if not vistos:
+        return ""
+    t = ", ".join(vistos[:limite])
+    return t + (f" e mais {len(vistos) - limite}" if len(vistos) > limite else "")
+
+
+def detalhe_documento(doc_id: int) -> str:
+    """Texto curto que distingue um documento de outro do mesmo tipo e data (medicamento, especialidade, grupo de exames...). Vazio quando nada distingue.
+    Pendente e descartado usam a leitura guardada; confirmado usa as tabelas definitivas. Nunca leva CID nem dose."""
+    d = _doc(doc_id)
+    try:
+        ext = json.loads(d.get("extraido") or "{}") if d.get("estado") != "confirmado" else {}
+    except ValueError:
+        ext = {}
+    tipo, i = d.get("tipo"), d["id"]
+    pessoa = re.sub(r"\s*\((?:CRM|CRO|COREN|CREFITO|CRP)[^)]*\)", "", d.get("emissor") or "").strip()
+
+    def tab(sql, col):
+        return [r[col] for r in _ler(sql, (i,))]
+
+    if tipo == "receita":
+        nomes = [r.get("medicamento", "") for r in ext.get("receitas", [])] or tab("SELECT medicamento FROM receitas WHERE documento_id = ? ORDER BY id", "medicamento")
+        nomes = [re.sub(r"\s*\(.*?\)\s*", " ", n).strip() for n in nomes]    # "Donaren (cloridrato de trazodona)" vira "Donaren"
+        base = _resumir_nomes(nomes)
+    elif tipo == "encaminhamento":
+        base = _resumir_nomes([r.get("especialidade", "") for r in ext.get("encaminhamentos", [])] or tab("SELECT especialidade FROM encaminhamentos WHERE documento_id = ? ORDER BY id", "especialidade"))
+    elif tipo == "atestado":
+        itens = ext.get("atestados", []) or _ler("SELECT dias, inicio, fim FROM atestados WHERE documento_id = ? ORDER BY id", (i,))
+        a = itens[0] if itens else {}
+        base = (f"{a['dias']} dia(s)" if a.get("dias") else "") + (f" de {_br(a['inicio'])[:5]} a {_br(a['fim'])[:5]}" if a.get("inicio") and a.get("fim") else "")
+        base = base.strip()
+    elif tipo == "laudo":
+        base = _resumir_nomes([(r.get("titulo") or r.get("modalidade") or "") for r in ext.get("laudos", [])] or [(r["titulo"] or r["modalidade"]) for r in _ler("SELECT titulo, modalidade FROM laudos WHERE documento_id = ? ORDER BY id", (i,))], 1)
+    elif tipo == "pedido":
+        base = _resumir_nomes([r.get("exame", "") for r in ext.get("pedidos", [])] or tab("SELECT exame FROM pedidos_exame WHERE documento_id = ? ORDER BY id", "exame"))
+    elif tipo == "consulta":
+        itens = ext.get("consultas", []) or _ler("SELECT dia, hora, medico, especialidade FROM consultas WHERE documento_id = ? ORDER BY id", (i,))
+        base = _resumir_nomes([(c.get("especialidade") or c.get("medico") or "") for c in itens], 1)
+    elif tipo == "exame":
+        grupos = [r.get("grupo", "") for r in ext.get("resultados", [])] or tab("SELECT grupo FROM exames_resultados WHERE documento_id = ? ORDER BY ordem, id", "grupo")
+        n = len(ext.get("resultados", [])) or len(grupos)
+        base = _resumir_nomes(grupos) or (f"{n} resultado(s)" if n else "")
+        if pessoa and base:
+            return f"{base}, {pessoa}"[:90]
+    else:
+        base = ""
+    if tipo in ("receita", "encaminhamento", "pedido") and pessoa and base:
+        base += f", {pessoa}"
+    return (base or pessoa)[:90]
+
+
 def pendentes() -> list:
     return _ler("SELECT id, tipo, arquivo, dia, emissor, criado FROM documentos_saude WHERE estado = 'pendente' ORDER BY id")
 
@@ -2075,8 +2133,9 @@ def listar_documentos(limite: int = 60) -> list:
     return _ler("SELECT id, tipo, arquivo, dia, emissor, estado, origem, criado FROM documentos_saude ORDER BY id DESC LIMIT ?", (int(limite),))
 
 
-def confirmar(doc_id: int, dia: str = "", sem: list = None) -> dict:
-    """Grava nas tabelas definitivas o que foi lido. `sem` são os números dos itens (como em --ler) que ficam de fora."""
+def confirmar(doc_id: int, dia: str = "", sem: list = None, segundo_plano: bool = False) -> dict:
+    """Grava nas tabelas definitivas o que foi lido. `sem` são os números dos itens (como em --ler) que ficam de fora.
+    `segundo_plano` responde assim que os dados estão guardados e deixa a agenda e a memória clínica (lentas) para uma thread, que herda a pessoa do pedido."""
     d = _doc(doc_id)
     if d["estado"] != "pendente":
         raise ErroExames(f"O documento {doc_id} já está {d['estado']}.")
@@ -2141,13 +2200,28 @@ def confirmar(doc_id: int, dia: str = "", sem: list = None) -> dict:
         con.execute("UPDATE documentos_saude SET estado='confirmado', dia=?, extraido='{}', atualizado=?, confirmado_em=? WHERE id=?", (dia, agora, agora, d["id"]))
 
     _escrever(grava)
-    # O Calendário do Mac é do dono: o de convidado nunca vai para lá (a agenda do aparelho de cada pessoa vem pelo app).
-    ag = sincronizar_agenda() if d["tipo"] in ("receita", "consulta") and not banco._PESSOA_DIR.get() else {}
-    try:                                   # a memória clínica procura sugestões novas; falha dela nunca desfaz a confirmação
-        import studio_clinico
-        sug = studio_clinico.atualizar()["novas"]
-    except Exception:  # noqa: BLE001
-        sug = 0
+    def depois() -> tuple:
+        # O Calendário do Mac é do dono: o de convidado nunca vai para lá (a agenda do aparelho de cada pessoa vem pelo app).
+        ag = sincronizar_agenda() if d["tipo"] in ("receita", "consulta") and not banco._PESSOA_DIR.get() else {}
+        try:                               # a memória clínica procura sugestões novas; falha dela nunca desfaz a confirmação
+            import studio_clinico
+            sug = studio_clinico.atualizar()["novas"]
+        except Exception:  # noqa: BLE001
+            sug = 0
+        return ag, sug
+
+    if segundo_plano:
+        import contextvars
+
+        def rodar():
+            try:
+                depois()
+            except Exception:  # noqa: BLE001 - nada aqui desfaz o que já foi guardado
+                pass
+        threading.Thread(target=contextvars.copy_context().run, args=(rodar,), daemon=True).start()
+        ag, sug = {}, 0
+    else:
+        ag, sug = depois()
     return {"id": d["id"], "tipo": d["tipo"], "sugestoes": sug, "guardados": len(itens), "deixados_de_fora": len(ext.get(chave_lista, []) if chave_lista else []) - len(itens), "dia": dia, "agenda": ag}
 
 

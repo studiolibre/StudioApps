@@ -153,6 +153,22 @@ enum Painel {
 
     /// Guarda nos registros (acao "confirmar", com itens de fora e data opcionais) descarta (acao "descartar") reabre um descartado (acao "reabrir") ou corrige um item à mão (acao "editar", com o número do item e os campos).
     static func decidir(_ id: Int, acao: String, dia: String = "", sem: [Int] = [], item: Int = 0, campos: [String: String] = [:]) async throws {
+        do {
+            try await enviarDecisao(id, acao: acao, dia: dia, sem: sem, item: item, campos: campos)
+        } catch {
+            // Servidor ocupado ou rede instável: uma segunda tentativa, que o servidor trata sem duplicar (guardar de novo um documento já guardado responde que está guardado).
+            guard podeRepetir(error) else { throw error }
+            try await Task.sleep(nanoseconds: 2_000_000_000)
+            try await enviarDecisao(id, acao: acao, dia: dia, sem: sem, item: item, campos: campos)
+        }
+    }
+
+    private static func podeRepetir(_ erro: Error) -> Bool {
+        if case ErroPainel.servidor(let c) = erro { return [502, 503, 504].contains(c) }
+        return erro is URLError
+    }
+
+    private static func enviarDecisao(_ id: Int, acao: String, dia: String, sem: [Int], item: Int, campos: [String: String]) async throws {
         guard let token = await Estado.compartilhado.tokenPainel else { throw ErroPainel.semToken }
         guard let url = URL(string: Estado.enderecoPainelPadrao + "/api/app/v1/conferir") else { throw ErroPainel.formato }
         var pedido = URLRequest(url: url, timeoutInterval: 60)
@@ -235,6 +251,8 @@ struct DocumentoAConferir: Decodable, Identifiable {
     let resumo: String
     var arquivo: String? = nil
     var itens: [ItemConferencia]? = nil
+    /// O que distingue este documento de outro do mesmo tipo e dia (medicamento, especialidade, grupo de exames...).
+    var detalhe: String? = nil
 }
 
 /// Um ponto identificado pela leitura de um documento: pode ser corrigido à mão ou deixado de fora antes de guardar.
@@ -259,6 +277,7 @@ struct DocumentoDescartado: Decodable, Identifiable {
     let tipo: String
     let dia: String
     let arquivo: String
+    var detalhe: String? = nil
 }
 
 struct DocumentoConfirmado: Decodable, Identifiable {
@@ -266,6 +285,7 @@ struct DocumentoConfirmado: Decodable, Identifiable {
     let tipo: String
     let dia: String
     var arquivo: String? = nil
+    var detalhe: String? = nil
 }
 
 struct RespostaConferir: Decodable {

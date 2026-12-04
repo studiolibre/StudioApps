@@ -56,24 +56,24 @@ struct DocumentosView: View {
                     // Documento que aguarda conferência: uma linha de texto e, logo abaixo, o botão Conferir.
                     ForEach(aConferir) { d in
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("\(Self.rotulo(d.tipo, d.dia)), pendente")
+                            Text("\(Self.rotulo(d.tipo, d.dia, d.detalhe)), pendente")
                             Button("Conferir") { idConferir = d.id; abrirConferir = true }
                                 .botaoStudio(.principal)
-                            BotaoOriginal(id: d.id, arquivo: d.arquivo ?? "", rotulo: Self.rotulo(d.tipo, d.dia))
+                            BotaoOriginal(id: d.id, arquivo: d.arquivo ?? "", rotulo: Self.rotulo(d.tipo, d.dia, d.detalhe))
                         }
                     }
                     ForEach(descartados) { d in
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("\(Self.rotulo(d.tipo, d.dia)), descartado")
+                            Text("\(Self.rotulo(d.tipo, d.dia, d.detalhe)), descartado")
                             Button("Reabrir") { Task { await reabrir(d.id) } }.botaoStudio(.secundario)
-                            BotaoOriginal(id: d.id, arquivo: d.arquivo, rotulo: Self.rotulo(d.tipo, d.dia))
+                            BotaoOriginal(id: d.id, arquivo: d.arquivo, rotulo: Self.rotulo(d.tipo, d.dia, d.detalhe))
                         }
                     }
                     // Só os mais recentes ficam na lista; os demais abrem numa janela com filtro de mês e ano.
                     ForEach(confirmados.prefix(Self.recentes)) { d in
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("\(Self.rotulo(d.tipo, d.dia)), confirmado")
-                            BotaoOriginal(id: d.id, arquivo: d.arquivo ?? "", rotulo: Self.rotulo(d.tipo, d.dia))
+                            Text("\(Self.rotulo(d.tipo, d.dia, d.detalhe)), confirmado")
+                            BotaoOriginal(id: d.id, arquivo: d.arquivo ?? "", rotulo: Self.rotulo(d.tipo, d.dia, d.detalhe))
                         }
                     }
                     if confirmados.count > Self.recentes {
@@ -85,6 +85,9 @@ struct DocumentosView: View {
         }.temaStudio()
         .sheet(isPresented: $verConfirmados) { ConfirmadosView(documentos: confirmados) }
         .navigationDestination(isPresented: $abrirConferir) { ConferirView(soId: idConferir) }
+        .onChange(of: abrirConferir) { aberta in
+            if !aberta { Task { await recarregar() } }   // ao voltar da conferência a lista já mostra o que mudou
+        }
         .task { await recarregar() }
         .refreshable { await recarregar() }
         .fullScreenCover(isPresented: $camera) {
@@ -162,11 +165,13 @@ struct DocumentosView: View {
     /// Quantos documentos confirmados ficam na lista; o restante abre em "Ver todos os confirmados".
     static let recentes = 3
 
-    /// "Exame de laboratório, 20/11/2026" a partir do tipo e do dia (AAAA-MM-DD) do servidor.
-    static func rotulo(_ tipo: String, _ dia: String) -> String {
+    /// "Receita, 20/11/2026, Donaren" a partir do tipo, do dia (AAAA-MM-DD) e do detalhe que o servidor devolve; o detalhe distingue documentos do mesmo tipo e dia.
+    static func rotulo(_ tipo: String, _ dia: String, _ detalhe: String? = nil) -> String {
         let t = tipo.prefix(1).uppercased() + tipo.dropFirst()
         let p = dia.split(separator: "-")
-        return p.count == 3 ? "\(t), \(p[2])/\(p[1])/\(p[0])" : t
+        let base = p.count == 3 ? "\(t), \(p[2])/\(p[1])/\(p[0])" : t
+        if let d = detalhe, !d.isEmpty { return base + ", " + d }
+        return base
     }
 
     private func reabrir(_ id: Int) async {
@@ -250,6 +255,8 @@ struct ConferirView: View {
                     anunciar(texto)
                 } editar: { item in
                     edicao = EdicaoPendente(docId: d.id, item: item)
+                } comecou: {
+                    aviso = nil; erro = nil
                 }
             }
             Text("O StudioLibre não substitui um profissional de saúde.").font(.footnote)
@@ -280,6 +287,7 @@ struct ConferirDocumento: View {
     let pronto: (String) -> Void
     let falha: (String) -> Void
     let editar: (ItemConferencia) -> Void
+    var comecou: () -> Void = {}
     @State private var fora: Set<Int> = []
     @State private var data = Date()
     @State private var confirmarDescarte = false
@@ -322,7 +330,7 @@ struct ConferirDocumento: View {
             if doc.dia.isEmpty {
                 DatePicker("Data do documento", selection: $data, displayedComponents: .date)
             }
-            Button("Guardar nos meus registros") { Task { await decidir("confirmar") } }.botaoStudio(.principal).disabled(ocupado)
+            Button(ocupado ? "Aguarde, processando." : "Guardar nos meus registros") { Task { await decidir("confirmar") } }.botaoStudio(.principal).disabled(ocupado)
             Button("Descartar o documento", role: .destructive) { confirmarDescarte = true }.botaoStudio(.destrutivo).disabled(ocupado)
                 .confirmationDialog("Descartar este documento? Os dados lidos dele não serão guardados, mas você pode reabri-lo depois em Descartados.", isPresented: $confirmarDescarte, titleVisibility: .visible) {
                     Button("Descartar", role: .destructive) { Task { await decidir("descartar") } }
@@ -332,8 +340,11 @@ struct ConferirDocumento: View {
     }
 
     private func decidir(_ acao: String) async {
+        guard !ocupado else { return }
         ocupado = true
         defer { ocupado = false }
+        comecou()
+        anunciar(acao == "confirmar" ? "Guardando, aguarde." : "Descartando, aguarde.")
         var dia = ""
         if doc.dia.isEmpty {
             let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.locale = Locale(identifier: "en_US_POSIX")
@@ -343,6 +354,11 @@ struct ConferirDocumento: View {
             try await Painel.decidir(doc.id, acao: acao, dia: dia, sem: fora.sorted())
             pronto(acao == "confirmar" ? "Documento guardado nos seus registros." : "Documento descartado.")
         } catch {
+            // A resposta pode ter se perdido depois de o servidor concluir: se o documento já não aguarda conferência, deu certo.
+            if let r = try? await Painel.conferencia(), !r.documentos.contains(where: { $0.id == doc.id }) {
+                pronto(acao == "confirmar" ? "Documento guardado nos seus registros." : "Documento descartado.")
+                return
+            }
             falha((error as? LocalizedError)?.errorDescription ?? "Não consegui concluir. Tente de novo.")
         }
     }
@@ -442,8 +458,8 @@ struct ConfirmadosView: View {
                     } else {
                         ForEach(filtrados) { d in
                             VStack(alignment: .leading, spacing: 8) {
-                                Text(DocumentosView.rotulo(d.tipo, d.dia))
-                                BotaoOriginal(id: d.id, arquivo: d.arquivo ?? "", rotulo: DocumentosView.rotulo(d.tipo, d.dia))
+                                Text(DocumentosView.rotulo(d.tipo, d.dia, d.detalhe))
+                                BotaoOriginal(id: d.id, arquivo: d.arquivo ?? "", rotulo: DocumentosView.rotulo(d.tipo, d.dia, d.detalhe))
                             }
                         }
                     }

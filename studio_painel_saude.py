@@ -937,12 +937,12 @@ class Painel(nuvem.ManipuladorBase):
                     return
                 if chave == "conferir":
                     self._json(200, {"ok": True, "documentos": [
-                        {"id": d["id"], "tipo": exames._TIPO_PT.get(d["tipo"], d["tipo"]), "dia": d["dia"] or "", "arquivo": d["arquivo"] or "", "resumo": exames.resumo_documento(d["id"], para_app=True),
+                        {"id": d["id"], "tipo": exames._TIPO_PT.get(d["tipo"], d["tipo"]), "dia": d["dia"] or "", "arquivo": d["arquivo"] or "", "detalhe": exames.detalhe_documento(d["id"]), "resumo": exames.resumo_documento(d["id"], para_app=True),
                          "itens": exames.itens_do_documento(d["id"])}
                         for d in exames.pendentes()],
-                        "descartados": [{"id": d["id"], "tipo": exames._TIPO_PT.get(d["tipo"], d["tipo"]), "dia": d["dia"] or "", "arquivo": d["arquivo"] or ""}
+                        "descartados": [{"id": d["id"], "tipo": exames._TIPO_PT.get(d["tipo"], d["tipo"]), "dia": d["dia"] or "", "arquivo": d["arquivo"] or "", "detalhe": exames.detalhe_documento(d["id"])}
                                         for d in exames.descartados()],
-                        "confirmados": [{"id": d["id"], "tipo": exames._TIPO_PT.get(d["tipo"], d["tipo"]), "dia": d["dia"] or "", "arquivo": d["arquivo"] or ""} for d in exames.confirmados()]})
+                        "confirmados": [{"id": d["id"], "tipo": exames._TIPO_PT.get(d["tipo"], d["tipo"]), "dia": d["dia"] or "", "arquivo": d["arquivo"] or "", "detalhe": exames.detalhe_documento(d["id"])} for d in exames.confirmados()]})
                     return
                 dias = int((q.get("dias") or ["30"])[0]) if (q.get("dias") or ["30"])[0].isdigit() else 30
                 r = app_api.relatorio(chave, dias)
@@ -1087,10 +1087,15 @@ class Painel(nuvem.ManipuladorBase):
                     exames.editar_item(doc_id, item, campos)
                     self._json(200, {"ok": True})
                 elif acao == "confirmar":
-                    r = exames.confirmar(doc_id, dia, sem)
-                    self._json(200, {"ok": True, "guardados": r["guardados"], "sugestoes": r["sugestoes"]})
+                    # Repetir o pedido (a rede caiu antes da resposta) não dá erro: o documento já guardado responde como guardado.
+                    if exames._doc(doc_id)["estado"] == "confirmado":
+                        self._json(200, {"ok": True, "guardados": 0, "sugestoes": 0, "repetido": True})
+                    else:
+                        r = exames.confirmar(doc_id, dia, sem, segundo_plano=True)
+                        self._json(200, {"ok": True, "guardados": r["guardados"], "sugestoes": r["sugestoes"]})
                 elif acao == "descartar":
-                    exames.descartar(doc_id)
+                    if exames._doc(doc_id)["estado"] != "descartado":
+                        exames.descartar(doc_id)
                     self._json(200, {"ok": True})
                 elif acao == "reabrir":
                     exames.reabrir(doc_id)
