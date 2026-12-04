@@ -296,6 +296,7 @@ confere("categorias de exames saem dos dados, com alteração primeiro e Outros 
 hem = next((c for c in cats if c["grupo"] == "Hemograma"), {})
 confere("cada exame traz último valor, anterior e pontos para o gráfico", hem.get("itens") and hem["itens"][0]["valor"] == "13.5" and "10/05/2026" in hem["itens"][0]["anterior"] and len(hem["itens"][0]["pontos"]) == 2, str(hem)[:300])
 st, j = pedir("/api/app/v1/categorias", tok_doc)
+confere("cada exame traz o resumo da evolução em texto, feito por regra", "2 resultados" in hem["itens"][0]["resumo"] and "subiu 2.5" in hem["itens"][0]["resumo"] and "Último: 13.5" in hem["itens"][0]["resumo"], hem["itens"][0].get("resumo"))
 confere("as categorias do dono não trazem as do convidado", st == 200 and j.get("categorias") == [], (st, str(j)[:200]))
 st, j = pedir("/api/app/v1/categorias", None)
 confere("categorias sem token: 401", st == 401, (st, j))

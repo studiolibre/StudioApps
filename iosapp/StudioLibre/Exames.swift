@@ -1,4 +1,5 @@
 import SwiftUI
+import Charts
 
 /// Resultados de exames conferidos, agrupados em categorias que saem dos próprios dados (Hemograma, Lipídios...).
 
@@ -23,7 +24,11 @@ struct ItemExame: Decodable, Identifiable {
     let referencia: String
     let anterior: String
     let pontos: [PontoExame]
+    let refMin: Double?
+    let refMax: Double?
+    let resumo: String
     var id: String { chave }
+    enum CodingKeys: String, CodingKey { case chave, nome, valor, unidade, sinal, situacao, dia, referencia, anterior, pontos, resumo, refMin = "ref_min", refMax = "ref_max" }
 }
 
 struct CategoriaExames: Decodable, Identifiable {
@@ -93,7 +98,11 @@ struct CategoriaExamesView: View {
         List {
             Section("\(categoria.total) \(categoria.total == 1 ? "exame" : "exames")") {
                 ForEach(categoria.itens) { i in
-                    Text(linha(i))
+                    if i.pontos.count >= 2 {
+                        NavigationLink(linha(i)) { ExameDetalheView(item: i, linha: linha(i)) }
+                    } else {
+                        Text(linha(i))
+                    }
                 }
             }.grupoStudio()
         }
@@ -102,12 +111,48 @@ struct CategoriaExamesView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private func linha(_ i: ItemExame) -> String {
+    func linha(_ i: ItemExame) -> String {
         var t = "\(i.nome): \(i.valor)"
         if !i.unidade.isEmpty { t += " \(i.unidade)" }
         t += ", \(i.situacao), em \(dataBR(i.dia))"
         if !i.referencia.isEmpty { t += ". Referência: \(i.referencia)" }
         if !i.anterior.isEmpty { t += ". Antes: \(i.anterior)" }
         return t + "."
+    }
+}
+
+/// Evolução de um exame: resumo em texto (feito por regra) e gráfico dos resultados, com a faixa de referência quando o laboratório informou uma só.
+struct ExameDetalheView: View {
+    let item: ItemExame
+    let linha: String
+
+    private static let formato: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
+
+    var body: some View {
+        List {
+            Section("Evolução") {
+                TextoResumo(base: item.resumo)
+                Chart {
+                    ForEach(Array(item.pontos.enumerated()), id: \.offset) { _, p in
+                        if let d = Self.formato.date(from: p.dia) {
+                            LineMark(x: .value("Dia", d), y: .value(item.nome, p.valor)).foregroundStyle(Cor.acento)
+                            PointMark(x: .value("Dia", d), y: .value(item.nome, p.valor)).foregroundStyle(Cor.acento)
+                        }
+                    }
+                    if let m = item.refMin { RuleMark(y: .value("Referência mínima", m)).foregroundStyle(Cor.acento.opacity(0.5)).lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3])) }
+                    if let m = item.refMax { RuleMark(y: .value("Referência máxima", m)).foregroundStyle(Cor.acento.opacity(0.5)).lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3])) }
+                }
+                .chartYAxisLabel(item.unidade.isEmpty ? item.nome : item.unidade)
+                .frame(height: 200)
+            }.grupoStudio()
+        }
+        .temaStudio()
+        .navigationTitle(item.nome)
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

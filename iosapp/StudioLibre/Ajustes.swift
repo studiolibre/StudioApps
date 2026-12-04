@@ -25,6 +25,7 @@ struct DadosView: View {
     @EnvironmentObject private var estado: Estado
     @State private var linhas: [(String, String)] = []
     @State private var aviso: String?
+    @AppStorage("redacaoIA") private var redacaoIA = false
 
     var body: some View {
         Form {
@@ -41,6 +42,12 @@ struct DadosView: View {
                 Section("Alerta") { Text(erro).foregroundColor(Cor.erro) }.grupoStudio()
             }
             if let mensagem = estado.mensagem { Section { Text(mensagem) }.grupoStudio() }
+            if Redator.disponivel {
+                Section("Resumos dos gráficos") {
+                    Toggle("Redigir os resumos com o Apple Intelligence", isOn: $redacaoIA)
+                    Text("A redação é feita no próprio iPhone e pode trocar o texto do resumo alguns segundos depois de abrir o gráfico. Os números continuam os mesmos.").font(.footnote)
+                }.grupoStudio()
+            }
             Section("Coleta") {
                 Button(estado.enviando ? "Coletando, aguarde" : "Coletar agora") {
                     Task { await Envio.sincronizar(origem: .manual) }

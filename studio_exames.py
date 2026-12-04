@@ -2391,6 +2391,22 @@ def agenda_marcar_aparelho(chave: str, hoje: date = None) -> dict:
     raise ErroExames("Esse item não está mais na agenda.")
 
 
+def _resumo_evolucao(i: dict) -> str:
+    """Resumo em texto, por regra, da evolução de um exame (para o leitor de tela e para o gráfico): resultados, último valor, referência e variação."""
+    p = i["pontos"]
+    un = f" {i['unidade']}" if i["unidade"] else ""
+    t = f"{i['nome']}: {len(p)} {'resultado' if len(p) == 1 else 'resultados'}"
+    if len(p) > 1:
+        t += f", de {_br(p[0][0])} a {_br(p[-1][0])}"
+    t += f". Último: {i['valor']}{un} em {_br(i['dia'])}, {i['situacao']}."
+    if i["referencia"]:
+        t += f" Referência do laboratório: {i['referencia']}."
+    if len(p) > 1:
+        var = p[-1][1] - p[-2][1]
+        t += f" Em relação ao resultado anterior ({p[-2][1]:g} em {_br(p[-2][0])}), {'subiu' if var > 0 else 'caiu' if var < 0 else 'ficou igual'}" + (f" {abs(var):g}{un}." if var else ".")
+    return t
+
+
 def categorias_exames() -> list:
     """Resultados de exames conferidos, agrupados pelo grupo de cada exame (Hemograma, Lipídios...), sem lista fixa: as categorias saem dos dados.
     Cada categoria traz o total de exames, quantos estão fora da referência e, por exame, o último valor, o anterior e os pontos para o gráfico.
@@ -2409,6 +2425,7 @@ def categorias_exames() -> list:
                 "dia": ult["dia"], "referencia": ult["ref_texto"],
                 "anterior": (f"{ant['valor_texto']} em {_br(ant['dia'])}" if ant and ant["unidade"] == ult["unidade"] else ""),
                 "pontos": pontos, "ref_min": ult["ref_min"], "ref_max": ult["ref_max"]}
+        item["resumo"] = _resumo_evolucao(item)
         grupos.setdefault(ult["grupo"] or "Outros", []).append(item)
     saida = []
     for nome, itens in grupos.items():

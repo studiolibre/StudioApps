@@ -49,7 +49,7 @@ struct GraficoView: View {
         Group {
             if let s = serie, s.pontos.count >= 2 {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(s.resumo)
+                    TextoResumo(base: s.resumo)
                     Chart {
                         ForEach(Array(s.pontos.enumerated()), id: \.offset) { _, p in
                             if let d = Self.formato.date(from: p.dia) {
