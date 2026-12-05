@@ -68,6 +68,7 @@ import studio_exames as exames  # noqa: E402  (exames, receitas e encaminhamento
 import studio_sono as sono_resumo  # noqa: E402  (resumo da última noite: hora de dormir, interrupções, duração e classificação)
 import studio_graficos as graficos  # noqa: E402  (gráficos com descrição em texto, sem custo de modelo)
 import studio_clinico as clinico  # noqa: E402  (perfil de saúde e sugestões de acompanhamento)
+import studio_alimentacao as alimentacao  # noqa: E402  (registro simples de alimentação e água)
 import studio_app_api as app_api  # noqa: E402  (leitura em JSON para o app do iPhone, com token por pessoa; desligada por padrão)
 
 HOST = os.environ.get("STUDIO_SAUDE_PAINEL_HOST", "127.0.0.1")
@@ -103,7 +104,7 @@ GRUPOS = [("resumo", "Resumo", [("/", "Hoje"), ("/diario", "Dia a dia"), ("/sema
                                   ("/registro-diario", "Registro diário")]),
           ("prontuario", "Prontuário", [("/exames", "Exames"), ("/documentos", "Documentos"), ("/receitas", "Receitas"),
                                         ("/atestados", "Atestados"), ("/consultas", "Consultas")]),
-          ("acompanhamento", "Acompanhamento", [("/sugestoes", "Sugestões"), ("/alertas", "Alertas")]),
+          ("acompanhamento", "Acompanhamento", [("/sugestoes", "Sugestões"), ("/alimentacao", "Alimentação"), ("/alertas", "Alertas")]),
           ("ajustes", "Ajustes", [("/perfil", "Perfil de saúde"), ("/dados", "Estado dos dados"), ("/ajuda", "Ajuda")])]
 SECOES = [(g[2][0][0], g[1]) for g in GRUPOS if g[0] != "ajustes"]   # as abas de cima; Ajustes é botão
 
@@ -527,9 +528,27 @@ def pg_sugestoes(q: dict) -> tuple:
     return "Sugestões de acompanhamento", corpo
 
 
+def pg_alimentacao(q: dict) -> tuple:
+    csrf = (q.get("_csrf") or [""])[0]
+    hoje = date.today()
+    atual = alimentacao.do_dia(hoje=hoje)
+    campos = "".join(f'<p><label for="{g}-alim">{e(r)}</label><input type="number" id="{g}-alim" name="{g}" min="0" max="{alimentacao.MAXIMO}" step="1" value="{atual[g]}" inputmode="numeric"></p>'
+                     for g, r in alimentacao.GRUPOS)
+    corpo = design.forms.group("Hoje", f'<p>Anote as porções do dia: uma fruta, um prato de legumes ou verduras, uma porção de alimento integral e copos de água de {alimentacao.COPO_ML} mL. Pode ser aproximado.</p>'
+                               + _form("/alimentacao/registrar", csrf, campos, "Salvar o dia de hoje", {"dia": hoje.isoformat()}, "Registro de hoje"))
+    cab = "".join(f'<th scope="col">{e(r)}</th>' for _, r in alimentacao.GRUPOS)
+    linhas = "".join(f'<tr><th scope="row">{e(exames._br(d["dia"]))}</th>' + "".join(f'<td>{d[g]}</td>' for g, _ in alimentacao.GRUPOS) + "</tr>" for d in reversed(alimentacao.semana(hoje)))
+    corpo += f'<table><caption>Últimos 7 dias</caption><thead><tr><th scope="col">Dia</th>{cab}</tr></thead><tbody>{linhas}</tbody></table>'
+    return "Alimentação", corpo
+
+
 def acao_clinica(rota: str, c: dict, dono: bool) -> tuple:
     """Executa a gravação pedida por botão. Devolve (rota de volta, ("ok"|"erro", texto)). Erros de validação viram aviso, nunca página de erro."""
     try:
+        if rota == "/alimentacao/registrar":
+            for g, _ in alimentacao.GRUPOS:
+                alimentacao.registrar(g, c.get(g, "0") or "0", c.get("dia", ""))
+            return "/alimentacao", ("ok", "Registro do dia salvo.")
         if rota == "/perfil/adicionar":
             r = clinico.perfil_adicionar(c.get("tipo", ""), c.get("texto", ""), c.get("desde", "").strip())
             return "/perfil", ("ok", f"Adicionado ao perfil: {r['texto']}.")
@@ -559,11 +578,11 @@ def acao_clinica(rota: str, c: dict, dono: bool) -> tuple:
             r = clinico.adiar(sid, 14)
             return "/sugestoes", ("ok", f"Adiada; volta em {exames._br(r['volta_em'])}.")
         return "/sugestoes", ("erro", "Ação desconhecida.")
-    except (clinico.ErroClinico, exames.ErroExames, ValueError) as err:
-        return ("/perfil" if rota.startswith("/perfil") else "/sugestoes"), ("erro", str(err)[:300])
+    except (clinico.ErroClinico, exames.ErroExames, alimentacao.ErroAlimentacao, ValueError) as err:
+        return ("/perfil" if rota.startswith("/perfil") else "/alimentacao" if rota.startswith("/alimentacao") else "/sugestoes"), ("erro", str(err)[:300])
 
 
-ROTAS_CLINICAS = ("/perfil/adicionar", "/perfil/remover", "/perfil/concluir", "/perfil/adiar", "/sugestoes/atualizar", "/sugestoes/acao")
+ROTAS_CLINICAS = ("/perfil/adicionar", "/perfil/remover", "/perfil/concluir", "/perfil/adiar", "/sugestoes/atualizar", "/sugestoes/acao", "/alimentacao/registrar")
 ROTAS_POST = ("/sair", "/alertas/lido", "/perguntar") + ROTAS_CLINICAS
 
 ROTAS = {
@@ -585,6 +604,7 @@ ROTAS = {
     "/consultas": pg_consultas,
     "/perfil": pg_perfil,
     "/sugestoes": pg_sugestoes,
+    "/alimentacao": lambda q: pg_alimentacao(q),
     "/dados": pg_dados,
     "/ajuda": lambda q: ("Ajuda", __import__("studio_ajuda").ajuda_do_servico("saude", design.base_ajuda())),
 }
@@ -866,7 +886,7 @@ class Painel(nuvem.ManipuladorBase):
         if app_api.ativa() and self.command == "POST" and chave0 == "conferir":
             self._api_conferir()
             return
-        if app_api.ativa() and self.command == "POST" and chave0 in ("sugestoes", "agenda", "perguntar"):
+        if app_api.ativa() and self.command == "POST" and chave0 in ("sugestoes", "agenda", "perguntar", "alimentacao"):
             self._api_agenda(chave0)
             return
         if not app_api.ativa() or self.command not in ("GET", "HEAD"):
@@ -902,6 +922,11 @@ class Painel(nuvem.ManipuladorBase):
                     return
                 if chave == "agenda":
                     self._json(200, {"ok": True, "modo": "aparelho", "itens": exames.agenda_do_aparelho()})
+                    return
+                if chave == "alimentacao":
+                    hoje_ = date.today().isoformat()
+                    self._json(200, {"ok": True, "dia": hoje_, "grupos": [{"chave": g, "rotulo": r, "porcoes": n} for (g, r), n in zip(alimentacao.GRUPOS, alimentacao.do_dia(hoje_).values())],
+                                     "semana": alimentacao.semana()})
                     return
                 if chave == "serie":
                     met = (q.get("metrica") or [""])[0]
@@ -1147,6 +1172,9 @@ class Painel(nuvem.ManipuladorBase):
                         dono_p = "app:" + pessoa
                         perguntar.iniciar(dono_p, "pergunta", lambda: _responder_e_guardar(dono_p, ctx, q_, pessoa), q_)
                         self._json(200, {"ok": True})
+                elif quem == "alimentacao":
+                    r = alimentacao.registrar(str(dado.get("grupo", "")), dado.get("porcoes"), str(dado.get("dia") or "")[:10])
+                    self._json(200, {"ok": True, **r})
                 elif quem == "agenda":
                     if acao != "concluir":
                         self._json(400, {"ok": False, "motivo": "ação desconhecida"})
@@ -1165,7 +1193,7 @@ class Painel(nuvem.ManipuladorBase):
                     self._json(200, {"ok": True, **clinico.adiar(sid, 14)})
                 else:
                     self._json(400, {"ok": False, "motivo": "ação desconhecida"})
-        except (clinico.ErroClinico, exames.ErroExames) as ex:
+        except (clinico.ErroClinico, exames.ErroExames, alimentacao.ErroAlimentacao) as ex:
             self._json(400, {"ok": False, "motivo": str(ex)[:200]})
         except Exception as ex:  # noqa: BLE001
             sys.stderr.write(f"{time.strftime('%H:%M:%S')} erro na agenda pelo app: {type(ex).__name__}: {str(ex)[:200]}\n")

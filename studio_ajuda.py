@@ -83,6 +83,10 @@ FAQ = {
          "Não. As análises, os alertas e o relatório semanal são informativos e comparam suas medidas com o seu padrão recente. Em caso de sintoma ou dúvida, procure um profissional de saúde."),
         ("Por que um exame ficou pendente?",
          "Todo documento enviado fica pendente até a sua conferência, para que nenhum dado seja registrado sem a sua confirmação."),
+        ("Como funcionam as sugestões de acompanhamento?",
+         "Elas nascem dos seus documentos, exames e medidas. A lista mostra só o título; ao abrir uma sugestão você vê por que ela existe e de quais documentos veio, e só então escolhe Aceitar, Adiar ou Recusar. Nada vira lembrete ou evento sem o seu aceite."),
+        ("Para que serve o registro de alimentação?",
+         "Em Acompanhamento, na subaba Alimentação, você anota por dia as porções de frutas, de legumes e verduras, de alimentos integrais e os copos de água. A água do app Saúde também é lida. Com esses dados o Health sugere hábitos, como beber mais água ou incluir mais frutas e legumes, quando o seu registro indica essa necessidade."),
     ],
     "news": [
         ("De onde vêm as notícias?",

@@ -1213,7 +1213,7 @@ _DIAS_SEMANA = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "do
 _NOMES = {"fc_repouso": ("Pulso em repouso", "bpm", 0), "hrv": ("Variabilidade (HRV)", "ms", 0), "resp": ("Respiração no sono", "rpm", 1),
           "spo2": ("Oxigênio no sangue", "por cento", 1), "spo2_min": ("Oxigênio mínimo", "por cento", 1), "sono_total": ("Sono", "min", 0), "passos": ("Passos", "", 0), "energia": ("Energia ativa", "kcal", 0),
           "x:vo2_max": ("VO2 máx", "mL/min·kg", 1), "x:walking_heart_rate_average": ("Frequência ao caminhar", "bpm", 0),
-          "x:apple_exercise_time": ("Minutos de exercício", "min", 0)}
+          "x:apple_exercise_time": ("Minutos de exercício", "min", 0), "x:dietary_water": ("Água", "mL", 0)}
 
 
 def _artigo(i: int) -> str:

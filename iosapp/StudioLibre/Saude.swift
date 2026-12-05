@@ -19,6 +19,7 @@ final class Saude {
         (HKQuantityTypeIdentifier(rawValue: "HKQuantityTypeIdentifierDistanceWalkingRunning"), "walking_running_distance", .meterUnit(with: .kilo), "km"),
         (HKQuantityTypeIdentifier(rawValue: "HKQuantityTypeIdentifierAppleExerciseTime"), "apple_exercise_time", .minute(), "min"),
         (HKQuantityTypeIdentifier(rawValue: "HKQuantityTypeIdentifierTimeInDaylight"), "time_in_daylight", .minute(), "min"),
+        (HKQuantityTypeIdentifier(rawValue: "HKQuantityTypeIdentifierDietaryWater"), "dietary_water", HKUnit.literUnit(with: .milli), "mL"),
     ]
     private let medios: [(HKQuantityTypeIdentifier, String, HKUnit, String, Double)] = [
         (.restingHeartRate, "resting_heart_rate", HKUnit.count().unitDivided(by: .minute()), "count/min", 1),

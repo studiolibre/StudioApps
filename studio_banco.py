@@ -405,6 +405,14 @@ CREATE TABLE IF NOT EXISTS sugestoes_saude (
     acao TEXT NOT NULL DEFAULT ''               -- nome curto da ação, para o título da agenda (sem remédio nem CID)
 );
 
+CREATE TABLE IF NOT EXISTS alimentacao_diaria (
+    dia TEXT NOT NULL,                          -- AAAA-MM-DD
+    grupo TEXT NOT NULL,                        -- frutas, legumes, integrais, agua (ver studio_alimentacao.GRUPOS)
+    porcoes INTEGER NOT NULL DEFAULT 0,         -- porções (copos de 250 mL no caso da água) que a própria pessoa registrou
+    atualizado TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (dia, grupo)
+);
+
 CREATE TABLE IF NOT EXISTS agenda_saude (
     chave TEXT PRIMARY KEY,                     -- tipo|origem|dia: o mesmo item nunca vira dois eventos
     tipo TEXT NOT NULL,                         -- consulta, renovacao_receita (ver studio_agenda.DESTINOS)

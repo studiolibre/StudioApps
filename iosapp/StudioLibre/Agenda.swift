@@ -19,6 +19,22 @@ struct SugestaoApp: Decodable, Identifiable {
 
 struct RespostaSugestoes: Decodable { let modo: String; let sugestoes: [SugestaoApp] }
 
+struct GrupoAlimentar: Decodable, Identifiable {
+    let chave: String
+    let rotulo: String
+    var porcoes: Int
+    var id: String { chave }
+}
+struct DiaAlimentar: Decodable, Identifiable {
+    let dia: String
+    let frutas: Int
+    let legumes: Int
+    let integrais: Int
+    let agua: Int
+    var id: String { dia }
+}
+struct RespostaAlimentacao: Decodable { let dia: String; let grupos: [GrupoAlimentar]; let semana: [DiaAlimentar] }
+
 /// O que o app cria no aparelho (evento no Calendário ou lembrete no app Lembretes).
 struct ItemParaCriar: Decodable {
     let destino: String
@@ -87,6 +103,17 @@ extension Painel {
     static func agirSugestao(_ id: Int, acao: String, data: String = "", hora: String = "") async throws -> RespostaAcaoSugestao {
         let dados = try await chamar("sugestoes", corpo: ["id": id, "acao": acao, "data": data, "hora": hora])
         return (try? JSONDecoder().decode(RespostaAcaoSugestao.self, from: dados)) ?? RespostaAcaoSugestao(modo: nil, texto: nil, criar: nil)
+    }
+
+    static func alimentacao() async throws -> RespostaAlimentacao {
+        let dados = try await chamar("alimentacao")
+        guard let r = try? JSONDecoder().decode(RespostaAlimentacao.self, from: dados) else { throw ErroPainel.formato }
+        return r
+    }
+
+    /// Grava as porções do dia de um grupo (frutas, legumes, integrais ou agua).
+    static func registrarAlimentacao(grupo: String, porcoes: Int) async throws {
+        _ = try await chamar("alimentacao", corpo: ["grupo": grupo, "porcoes": porcoes])
     }
 
     static func agenda() async throws -> RespostaAgenda {
@@ -220,11 +247,12 @@ extension Estado {
 struct AcompanhamentoView: View {
     @Binding var atual: Int
     var body: some View {
-        SubabasView(titulos: ["Alertas", "Sugestões", "Agenda"], atual: $atual) { i in
+        SubabasView(titulos: ["Alertas", "Sugestões", "Agenda", "Alimentação"], atual: $atual) { i in
             switch i {
             case 0: RelatorioView(chave: "alertas", titulo: "Alertas").id("alertas")
             case 1: SugestoesView()
-            default: AgendaView()
+            case 2: AgendaView()
+            default: AlimentacaoView()
             }
         }
         .navigationTitle("Acompanhamento")
@@ -321,6 +349,68 @@ struct SugestoesView: View {
         }
         abrir = false
         await carregar(manter: true)
+    }
+}
+
+/// Registro simples do dia: frutas, legumes e verduras, alimentos integrais e copos de água, com os últimos 7 dias logo abaixo.
+struct AlimentacaoView: View {
+    @State private var grupos: [GrupoAlimentar] = []
+    @State private var semana: [DiaAlimentar] = []
+    @State private var carregou = false
+    @State private var aviso: String?
+    @State private var erro: String?
+
+    var body: some View {
+        List {
+            if let aviso = aviso { Section { Text(aviso) }.grupoStudio() }
+            if let erro = erro { Section { Text(erro).foregroundColor(Cor.erro) }.grupoStudio() }
+            if carregou && grupos.isEmpty && erro == nil {
+                Section { Text("Não foi possível carregar o registro de hoje. Puxe a lista para baixo para tentar de novo.") }.grupoStudio()
+            }
+            if !grupos.isEmpty {
+                Section("Hoje") {
+                    Text("Anote as porções do dia: uma fruta, um prato de legumes ou verduras, uma porção de alimento integral e copos de água de 250 mL. Pode ser aproximado.")
+                    ForEach($grupos) { $g in
+                        Stepper(value: Binding(get: { g.porcoes }, set: { novo in g.porcoes = novo; Task { await gravar(g.chave, novo) } }), in: 0...20) {
+                            Text("\(g.rotulo): \(g.porcoes)")
+                        }.accessibilityLabel("\(g.rotulo)").accessibilityValue("\(g.porcoes)")
+                    }
+                }.grupoStudio()
+            }
+            if !semana.isEmpty {
+                Section("Últimos 7 dias") {
+                    ForEach(semana.reversed()) { d in
+                        Text("\(dataBR(d.dia)): frutas \(d.frutas), legumes \(d.legumes), integrais \(d.integrais), copos de água \(d.agua)")
+                    }
+                }.grupoStudio()
+            }
+        }
+        .temaStudio()
+        .avisoTemporario($aviso)
+        .task { await carregar() }
+        .refreshable { await carregar() }
+    }
+
+    private func carregar() async {
+        do {
+            let r = try await Painel.alimentacao()
+            grupos = r.grupos; semana = r.semana; erro = nil
+        } catch {
+            erro = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+        }
+        carregou = true
+    }
+
+    private func gravar(_ grupo: String, _ n: Int) async {
+        do {
+            try await Painel.registrarAlimentacao(grupo: grupo, porcoes: n)
+            erro = nil
+            if let r = try? await Painel.alimentacao() { semana = r.semana }
+        } catch {
+            let m = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            erro = m; anunciar(m)
+            await carregar()
+        }
     }
 }
 

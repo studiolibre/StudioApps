@@ -149,5 +149,37 @@ confere("3 dias sem abrir avisa, com o que espera a pessoa, e leva ao Resumo", r
 confere("a ausência não é avisada de novo dentro de 4 dias", "ausencia" not in rot.presenca_do_dia(datetime(2026, 12, 10, 10, 0)))
 confere("depois do intervalo volta a avisar", rot.presenca_do_dia(datetime(2026, 12, 12, 10, 0)).get("ausencia") == 8)
 
+# ----- água e alimentação: do app Saúde ou do registro da própria pessoa
+import studio_alimentacao as alim
+confere("sem registro de água nem de alimentação: nenhuma sugestão desses hábitos", not any(k.startswith(("habito|agua|", "habito|alimentacao|")) for k in chaves()))
+dado("x:dietary_water", [900, 1100, 800, 1000, 1200, 900, 1000])
+a1 = chaves().get("habito|agua|2026-W49")
+confere("água do app Saúde abaixo de 1,5 L gera 'beber mais água' com a média real", a1 and "1,0 L" in a1["motivo"] and a1["acao"] == "beber água", a1)
+for i in range(1, 8):
+    alim.registrar("agua", 8, (HOJE - timedelta(days=i)).isoformat(), HOJE)    # 2 L por dia anotados à mão: o maior valor vale
+confere("o registro da pessoa com água suficiente tira a sugestão", "habito|agua|2026-W49" not in chaves())
+for i in range(1, 7):
+    alim.registrar("frutas", 1, (HOJE - timedelta(days=i)).isoformat(), HOJE)
+    alim.registrar("legumes", 1, (HOJE - timedelta(days=i)).isoformat(), HOJE)
+c1 = chaves().get("habito|alimentacao|2026-W49")
+confere("poucas frutas e legumes anotados geram o hábito, com a média real e sem diagnóstico", c1 and "2,0 porções" in c1["motivo"] and cl._seguro(c1["titulo"] + c1["motivo"]), c1)
+for i in range(1, 7):
+    alim.registrar("legumes", 4, (HOJE - timedelta(days=i)).isoformat(), HOJE)
+confere("com frutas e legumes suficientes a sugestão deixa de existir", "habito|alimentacao|2026-W49" not in chaves())
+for ruim, msg in (("frutas", "grupo"), ("outro", "inválido")):
+    try:
+        alim.registrar(ruim, 99, "", HOJE)
+        ok = False
+    except alim.ErroAlimentacao:
+        ok = True
+    confere(f"registro inválido é recusado ({ruim})", ok)
+try:
+    alim.registrar("agua", 3, "2026-11-01", HOJE)
+    ok = False
+except alim.ErroAlimentacao:
+    ok = True
+confere("dia muito antigo ou futuro é recusado", ok)
+confere("a semana traz sete dias", len(alim.semana(HOJE)) == 7)
+
 print("TUDO OK" if not falhas else f"{falhas} falha(s).")
 raise SystemExit(1 if falhas else 0)

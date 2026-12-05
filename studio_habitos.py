@@ -21,6 +21,8 @@ LUZ_BAIXA_MIN = 30             # média abaixo de 30 minutos de luz do dia
 EXERCICIO_BAIXO_MIN = 15       # média abaixo de 15 minutos de exercício por dia
 FC_SOBE_BPM = 4                # pulso em repouso pelo menos 4 bpm acima do normal da pessoa
 HRV_CAI_PCT = 0.20             # variabilidade pelo menos 20% abaixo do normal da pessoa
+AGUA_BAIXA_ML = 1500           # média abaixo de 1,5 L de água por dia (registro da pessoa ou app Saúde)
+FRUTAS_LEGUMES_BAIXO = 3       # média abaixo de 3 porções de frutas e legumes por dia (a orientação geral é de pelo menos 5)
 TREINO_ALTO_MIN = 45           # média de exercício que pede reforço de hidratação
 
 
@@ -79,12 +81,30 @@ def sugestoes(f: dict, hoje: date, cand) -> list:
                           " Uma caminhada curta e regular já faz diferença." + extra,
                           hoje.isoformat(), [], acao="caminhar 20 minutos"))
 
+    import studio_alimentacao as alim
+    agua, na = _media(alim.agua_ml(de), ini, fim)
+    agua_baixa = agua is not None and na >= MINIMO_DIAS and agua < AGUA_BAIXA_ML
+    if agua_baixa and not _em_pausa(f, "agua", hoje):
+        saida.append(cand(f"habito|agua|{semana}", "habito", "Beber mais água ao longo do dia",
+                          f"Nos últimos {na} dias com registro você bebeu em média {agua / 1000:.1f} L de água por dia".replace(".", ",") +
+                          ". Distribuir copos de água ao longo do dia ajuda a manter a hidratação. Ao aceitar, o lembrete avisa às 10h.",
+                          hoje.isoformat(), [], acao="beber água"))
+    fr, lg = alim.serie("frutas", de), alim.serie("legumes", de)
+    dias_reg = [d for d in sorted(set(fr) | set(lg)) if ini.isoformat() <= d <= fim.isoformat()]
+    if len(dias_reg) >= MINIMO_DIAS and not _em_pausa(f, "alimentacao", hoje):
+        media_fl = sum(fr.get(d, 0) + lg.get(d, 0) for d in dias_reg) / len(dias_reg)
+        if media_fl < FRUTAS_LEGUMES_BAIXO:
+            saida.append(cand(f"habito|alimentacao|{semana}", "habito", "Incluir mais frutas e legumes nas refeições",
+                              f"Nos últimos {len(dias_reg)} dias com registro você anotou em média {media_fl:.1f} porções de frutas e legumes por dia".replace(".", ",") +
+                              ". A orientação geral é de pelo menos cinco por dia; um legume no almoço e no jantar e uma fruta no lanche já aproximam disso.",
+                              hoje.isoformat(), [], acao="incluir frutas e legumes"))
+
     exer, ne = _media(_serie("x:apple_exercise_time", de), ini, fim)
     if exer is not None and ne >= MINIMO_DIAS and exer < EXERCICIO_BAIXO_MIN and not _em_pausa(f, "exercicio", hoje):
         saida.append(cand(f"habito|exercicio|{semana}", "habito", "Fazer uma atividade física moderada",
                           f"Nos últimos {ne} dias com registro a média foi de {int(round(exer))} minutos de exercício por dia. "
                           "Combinar um horário fixo na semana ajuda a manter a rotina.", hoje.isoformat(), [], acao="fazer atividade física"))
-    if exer is not None and ne >= MINIMO_DIAS and exer >= TREINO_ALTO_MIN and not _em_pausa(f, "hidratacao", hoje):
+    if exer is not None and ne >= MINIMO_DIAS and exer >= TREINO_ALTO_MIN and not agua_baixa and not _em_pausa(f, "hidratacao", hoje):
         saida.append(cand(f"habito|hidratacao|{semana}", "habito", "Reforçar a hidratação nos dias de treino",
                           f"Nos últimos {ne} dias com registro você fez em média {int(round(exer))} minutos de exercício por dia. "
                           "Beber água ao longo do dia, e não só durante o treino, ajuda a recuperação.", hoje.isoformat(), [], acao="beber água"))

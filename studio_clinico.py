@@ -578,7 +578,7 @@ def destino_da_sugestao(s: dict, data: str = "", hoje: date = None) -> str:
     return "evento" if fixa and fixa >= hoje.isoformat() else "lembrete"
 
 
-HORA_DO_LEMBRETE = {"dormir mais cedo": 21, "beber água": 10}
+HORA_DO_LEMBRETE = {"dormir mais cedo": 21, "beber água": 10, "incluir frutas e legumes": 11}
 
 
 def proximo_dia_util(d: date) -> date:

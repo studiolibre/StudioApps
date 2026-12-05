@@ -137,6 +137,16 @@ ps.clinico.perfil_listar = lambda: []
 _vazio = ps.pg_perfil({"_csrf": ["x"]})[1]
 ps.clinico.perfil_listar = _antes
 confere("perfil vazio diz o que fazer a seguir", "ainda está vazio" in _vazio and "formulário abaixo" in _vazio)
+st, corpo, _ = pedir("/alimentacao", ck)
+confere("página Alimentação: campos com rótulo, botão e tabela dos 7 dias", st == 200 and 'for="frutas-alim"' in corpo and 'for="agua-alim"' in corpo and "Últimos 7 dias" in corpo and "Salvar o dia de hoje" in corpo, corpo[:200])
+st, _, cab = postar("/alimentacao/registrar", {"dia": __import__("datetime").date.today().isoformat(), "frutas": "2", "legumes": "3", "integrais": "1", "agua": "6"})
+confere("alimentação: salvar volta à página", st == 303 and cab.get("Location") == "/alimentacao", (st, cab))
+st, corpo, _ = pedir("/alimentacao", ck)
+confere("alimentação: o registro salvo aparece e há aviso de confirmação", "Registro do dia salvo" in corpo and 'value="3"' in corpo, corpo[:200])
+st, _, cab = postar("/alimentacao/registrar", {"dia": __import__("datetime").date.today().isoformat(), "frutas": "99"})
+st, corpo, _ = pedir("/alimentacao", ck)
+confere("alimentação: valor inválido vira aviso de erro", 'role="alert"' in corpo and "0 a 20" in corpo, corpo[:200])
+
 _antes = ps.clinico.listar
 ps.clinico.listar = lambda todas=False, **k: []
 _vazio = ps.pg_sugestoes({"_csrf": ["x"]})[1]
