@@ -257,8 +257,8 @@ rh1 = hs.relatorio_hoje()
 confere("hoje com dados mostra passos, típico, frequência e o que falta", "Passos até agora: 2.100" in rh1 and "dia típico" in rh1 and "ainda não acabou" in rh1 and "Frequência cardíaca de hoje" in rh1 and "Ainda sem dado de hoje: respiração no sono" in rh1, rh1)
 confere("relatório geral começa por hoje", hs.relatorio_geral(30).startswith("Hoje:"), hs.relatorio_geral(30)[:80])
 rsem = hs.relatorio_semanal()
-confere("relatório semanal: título, seções, áudio e Bark sem números", rsem["titulo"].startswith("Saúde: semana de ") and "## Como você está agora" in rsem["markdown"] and "Sono" in rsem["audio"]
-        and rsem["bark"]["group"] == "saude" and not any(c.isdigit() for c in rsem["bark"]["body"]) and "Alertas" in rsem["bark"]["body"] and "ECG" not in rsem["bark"]["body"] and "sono" not in rsem["bark"]["body"].lower(), str(rsem["bark"]) + rsem["markdown"][:300])
+confere("relatório semanal: título, seções, áudio e notificação com o início do relatório", rsem["titulo"].startswith("Saúde: semana de ") and "## Como você está agora" in rsem["markdown"] and "Sono" in rsem["audio"]
+        and rsem["bark"]["group"] == "saude" and rsem["bark"]["destino"] == "alertas" and rsem["bark"]["title"] == rsem["titulo"] and "Sono" in rsem["bark"]["body"] and "#" not in rsem["bark"]["body"], str(rsem["bark"]) + rsem["markdown"][:300])
 # documentos de saúde no relatório da semana
 confere("sem documentos, a seção não aparece", hs.relatorio_documentos(7) == "" and "Documentos de saúde" not in rsem["markdown"], hs.relatorio_documentos(7))
 _con = sqlite3.connect(banco.DB_PATH)
@@ -290,7 +290,7 @@ confere("documentos: pendente antigo entra pelo tipo e pela data, sem o nome do 
         "- Receita, chegou em" in rd and "receita-velha.pdf" not in rd and "recente.pdf" not in rd and "há mais de 3 dias" in rd and rd.count("chegou em") == 1, rd)
 rsem2 = hs.relatorio_semanal()
 confere("relatório semanal traz a seção de documentos antes do aviso final", "## Documentos de saúde" in rsem2["markdown"] and rsem2["audio"].index("Documentos de saúde") < rsem2["audio"].index(hs.AVISO), rsem2["markdown"][-600:])
-confere("Bark avisa que há documento aguardando, sem nomes nem números", "aguardando a sua conferência" in rsem2["bark"]["body"] and not any(c.isdigit() for c in rsem2["bark"]["body"]) and "receita" not in rsem2["bark"]["body"], rsem2["bark"]["body"])
+confere("a notificação avisa que há documento aguardando", "aguardando a sua conferência" in rsem2["bark"]["body"], rsem2["bark"]["body"])
 os.environ["STUDIO_SAUDE_PENDENTE_DIAS"] = "10"
 confere("STUDIO_SAUDE_PENDENTE_DIAS muda o prazo do pendente", "aguarda" not in hs.relatorio_documentos(7) and hs.documentos_pendentes_antigos() == 0)
 os.environ.pop("STUDIO_SAUDE_PENDENTE_DIAS")

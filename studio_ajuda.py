@@ -271,7 +271,7 @@ def politica_privacidade() -> list:
             "Pluggy: conexão com instituições financeiras pelo Open Finance, mediante autorização do Usuário.",
             "Apple: Calendário, Lembretes, Notas e iCloud, quando o Usuário usa essas integrações.",
             "Provedores de modelos de inteligência artificial acessados pelo gateway da Cloudflare, quando a nuvem está ligada. O gateway é configurado para não guardar o conteúdo das conversas.",
-            "Serviço de notificações (Bark): os avisos de saúde levam apenas texto genérico, sem números de saúde.",
+            "Serviço de notificações da Apple e, como reserva, o Bark: as notificações levam o título e o início do aviso, que podem incluir informações de saúde e de finanças. Para não receber esse conteúdo, desative as notificações do StudioLibre nos ajustes do aparelho.",
             "Notion: opcional, somente para ideias, contatos e endereços das notas, nunca saúde ou finanças.",
             "Os dados também podem ser compartilhados quando a lei ou uma ordem judicial exigir."]),
         ("6. Transferência internacional", [

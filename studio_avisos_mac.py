@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Avisos nativos no Mac: o StudioLibre grava o aviso completo numa pasta local e o app do Mac mostra como notificação do macOS.
 
-O Bark entrega ao iPhone com texto genérico (o texto passa por um servidor de terceiros). No Mac não há esse limite: o aviso fica só em
+O aviso chega ao iPhone pelo app (ou pelo Bark, como reserva) e ao Mac como notificação nativa. No Mac o aviso fica só em
 `db/alerts/` (permissão 700) e é lido pelo app, que o apaga depois de mostrar. Campos no estilo do Bark: title, body, group, level.
 Desligar: STUDIO_AVISOS_MAC=0.
 """

@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""Sugestões periódicas de hábitos, a partir dos dados de saúde da própria pessoa (sono, passos, luz do dia, exercício, pulso e variabilidade).
+
+Cada sugestão nasce de um sinal real nos dados dos últimos 7 dias, comparado com o normal da pessoa nas 4 semanas anteriores; sem dado suficiente
+não há sugestão. Nunca é diagnóstico nem orientação sobre remédio. A chave leva a semana ISO: no máximo uma sugestão por hábito por semana, e um
+hábito que a pessoa recusou não volta por 28 dias. Aceitar vira lembrete na semana útil, só depois do aceite (ver studio_clinico.preparar_aceite).
+"""
+import sys
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+JANELA = 7              # dias olhados para o sinal
+BASE_DIAS = 28          # dias anteriores que formam o normal da pessoa
+MINIMO_DIAS = 4         # dias com dado na janela para valer
+PAUSA_RECUSA = 28       # dias sem repetir um hábito recusado
+SONO_BAIXO_MIN = 6 * 60 + 30   # média abaixo de 6h30 por noite
+PASSOS_BAIXO = 4000            # média abaixo de 4.000 passos por dia
+LUZ_BAIXA_MIN = 30             # média abaixo de 30 minutos de luz do dia
+EXERCICIO_BAIXO_MIN = 15       # média abaixo de 15 minutos de exercício por dia
+FC_SOBE_BPM = 4                # pulso em repouso pelo menos 4 bpm acima do normal da pessoa
+HRV_CAI_PCT = 0.20             # variabilidade pelo menos 20% abaixo do normal da pessoa
+TREINO_ALTO_MIN = 45           # média de exercício que pede reforço de hidratação
+
+
+def _serie(metrica: str, de: str) -> dict:
+    import studio_saude as hs
+    return hs._serie(metrica, de)
+
+
+def _media(serie: dict, ini: date, fim: date):
+    v = [x for d, x in serie.items() if ini.isoformat() <= d <= fim.isoformat()]
+    return (sum(v) / len(v), len(v)) if v else (None, 0)
+
+
+def _horas(min_: float) -> str:
+    m = int(round(min_))
+    return f"{m // 60}h{m % 60:02d}"
+
+
+def _semana(hoje: date) -> str:
+    ano, sem, _ = hoje.isocalendar()
+    return f"{ano}-W{sem:02d}"
+
+
+def _em_pausa(f: dict, habito: str, hoje: date) -> bool:
+    corte = (hoje - timedelta(days=PAUSA_RECUSA)).isoformat()
+    return any(r["chave"].startswith(f"habito|{habito}|") and (r.get("atualizado") or "")[:10] >= corte for r in f.get("habitos_recusados", []))
+
+
+def sugestoes(f: dict, hoje: date, cand) -> list:
+    """Candidatas de hábito (mesmo formato de studio_clinico._cand). `cand` é o construtor delas."""
+    fim = hoje - timedelta(days=1)                 # o dia de hoje ainda está incompleto
+    ini = fim - timedelta(days=JANELA - 1)
+    base_fim, base_ini = ini - timedelta(days=1), ini - timedelta(days=BASE_DIAS)
+    de = base_ini.isoformat()
+    semana, saida = _semana(hoje), []
+
+    sono = _serie("sono_total", de)
+    m, n = _media(sono, ini, fim)
+    if m is not None and n >= MINIMO_DIAS and m < SONO_BAIXO_MIN and not _em_pausa(f, "sono", hoje):
+        b, nb = _media(sono, base_ini, base_fim)
+        ref = f" Nas 4 semanas anteriores a média era {_horas(b)}." if b and nb >= MINIMO_DIAS else ""
+        saida.append(cand(f"habito|sono|{semana}", "habito", "Dormir mais cedo esta semana",
+                          f"Nos últimos {n} dias com registro você dormiu em média {_horas(m)} por noite.{ref} "
+                          "Antecipar a hora de deitar ajuda a recuperar o descanso. Ao aceitar, o lembrete avisa às 21h.",
+                          hoje.isoformat(), [], acao="dormir mais cedo"))
+
+    passos = _serie("passos", de)
+    m, n = _media(passos, ini, fim)
+    if m is not None and n >= MINIMO_DIAS and m < PASSOS_BAIXO and not _em_pausa(f, "caminhada", hoje):
+        luz, nl = _media(_serie("x:time_in_daylight", de), ini, fim)
+        extra = " De preferência de dia: a luz natural também ajuda o sono." if luz is not None and nl >= MINIMO_DIAS and luz < LUZ_BAIXA_MIN else ""
+        b, nb = _media(passos, base_ini, base_fim)
+        ref = f" Nas 4 semanas anteriores a média era {int(round(b)):,}".replace(",", ".") + " passos." if b and nb >= MINIMO_DIAS and b > m * 1.15 else ""
+        saida.append(cand(f"habito|caminhada|{semana}", "habito", "Fazer uma caminhada de 20 minutos",
+                          f"Nos últimos {n} dias com registro a média foi de {int(round(m)):,} passos por dia.".replace(",", ".") + ref +
+                          " Uma caminhada curta e regular já faz diferença." + extra,
+                          hoje.isoformat(), [], acao="caminhar 20 minutos"))
+
+    exer, ne = _media(_serie("x:apple_exercise_time", de), ini, fim)
+    if exer is not None and ne >= MINIMO_DIAS and exer < EXERCICIO_BAIXO_MIN and not _em_pausa(f, "exercicio", hoje):
+        saida.append(cand(f"habito|exercicio|{semana}", "habito", "Fazer uma atividade física moderada",
+                          f"Nos últimos {ne} dias com registro a média foi de {int(round(exer))} minutos de exercício por dia. "
+                          "Combinar um horário fixo na semana ajuda a manter a rotina.", hoje.isoformat(), [], acao="fazer atividade física"))
+    if exer is not None and ne >= MINIMO_DIAS and exer >= TREINO_ALTO_MIN and not _em_pausa(f, "hidratacao", hoje):
+        saida.append(cand(f"habito|hidratacao|{semana}", "habito", "Reforçar a hidratação nos dias de treino",
+                          f"Nos últimos {ne} dias com registro você fez em média {int(round(exer))} minutos de exercício por dia. "
+                          "Beber água ao longo do dia, e não só durante o treino, ajuda a recuperação.", hoje.isoformat(), [], acao="beber água"))
+
+    fc, nf = _media(_serie("fc_repouso", de), ini, fim)
+    bfc, nbf = _media(_serie("fc_repouso", de), base_ini, base_fim)
+    if fc is not None and bfc is not None and nf >= MINIMO_DIAS and nbf >= MINIMO_DIAS and fc - bfc >= FC_SOBE_BPM and not _em_pausa(f, "recuperacao", hoje):
+        saida.append(cand(f"habito|recuperacao|{semana}", "habito", "Dar à semana um dia de descanso",
+                          f"Seu pulso em repouso está em média {int(round(fc))} bpm, acima dos {int(round(bfc))} bpm das 4 semanas anteriores. "
+                          "Isso costuma acompanhar cansaço, pouco sono ou excesso de treino. Um dia mais leve ajuda a recuperar.",
+                          hoje.isoformat(), [], acao="descansar"))
+    elif not _em_pausa(f, "recuperacao", hoje):
+        hv, nh = _media(_serie("hrv", de), ini, fim)
+        bhv, nbh = _media(_serie("hrv", de), base_ini, base_fim)
+        if hv is not None and bhv and nh >= MINIMO_DIAS and nbh >= MINIMO_DIAS and hv <= bhv * (1 - HRV_CAI_PCT):
+            saida.append(cand(f"habito|recuperacao|{semana}", "habito", "Dar à semana um dia de descanso",
+                              f"Sua variabilidade cardíaca está em média {int(round(hv))} ms, abaixo dos {int(round(bhv))} ms das 4 semanas anteriores. "
+                              "Isso costuma acompanhar cansaço ou estresse. Um dia mais leve ajuda a recuperar.", hoje.isoformat(), [], acao="descansar"))
+    return saida

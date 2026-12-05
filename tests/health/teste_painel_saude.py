@@ -154,10 +154,10 @@ st, corpo, _ = pedir("/sugestoes", ck)
 confere("página Sugestões abre, sem texto explicativo, com o botão de procurar", st == 200 and "Procurar novas sugestões" in corpo and "nunca diagnóstico" not in corpo, corpo[:300])
 ex_ = _cl.ex
 ex_._escrever(lambda con: con.execute("INSERT INTO sugestoes_saude (chave, tipo, titulo, motivo, quando, compromisso, acao) VALUES ('pontos|1','consulta','Retirada de pontos em 02/12/2099','m','2099-11-29','2099-12-02','retirada de pontos')"))
-ex_._escrever(lambda con: con.execute("INSERT INTO sugestoes_saude (chave, tipo, titulo, motivo, quando) VALUES ('p|1','pergunta','Como está a fisioterapia','m','2099-01-01')"))
+ex_._escrever(lambda con: con.execute("INSERT INTO sugestoes_saude (chave, tipo, titulo, motivo, quando) VALUES ('habito|sono|2099-W01','habito','Dormir mais cedo esta semana','m','2099-01-01')"))
 st, corpo, _ = pedir("/sugestoes", ck)
-confere("sugestão com data fixa diz que vira evento; campos de data e hora têm rótulo; pergunta tem resposta",
-        "Aceitar e criar evento em 02/12/2099" in corpo and 'for="hora-1"' in corpo and "Guardar resposta" in corpo and 'aria-label="Recusar: Retirada de pontos' in corpo, corpo[:600])
+confere("sugestão com data fixa diz que vira evento; campos de data e hora têm rótulo; hábito só aceita e recusa, sem resposta por texto",
+        "Aceitar e criar evento em 02/12/2099" in corpo and 'for="hora-1"' in corpo and "Guardar resposta" not in corpo and "Dormir mais cedo esta semana" in corpo and 'aria-label="Recusar: Retirada de pontos' in corpo, corpo[:600])
 import studio_agenda as _ag
 _enviados = []
 _ag.AGENTE = "http://127.0.0.1:1"
@@ -167,8 +167,9 @@ st, _, cab = postar("/sugestoes/acao", {"id": "1", "acao": "aceitar", "data": ""
 confere("aceitar pelo painel cria evento (tipo de agenda de evento) com a data do documento", st == 303 and _enviados and _enviados[0][0] == "sugestao_saude_evento" and _enviados[0][1]["data"] == "2099-12-02", _enviados)
 st, corpo, _ = pedir("/sugestoes", ck)
 confere("aviso diz que criou o evento", "Evento criado no Calendário para 02/12/2099" in corpo, corpo[:300])
-st, _, cab = postar("/sugestoes/acao", {"id": "2", "acao": "responder", "texto": "Fiz 8 sessões."})
-confere("responder pelo painel", st == 303 and "Fiz 8 sessões" in _cl.relatorio_sugestoes(todas=True), st)
+st, corpo, _ = postar("/sugestoes/acao", {"id": "2", "acao": "responder", "texto": "x"})
+st, corpo, _ = pedir("/sugestoes", ck)
+confere("ação responder não existe mais no painel", 'role="alert"' in corpo and "Ação desconhecida" in corpo, corpo[:200])
 _ag.enviar = _orig
 st, _, cab = postar("/sugestoes/acao", {"id": "999", "acao": "recusar"})
 st, corpo, _ = pedir("/sugestoes", ck)

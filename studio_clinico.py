@@ -2,7 +2,7 @@
 """Memória clínica do Studio Health: perfil de saúde e sugestões de acompanhamento.
 
 O perfil guarda o que o usuário informa (condições, cirurgias, alergias, convênio, médicos). As sugestões nascem dos documentos já confirmados
-(receitas, encaminhamentos, atestados, laudos, pedidos de exame): retorno ao médico perto do fim do suprimento de um remédio, pergunta sobre
+(receitas, encaminhamentos, atestados, laudos, pedidos de exame): retorno ao médico perto do fim do suprimento de um remédio, consulta sobre
 fisioterapia depois de um atestado com CID de joelho, pedidos de exame sem resultado. São SUGESTÕES para conversar com o médico, nunca diagnóstico
 nem orientação sobre dose. Nada vai para o Lembretes sem o usuário aceitar.
 
@@ -13,10 +13,9 @@ com os documentos de que veio. O que o modelo devolve é conferido: documento te
 Uso:
     python3 studio_clinico.py --sugestoes [--todas]     lista as sugestões abertas (ou todas)
     python3 studio_clinico.py --atualizar               procura sugestões novas nos documentos confirmados
-    python3 studio_clinico.py --aceitar ID              vira lembrete (consulta ou exame) ou fica registrada (pergunta)
+    python3 studio_clinico.py --aceitar ID              vira lembrete (consulta ou exame) 
     python3 studio_clinico.py --recusar ID              não mostra mais
     python3 studio_clinico.py --adiar ID --dias 14      volta a aparecer depois
-    python3 studio_clinico.py --responder ID --texto "..."   guarda a resposta a uma pergunta
     python3 studio_clinico.py --perfil                  mostra o perfil
     python3 studio_clinico.py --perfil-add TIPO --texto "..." [--desde AAAA-MM-DD]
     python3 studio_clinico.py --perfil-rm ID
@@ -32,10 +31,13 @@ AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
 import studio_agenda as agenda  # noqa: E402
 import studio_exames as ex  # noqa: E402
+import studio_feriados as feriados  # noqa: E402
+import studio_habitos as habitos  # noqa: E402
 
 PERFIL_TIPOS = {"condicao": "condição ou doença", "cirurgia": "cirurgia ou procedimento", "alergia": "alergia", "convenio": "convênio ou plano",
                 "medico": "médico ou serviço de confiança", "outro": "outra informação"}
-TIPOS_SUGESTAO = ("consulta", "exame", "pergunta")
+TIPOS_SUGESTAO = ("consulta", "exame", "habito")
+TIPOS_DO_MODELO = ("consulta", "exame")
 ANTECEDENCIA_RETORNO = 7          # dias antes do fim previsto do remédio
 SEM_QUANTIDADE_DIAS = 30          # receita de controle especial vale 30 dias quando a quantidade não permite calcular
 
@@ -83,6 +85,18 @@ def _ajuste(chave: str) -> str:
 
 def _definir_ajuste(chave: str, valor: str) -> None:
     ex._escrever(lambda con: con.execute("INSERT INTO perfil_ajustes (chave, valor) VALUES (?,?) ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor", (chave, valor)))
+
+
+def registrar_acesso(agora: datetime = None) -> None:
+    """Guarda quando a pessoa abriu o app pela última vez (no máximo uma gravação a cada 10 minutos). Serve aos avisos de ausência."""
+    agora = agora or datetime.now()
+    ultimo = _ajuste("app_ultimo_acesso")
+    try:
+        if ultimo and (agora - datetime.fromisoformat(ultimo)).total_seconds() < 600:
+            return
+    except ValueError:
+        pass
+    _definir_ajuste("app_ultimo_acesso", agora.isoformat(timespec="seconds"))
 
 
 def perfil_pendente(hoje: date = None) -> bool:
@@ -179,6 +193,7 @@ def _fatos(hoje: date) -> dict:
         "consultas": ex._ler("SELECT * FROM consultas ORDER BY dia, id"),
         "resultados": ex._ler("SELECT chave, MAX(dia) AS dia FROM exames_resultados GROUP BY chave"),
         "perfil": perfil_listar(),
+        "habitos_recusados": ex._ler("SELECT chave, atualizado FROM sugestoes_saude WHERE chave LIKE 'habito|%' AND estado = 'recusada' AND resposta = ''"),
     }
 
 
@@ -231,17 +246,17 @@ def _regras(f: dict, hoje: date) -> list:
         + [x for x in f["perfil"] if x["tipo"] == "cirurgia" and re.search(r"(?i)joelho|lca|menisc", x["texto"])]
     if joelho_cid and not fisio:
         a = joelho_cid[-1]
-        cands.append(_cand(f"joelho_fisio|{a['documento_id']}", "pergunta", "Fisioterapia depois do atestado com CID de joelho",
+        cands.append(_cand(f"joelho_fisio|{a['documento_id']}", "consulta", "Perguntar ao médico sobre fisioterapia para o joelho",
                            f"O atestado de {br(a['dia'])} tem CID {a['cid']} (joelho) e ainda não há encaminhamento de fisioterapia registrado. "
-                           "Você fez ou vai fazer algum procedimento no joelho? Se sim, vale perguntar ao médico sobre fisioterapia.",
-                           hoje.isoformat(), [a["documento_id"]]))
+                           "Se houve algum procedimento no joelho, vale perguntar ao médico sobre fisioterapia.",
+                           hoje.isoformat(), [a["documento_id"]], acao="perguntar ao médico sobre fisioterapia"))
     for e in fisio[-1:]:
         sessoes = re.search(r"(\d+)\s*sess", _norm(e["motivo"]))
-        n = f" das {sessoes.group(1)} sessões" if sessoes else ""
+        n = f" previstas ({sessoes.group(1)} sessões)" if sessoes else ""
         quando = max(date.fromisoformat(e["dia"]) + timedelta(days=30), hoje) if re.fullmatch(r"\d{4}-\d{2}-\d{2}", e["dia"] or "") else hoje
-        cands.append(_cand(f"fisio|{e['documento_id']}", "pergunta", "Como está a fisioterapia",
-                           f"O último encaminhamento de fisioterapia é de {br(e['dia'])} ({e['motivo']}). Quantas{n} você já fez? "
-                           "Se terminaram, vale perguntar ao médico se precisa de um novo encaminhamento.", quando.isoformat(), [e["documento_id"]]))
+        cands.append(_cand(f"fisio|{e['documento_id']}", "consulta", "Avaliar a continuação da fisioterapia",
+                           f"O último encaminhamento de fisioterapia é de {br(e['dia'])} ({e['motivo']}). Se as sessões{n} terminaram, "
+                           "vale pedir ao médico um novo encaminhamento.", quando.isoformat(), [e["documento_id"]], acao="avaliar novo encaminhamento de fisioterapia"))
     if posop and (joelho_cid or fisio):
         ultimos = [x["dia"] for x in joelho_cid + fisio + f["laudos"] if x.get("dia")]
         ultimo = max(ultimos) if ultimos else ""
@@ -265,9 +280,9 @@ def _regras(f: dict, hoje: date) -> list:
                 sem.append(p["exame"])
         if sem:
             lista = ", ".join(sem[:8]) + (f" e mais {len(sem) - 8}" if len(sem) > 8 else "")
-            cands.append(_cand(f"pedido_sem_resultado|{doc}", "pergunta", "Exames pedidos que ainda não têm resultado no StudioLibre",
-                               f"O pedido de {br(dia)} tem {len(ps)} exame(s); sem resultado enviado depois dessa data: {lista}. Se você já fez, solte os laudos em health/inbox; "
-                               "se ainda não fez, este é o aviso para fazê-los.", hoje.isoformat(), [doc]))
+            cands.append(_cand(f"pedido_sem_resultado|{doc}", "exame", "Fazer os exames pedidos que ainda não têm resultado",
+                               f"O pedido de {br(dia)} tem {len(ps)} exame(s); sem resultado registrado depois dessa data: {lista}. Se você já fez, adicione os laudos em Documentos; "
+                               "se ainda não fez, este é o lembrete para fazê-los.", hoje.isoformat(), [doc], acao="fazer os exames pedidos"))
     # 4. encaminhamento com data futura e local sugerido (UBS): o local pode ser outro
     convenio = [x["texto"] for x in f["perfil"] if x["tipo"] == "convenio"]
     for e in f["encaminhamentos"]:
@@ -286,11 +301,8 @@ def _regras(f: dict, hoje: date) -> list:
                            f"O encaminhamento pede a retirada de pontos em {br(alvo.isoformat())} e cita a UBS, mas o local pode ser outro serviço." + extra,
                            max(alvo - timedelta(days=3), hoje).isoformat(), [e["documento_id"]],
                            compromisso=alvo.isoformat(), acao="retirada de pontos"))
-    # 5. perfil vazio
-    if not f["perfil"] and (f["receitas"] or f["atestados"] or f["encaminhamentos"] or f["laudos"]):
-        cands.append(_cand("perfil|vazio", "pergunta", "Registrar o perfil de saúde",
-                           "O perfil ainda está vazio. Condições e doenças que você já tem, cirurgias, alergias e o convênio ajudam o StudioLibre a dar sugestões mais certas. "
-                           "Nada é obrigatório: studio health --labs profile add TIPO TEXTO.", hoje.isoformat(), []))
+    # 5. hábitos periódicos a partir dos dados de saúde (sono, passos, luz do dia)
+    cands += habitos.sugestoes(f, hoje, _cand)
     return cands
 
 
@@ -304,7 +316,7 @@ PROMPT_REVISAO = (ex._ANTI_INJECAO +
                   "o local citado num documento (por exemplo UBS) que pode ser outro serviço, datas que já passaram, coisas que parecem já feitas. "
                   "Você pode propor até 3 sugestões NOVAS, só com base nos fatos, cada uma com os ids dos documentos (campo documento_id dos fatos) de que veio.\n"
                   'Formato: {"revisadas": [{"chave": "...", "manter": true, "titulo": "...", "motivo": "..."}], '
-                  '"novas": [{"tipo": "consulta|exame|pergunta", "titulo": "...", "motivo": "...", "base": [12]}]}\n\nFATOS E CANDIDATAS:\n')
+                  '"novas": [{"tipo": "consulta|exame", "titulo": "...", "motivo": "...", "base": [12]}]}\n\nFATOS E CANDIDATAS:\n')
 
 
 def _fatos_para_modelo(f: dict, cands: list) -> str:
@@ -352,7 +364,7 @@ def revisar_com_modelo(f: dict, cands: list) -> tuple:
             avisos.append(f"A revisão não manteve a sugestão '{c['titulo']}': {motivo or 'sem motivo informado'}.")
     docs = {x["documento_id"] for k in ("receitas", "encaminhamentos", "atestados", "laudos", "pedidos") for x in f[k]}
     for it in (r.get("novas") or [])[:3]:
-        if not isinstance(it, dict) or it.get("tipo") not in TIPOS_SUGESTAO:
+        if not isinstance(it, dict) or it.get("tipo") not in TIPOS_DO_MODELO:
             continue
         titulo, motivo = _limpo(it.get("titulo", ""), 160), _limpo(it.get("motivo", ""), 600)
         base = [int(b) for b in (it.get("base") or []) if str(b).isdigit() and int(b) in docs]
@@ -366,7 +378,7 @@ def revisar_com_modelo(f: dict, cands: list) -> tuple:
 
 
 # --------------------------------------------------------------------------------------------
-# Sugestões: gerar, listar, aceitar, recusar, adiar, responder
+# Sugestões: gerar, listar, aceitar, recusar, adiar
 # --------------------------------------------------------------------------------------------
 def atualizar(hoje: date = None, com_modelo: bool = True) -> dict:
     """Procura sugestões nos documentos confirmados e guarda as novas. Uma chave já vista (mesmo recusada) não volta. Devolve {novas, avisos}."""
@@ -386,11 +398,13 @@ def atualizar(hoje: date = None, com_modelo: bool = True) -> dict:
     def grava(con):
         for c in cands:      # sugestão de regra ainda aberta acompanha os documentos novos (por exemplo, mais uma receita do mesmo dia)
             if c["chave"] in existentes and c["origem"] == "regra":
-                con.execute("UPDATE sugestoes_saude SET titulo=?, motivo=?, quando=?, base=?, compromisso=?, acao=?, atualizado=? WHERE chave=? AND estado='aberta' AND origem='regra'",
-                            (c["titulo"], c["motivo"], c["quando"], json.dumps(c["base"]), c.get("compromisso", ""), c.get("acao", ""), agora, c["chave"]))
+                con.execute("UPDATE sugestoes_saude SET tipo=?, titulo=?, motivo=?, quando=?, base=?, compromisso=?, acao=?, atualizado=? WHERE chave=? AND estado='aberta' AND origem='regra'",
+                            (c["tipo"], c["titulo"], c["motivo"], c["quando"], json.dumps(c["base"]), c.get("compromisso", ""), c.get("acao", ""), agora, c["chave"]))
         for c in novas:
             con.execute("INSERT OR IGNORE INTO sugestoes_saude (chave, tipo, titulo, motivo, quando, base, origem, estado, criado, atualizado, compromisso, acao) VALUES (?,?,?,?,?,?,?,'aberta',?,?,?,?)",
                         (c["chave"], c["tipo"], c["titulo"], c["motivo"], c["quando"], json.dumps(c["base"]), c["origem"], agora, agora, c.get("compromisso", ""), c.get("acao", "")))
+        # o tipo antigo "pergunta" (resposta por texto) deixou de existir: o que não virou sugestão de ação sai da lista
+        con.execute("UPDATE sugestoes_saude SET estado='recusada', resposta='Substituída por sugestões que levam a uma ação.', atualizado=? WHERE tipo='pergunta' AND estado IN ('aberta','adiada')", (agora,))
         # a sugestão aberta que as regras não geram mais (receita renovada, pergunta já respondida por novos documentos) sai da lista
         vivas = {c["chave"] for c in cands}
         for r in con.execute("SELECT id, chave FROM sugestoes_saude WHERE estado = 'aberta' AND origem LIKE 'regra%'").fetchall():
@@ -434,7 +448,7 @@ def relatorio_sugestoes(todas: bool = False) -> str:
     if not rows:
         return "Nenhuma sugestão aberta. Para procurar de novo: studio health --labs suggestions refresh"
     cab = f"{len(rows)} sugestão(ões)" + ("" if todas else " aberta(s)") + ". São sugestões para conversar com o médico, não diagnóstico."
-    ajuda = ("Para cada uma: studio health --labs suggestions accept ID (vira lembrete), dismiss ID (não mostrar mais), snooze ID DIAS, answer ID TEXTO (perguntas).")
+    ajuda = ("Para cada uma: studio health --labs suggestions accept ID (vira lembrete), dismiss ID (não mostrar mais), snooze ID DIAS.")
     return "\n".join([cab] + [_linha(r) for r in rows] + ([ajuda] if not todas else []))
 
 
@@ -447,12 +461,22 @@ def _titulo_agenda(s: dict) -> str:
 
 def destino_da_sugestao(s: dict, data: str = "", hoje: date = None) -> str:
     """Evento ou lembrete, conforme o caso: com data fixa (a do próprio documento ou a que o usuário informa, por exemplo da consulta já marcada) é evento
-    no Calendário; sem data fixa é lembrete (algo a fazer, que se marca como feito). Pergunta não vai à agenda."""
+    no Calendário; sem data fixa é lembrete (algo a fazer, que se marca como feito)."""
     hoje = hoje or date.today()
-    if s["tipo"] == "pergunta":
-        return ""
     fixa = data or s.get("compromisso") or ""
     return "evento" if fixa and fixa >= hoje.isoformat() else "lembrete"
+
+
+HORA_DO_LEMBRETE = {"dormir mais cedo": 21, "beber água": 10}
+
+
+def proximo_dia_util(d: date) -> date:
+    """O lembrete cai na semana útil: se o dia é sábado, domingo ou feriado nacional, vai para o próximo dia útil."""
+    for _ in range(10):
+        if d.weekday() < 5 and d not in feriados.nacionais(d.year):
+            return d
+        d += timedelta(days=1)
+    return d
 
 
 def preparar_aceite(sid: int, hoje: date = None, data: str = "", hora: str = "") -> dict:
@@ -477,9 +501,10 @@ def preparar_aceite(sid: int, hoje: date = None, data: str = "", hora: str = "")
             dado["hora"] = hora
         feito = f"Evento criado no Calendário para {ex._br(dia)}" + (f" às {hora}" if hora else " (dia inteiro)") + "."
     else:
-        dia = s["quando"] if s["quando"] and s["quando"] >= hoje.isoformat() else hoje.isoformat()
-        dado = {"titulo": titulo, "vencimento": dia, "hora": 9, "notas": notas}
+        dia = proximo_dia_util(date.fromisoformat(s["quando"]) if s["quando"] and s["quando"] >= hoje.isoformat() else hoje).isoformat()
+        dado = {"titulo": titulo, "vencimento": dia, "hora": HORA_DO_LEMBRETE.get(s.get("acao", ""), 9), "notas": notas}
         feito = f"Lembrete criado para {ex._br(dia)}."
+        hora = hora or f"{dado['hora']:02d}:00"
     return {"destino": dest, "dia": dia, "hora": hora, "titulo": titulo, "notas": notas, "dado": dado, "feito": feito, "tipo": s["tipo"]}
 
 
@@ -489,9 +514,6 @@ def aceitar(sid: int, post=None, hoje: date = None, data: str = "", hora: str = 
     if s["estado"] not in ("aberta", "adiada"):
         raise ErroClinico(f"A sugestão {sid} está {s['estado']}.")
     agora = ex._agora()
-    if s["tipo"] == "pergunta":
-        ex._escrever(lambda con: con.execute("UPDATE sugestoes_saude SET estado='aceita', atualizado=? WHERE id=?", (agora, s["id"])))
-        return {"id": s["id"], "lembrete": False, "evento": False, "texto": "Pergunta registrada como vista."}
     p = preparar_aceite(sid, hoje, data, hora)
     dest, dia = p["destino"], p["dia"]
     ok, msg = agenda.enviar("sugestao_saude_evento" if dest == "evento" else "sugestao_saude", p["dado"], post)
@@ -531,15 +553,6 @@ def adiar(sid: int, dias: int = 14, hoje: date = None) -> dict:
     return {"id": s["id"], "volta_em": volta}
 
 
-def responder(sid: int, texto: str) -> dict:
-    s = _sug(sid)
-    texto = _limpo(texto, 400)
-    if not texto:
-        raise ErroClinico("Escreva a resposta.")
-    ex._escrever(lambda con: con.execute("UPDATE sugestoes_saude SET estado='respondida', resposta=?, atualizado=? WHERE id=?", (texto, ex._agora(), s["id"])))
-    return {"id": s["id"], "estado": "respondida"}
-
-
 def resumo_para_chat() -> str:
     return relatorio_perfil() + "\n\n" + relatorio_sugestoes()
 
@@ -553,8 +566,6 @@ def main() -> None:
     ap.add_argument("--recusar", type=int)
     ap.add_argument("--adiar", type=int)
     ap.add_argument("--dias", type=int, default=14)
-    ap.add_argument("--responder", type=int)
-    ap.add_argument("--texto", default="")
     ap.add_argument("--perfil", action="store_true")
     ap.add_argument("--perfil-add", dest="perfil_add")
     ap.add_argument("--perfil-rm", dest="perfil_rm", type=int)
@@ -587,9 +598,6 @@ def _executar(a) -> None:
         print("Sugestão recusada; ela não volta a aparecer.")
     elif a.adiar:
         print(f"Adiada; volta em {ex._br(adiar(a.adiar, a.dias)['volta_em'])}.")
-    elif a.responder:
-        responder(a.responder, a.texto)
-        print("Resposta guardada.")
     elif a.perfil_add:
         r = perfil_adicionar(a.perfil_add, a.texto, a.desde)
         print(f"Registrado: {PERFIL_TIPOS[r['tipo']]}: {r['texto']}.")

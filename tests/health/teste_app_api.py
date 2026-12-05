@@ -252,10 +252,10 @@ confere("conferência sem token: 401", st == 401, (st, j))
 import studio_clinico as _cl  # noqa: E402
 amanha = (datetime.now() + timedelta(days=20)).strftime("%Y-%m-%d")
 with banco.da_pessoa(PC):
-    for ch, tp, ti in (("t-cons", "consulta", "Consulta de retorno"), ("t-perg", "pergunta", "Perguntar ao médico sobre o resultado")):
+    for ch, tp, ti in (("t-cons", "consulta", "Consulta de retorno"), ("t-perg", "habito", "Dormir mais cedo esta semana")):
         ex._escrever(lambda con, ch=ch, tp=tp, ti=ti: con.execute(
             "INSERT INTO sugestoes_saude (chave, tipo, titulo, motivo, quando, base, origem, estado, criado, atualizado, compromisso, acao) VALUES (?,?,?,?,?,?,?,'aberta',?,?,?,?)",
-            (ch, tp, ti, "Motivo de teste", "", "", "regra", agora, agora, "", "marcar consulta" if tp == "consulta" else "")))
+            (ch, tp, ti, "Motivo de teste", "", "", "regra", agora, agora, "", "marcar consulta" if tp == "consulta" else "dormir mais cedo")))
     ids_s = {r["chave"]: r["id"] for r in ex._ler("SELECT id, chave FROM sugestoes_saude")}
 st, j = pedir("/api/app/v1/sugestoes", tok4)
 confere("convidado lista as sugestões abertas no modo aparelho", st == 200 and j.get("modo") == "aparelho" and {ids_s["t-cons"], ids_s["t-perg"]} <= {x["id"] for x in j.get("sugestoes", [])}, (st, str(j)[:300]))
@@ -279,8 +279,14 @@ st, j = pedir("/api/app/v1/sugestoes", tok4, metodo="POST", corpo={"id": ids_s["
 confere("concluir duas vezes é aceito sem efeito (idempotente)", st == 200 and j.get("estado") == "aceita", (st, j))
 st, j = pedir("/api/app/v1/sugestoes", tok4, metodo="POST", corpo={"id": ids_s["t-cons"], "acao": "recusar"})
 confere("sugestão já aceita não é recusada depois", st == 400, (st, j))
-st, j = pedir("/api/app/v1/sugestoes", tok4, metodo="POST", corpo={"id": ids_s["t-perg"], "acao": "responder", "texto": "Perguntei, está tudo bem."})
-confere("responder uma pergunta", st == 200 and j.get("ok"), (st, j))
+st, j = pedir("/api/app/v1/sugestoes", tok4, metodo="POST", corpo={"id": ids_s["t-perg"], "acao": "aceitar"})
+cr = j.get("criar", {})
+confere("aceitar um hábito prepara um lembrete às 21h num dia útil, sem pedir data", st == 200 and cr.get("destino") == "lembrete" and cr.get("hora") == "21:00"
+        and datetime.strptime(cr.get("dia", "2000-01-01"), "%Y-%m-%d").weekday() < 5, (st, j))
+st, j = pedir("/api/app/v1/sugestoes", tok4, metodo="POST", corpo={"id": ids_s["t-perg"], "acao": "responder", "texto": "x"})
+confere("responder por texto não existe mais", st == 400, (st, j))
+st, j = pedir("/api/app/v1/sugestoes", tok4, metodo="POST", corpo={"id": ids_s["t-perg"], "acao": "concluir"})
+confere("concluir o hábito marca como aceito", st == 200 and j.get("estado") == "aceita", (st, j))
 st, j = pedir("/api/app/v1/sugestoes", tok4)
 confere("as tratadas saem da lista", st == 200 and not ({ids_s["t-cons"], ids_s["t-perg"]} & {x["id"] for x in j.get("sugestoes", [])}), (st, str(j)[:200]))
 st, j = pedir("/api/app/v1/sugestoes", tok4, metodo="POST", corpo={"id": 99999, "acao": "recusar"})

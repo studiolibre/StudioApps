@@ -3,7 +3,7 @@
 
 Quem tem o app instalado e com notificações permitidas registra o aparelho (rota /api/app/v1/aparelho). O aviso vai então pelo serviço de
 notificações da Apple (APNs), sem passar por Bark. Sem aparelho registrado, a conta principal continua recebendo pelo Bark; convidado sem o
-app não recebe notificação (vê os avisos no painel). O texto é sempre genérico: título e orientação, sem valor, nome ou número do conteúdo.
+app não recebe notificação (vê os avisos no painel). A notificação traz a informação (título e início do aviso), e o campo `destino` diz a tela do app que o toque abre.
 
 Configuração (interruptor STUDIO_APNS=1; sem ele nada muda): STUDIO_APNS_KEY_FILE (chave .p8 do serviço de notificações), STUDIO_APNS_KEY_ID,
 STUDIO_APNS_TEAM_ID e, se for outro, STUDIO_APNS_TOPIC (padrão: o identificador do app).
@@ -121,6 +121,8 @@ def _corpo_apns(payload: dict) -> dict:
     corpo = {"aps": aps}
     if payload.get("url"):
         corpo["url"] = str(payload["url"])
+    if payload.get("destino"):
+        corpo["destino"] = str(payload["destino"])[:20]
     return corpo
 
 

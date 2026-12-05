@@ -792,7 +792,7 @@ def pg_avisos_config(sess: dict) -> tuple:
     corpo = ('<p>Escolha como o Studio Finance avisa quando entra um aviso novo (análises e relatórios). A lista fica em Tendências, na subaba Alertas.</p>'
              f'<form method="post" action="/regras-de-aviso"><input type="hidden" name="csrf" value="{e(sess["csrf"])}">'
              f'<label><input type="checkbox" name="bark" value="1"{" checked" if cfg["bark"] else ""}> Avisar no iPhone (Bark) quando entrar um aviso novo. '
-             'O texto da notificação é genérico, sem valores nem nomes.</label>'
+             'A notificação traz o título e o início do aviso.</label>'
              '<button type="submit">Salvar configuração</button></form>'
              '<p class="sub">O aviso sempre aparece em Tendências, em Alertas; esta opção só liga ou desliga a notificação no iPhone.</p>')
     return "Regras de aviso", corpo

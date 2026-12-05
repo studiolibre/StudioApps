@@ -1429,7 +1429,7 @@ class Handler(BaseHTTPRequestHandler):
                     novo = avisos.do_servico(serv).gravar(str(dado.get("titulo", "")), str(dado.get("markdown", "")))
                 except ValueError as ex:
                     return self._json(400, {"erro": str(ex)})
-                return self._json(200, {"ok": True, "id": novo, "bark": notificar.enviar(avisos.texto_bark(serv)) if dado.get("bark") and avisos.bark_ligado(serv) else None})
+                return self._json(200, {"ok": True, "id": novo, "bark": notificar.enviar(avisos.texto_aviso(serv, str(dado.get("titulo", "")), str(dado.get("markdown", "")))) if dado.get("bark") and avisos.bark_ligado(serv) else None})
             if u.path == "/saude/analise":   # roda agora a análise completa e devolve o texto (o aviso também vai para a subaba Alertas do Health)
                 import studio_analista_saude as analista
                 a = analista.rodar(forcar=True)
@@ -1448,7 +1448,7 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/saude/relatorio-semanal":
                 rel = saude.relatorio_semanal()
                 novo = avisos.do_servico("saude").gravar(rel["titulo"], rel["markdown"])   # o relatório fica na subaba Alertas do Studio Health, não no Notas
-                r = {"ok": True, "titulo": rel["titulo"], "aviso": novo, "bark": notificar.enviar(avisos.texto_bark("saude"))}
+                r = {"ok": True, "titulo": rel["titulo"], "aviso": novo, "bark": notificar.enviar(avisos.texto_aviso("saude", rel["titulo"], rel["markdown"]))}
                 if not r["bark"]:
                     sys.stderr.write(f"{time.strftime('%H:%M:%S')} relatório semanal gravado, mas o Bark não confirmou (STUDIO_BARK_KEY?)\n")
                 return self._json(200, r)
@@ -1543,7 +1543,7 @@ _trava_docs = threading.Lock()
 
 def _ler_documentos() -> None:
     """Lê a pasta de entrada de documentos clínicos (exames, receitas, encaminhamentos) do dono e de cada convidado.
-    O dono é avisado pelo Bark, sem nomes nem números; o convidado vê a fila de conferência no app e na web (o aviso do dono nunca é dele)."""
+    Cada pessoa é avisada pelo próprio app; o dono tem o Bark como reserva (o aviso de uma pessoa nunca vai à outra)."""
     if not _trava_docs.acquire(blocking=False):
         return
     try:
@@ -1555,16 +1555,14 @@ def _ler_documentos() -> None:
             except Exception as e:  # noqa: BLE001 - uma pessoa com problema não impede as outras
                 sys.stderr.write(f"{time.strftime('%H:%M:%S')} documentos de saúde ({pessoa}): {type(e).__name__}: {str(e)[:160]}\n")
                 continue
-            if pessoa != "dono":
-                continue
             novos = [r for r in rs if r.get("ok") and not r.get("duplicado")]
             falhos = [r for r in rs if not r.get("ok")]
-            if novos:
-                notificar.enviar(links.com_link({"title": "Studio Health: documento para conferir", "group": "saude", "level": "active",
-                                     "body": f"{len(novos)} documento(s) lido(s) e prontos para conferir."}, "saude"))
+            if novos:   # o aviso vai ao app de cada pessoa (e, para o dono, ao Bark como reserva); o toque abre Documentos
+                notificar.enviar(links.com_link({"title": "Studio Health: documento para conferir", "group": "saude", "level": "active", "destino": "documentos",
+                                     "body": f"{len(novos)} documento(s) lido(s) e prontos para conferir."}, "saude"), pessoa=pessoa)
             if falhos:
-                notificar.enviar(links.com_link({"title": "Studio Health: documento não lido", "group": "saude", "level": "active",
-                                     "body": f"{len(falhos)} documento(s) não puderam ser lidos e aguardam conferência."}, "saude"))
+                notificar.enviar(links.com_link({"title": "Studio Health: documento não lido", "group": "saude", "level": "active", "destino": "documentos",
+                                     "body": f"{len(falhos)} documento(s) não puderam ser lidos e aguardam conferência."}, "saude"), pessoa=pessoa)
     except Exception as e:  # noqa: BLE001 - a vigia nunca derruba o agente
         sys.stderr.write(f"{time.strftime('%H:%M:%S')} documentos de saúde: {type(e).__name__}: {str(e)[:160]}\n")
     finally:
@@ -1583,6 +1581,7 @@ def _vigiar_resumos() -> None:
     while True:
         try:
             rotina.rodar_convidados()
+            rotina.rodar_sugestoes()
         except Exception as e:  # noqa: BLE001 - a vigia nunca derruba o agente
             sys.stderr.write(f"{time.strftime('%H:%M:%S')} resumos de saúde: {type(e).__name__}: {str(e)[:160]}\n")
         time.sleep(300)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Envio de notificação pelo Bark (iPhone): chave do .env e POST em api.day.app. Nunca levanta erro; devolve True se o Bark confirmou.
 
-O texto que vai ao Bark passa por servidor de terceiros: use só texto genérico (studio_avisos.texto_bark) e, sempre que houver produto,
+O texto que vai ao Bark passa por servidor de terceiros: as notificações levam o título e o início do aviso (studio_avisos.texto_aviso) e, sempre que houver produto,
 o campo url com o link dele (studio_links.com_link).
 """
 import json

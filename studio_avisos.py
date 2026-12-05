@@ -2,7 +2,7 @@
 """Avisos de cada serviço sensível (Studio Health e Studio Finance): relatórios e análises que antes iam para o app Notas.
 
 Agora ficam num banco local de cada serviço, só no Mac, e aparecem na subaba Alertas do próprio serviço. O Notes (e o Notion, no futuro) nunca recebem
-saúde nem finanças. O Bark continua avisando, mas só com texto genérico ("há um aviso novo"): `texto_bark` monta esse texto.
+saúde nem finanças. As notificações levam o título e o início do aviso (decisão do usuário em 04/12/2026): `texto_aviso` monta o texto.
 """
 import html
 import studio_pastas
@@ -154,13 +154,22 @@ def bark_ligado(servico: str) -> bool:
     return config(servico)["bark"]
 
 
-def texto_bark(servico: str, quantos: int = 1) -> dict:
-    """Texto do Bark para um aviso novo: genérico, sem título, valor, nome ou número do conteúdo."""
+def _limpo_md(texto: str, tam: int = 200) -> str:
+    """Primeiras linhas de um texto em markdown, sem símbolos de formatação, para caber no corpo da notificação."""
+    t = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", texto or "")
+    t = re.sub(r"[#*_>`]+", "", t)
+    t = re.sub(r"\s+", " ", t).strip()
+    return t if len(t) <= tam else t[:tam].rsplit(" ", 1)[0] + "…"
+
+
+def texto_aviso(servico: str, titulo: str = "", resumo: str = "", quantos: int = 1, destino: str = "alertas") -> dict:
+    """Notificação de um aviso novo: leva o título e o início do resumo do próprio aviso (decisão do usuário em 04/12/2026: as notificações
+    trazem a informação). Sem título, usa o texto-padrão. `destino` diz a tela do app que o toque abre."""
     nome = SERVICOS.get(servico, "StudioLibre")
-    p = {"title": f"{nome}: aviso novo" if quantos == 1 else f"{nome}: {quantos} avisos novos", "body": f"Abra a subaba Alertas do {nome}.",
-         "group": servico, "level": "active"}
+    t = _limpo_md(titulo, 120) or (f"{nome}: aviso novo" if quantos == 1 else f"{nome}: {quantos} avisos novos")
+    p = {"title": t, "body": _limpo_md(resumo) or f"Abra a subaba Alertas do {nome}.", "group": servico, "level": "active", "destino": destino}
     import studio_links as links
-    return links.com_link(p, servico)   # o toque na notificação abre a subaba Alertas do produto
+    return links.com_link(p, servico)   # o toque na notificação abre a tela da informação (app) ou a subaba Alertas do produto (web)
 
 
 def _data_br(iso: str) -> str:

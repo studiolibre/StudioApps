@@ -5,7 +5,7 @@ ECG, treinos, sintomas/humor/medicamentos, o relatório da semana, o diário dos
 (para você ver se a exportação contínua do iPhone está chegando).
 
 Quase somente leitura: as análises nunca gravam nada. As únicas gravações são pedidas por botão (POST com token): o perfil de saúde, as sugestões
-de acompanhamento (aceitar, recusar, adiar, responder), o "lido" dos avisos e o Perguntar. Cada pessoa lê e grava só no banco dela (db/people/<id>/).
+de acompanhamento (aceitar, recusar, adiar), o "lido" dos avisos e o Perguntar. Cada pessoa lê e grava só no banco dela (db/people/<id>/).
 
 Segurança (os dados de saúde podem ficar acessíveis de fora, então tem as mesmas camadas dos outros painéis):
   1. Escuta só em 127.0.0.1. O acesso de fora vem do túnel Cloudflare.
@@ -500,21 +500,20 @@ def pg_sugestoes(q: dict) -> tuple:
         bloco = f'<h2>{e(s["titulo"])}{tag}</h2><p>{e(s["motivo"])}</p>'
         if s["quando"]:
             bloco += f'<p>Para: {e(exames._br(s["quando"]))}.</p>'
-        if s["tipo"] == "pergunta":
-            bloco += _form("/sugestoes/acao", csrf, _campo(f"texto-{sid}", "Sua resposta (opcional)"), "Guardar resposta", {"id": sid, "acao": "responder"}, "Responder: " + s["titulo"])
-            bloco += '<p class="linha-acoes">' + design.botao_post("/sugestoes/acao", "Marcar como vista", csrf, {"id": sid, "acao": "aceitar"}, "Marcar como vista: " + s["titulo"]) + "</p>"
+        if not dono:
+            bloco += "<p>O Calendário e o Lembretes são do dono deste Mac: aceite pelo app do iPhone, ou recuse ou adie aqui.</p>"
         else:
-            if not dono:
-                bloco += "<p>O Calendário e o Lembretes são do dono deste Mac: você pode recusar, adiar ou responder.</p>"
+            if s["compromisso"]:
+                campos = _campo(f"hora-{sid}", "Hora (opcional)", "Formato HH:MM.")
+                rotulo = f"Aceitar e criar evento em {exames._br(s['compromisso'])}"
+            elif s["tipo"] == "habito":
+                campos = ""
+                rotulo = "Aceitar e criar lembrete"
             else:
-                if s["compromisso"]:
-                    campos = _campo(f"hora-{sid}", "Hora (opcional)", "Formato HH:MM.")
-                    rotulo = f"Aceitar e criar evento em {exames._br(s['compromisso'])}"
-                else:
-                    campos = (_campo(f"data-{sid}", "Data já marcada (opcional; cria evento em vez de lembrete)", "Formato AAAA-MM-DD.") + _campo(f"hora-{sid}", "Hora (opcional)", "Formato HH:MM."))
-                    rotulo = "Aceitar e criar lembrete"
-                bloco += _form("/sugestoes/acao", csrf, campos, rotulo, {"id": sid, "acao": "aceitar"}, "Aceitar: " + s["titulo"])
-            bloco += '<p class="linha-acoes">' + design.botao_post("/sugestoes/acao", "Adiar 14 dias", csrf, {"id": sid, "acao": "adiar"}, "Adiar 14 dias: " + s["titulo"]) + "</p>"
+                campos = (_campo(f"data-{sid}", "Data já marcada (opcional; cria evento em vez de lembrete)", "Formato AAAA-MM-DD.") + _campo(f"hora-{sid}", "Hora (opcional)", "Formato HH:MM."))
+                rotulo = "Aceitar e criar lembrete"
+            bloco += _form("/sugestoes/acao", csrf, campos, rotulo, {"id": sid, "acao": "aceitar"}, "Aceitar: " + s["titulo"])
+        bloco += '<p class="linha-acoes">' + design.botao_post("/sugestoes/acao", "Adiar 14 dias", csrf, {"id": sid, "acao": "adiar"}, "Adiar 14 dias: " + s["titulo"]) + "</p>"
         bloco += '<p class="linha-acoes">' + design.botao_post("/sugestoes/acao", "Recusar", csrf, {"id": sid, "acao": "recusar"}, "Recusar: " + s["titulo"]) + "</p>"
         corpo += bloco
     tratadas = [s for s in clinico.listar(todas=True) if s["estado"] != "aberta"]
@@ -546,19 +545,16 @@ def acao_clinica(rota: str, c: dict, dono: bool) -> tuple:
         sid, acao = int(c.get("id", "0") or 0), c.get("acao", "")
         if acao == "aceitar":
             sug = clinico._sug(sid)
-            if sug["tipo"] != "pergunta" and not dono:
-                return "/sugestoes", ("erro", "O Calendário e o Lembretes são do dono deste Mac. Recuse, adie ou responda.")
+            if not dono:
+                return "/sugestoes", ("erro", "O Calendário e o Lembretes são do dono deste Mac. Aceite pelo app do iPhone, ou recuse ou adie.")
             r = clinico.aceitar(sid, data=c.get("data", "").strip(), hora=c.get("hora", "").strip())
-            return "/sugestoes", ("ok" if (r.get("evento") or r.get("lembrete") or sug["tipo"] == "pergunta") else "erro", r["texto"])
+            return "/sugestoes", ("ok" if (r.get("evento") or r.get("lembrete")) else "erro", r["texto"])
         if acao == "recusar":
             clinico.recusar(sid)
             return "/sugestoes", ("ok", "Sugestão recusada; ela não volta a aparecer.")
         if acao == "adiar":
             r = clinico.adiar(sid, 14)
             return "/sugestoes", ("ok", f"Adiada; volta em {exames._br(r['volta_em'])}.")
-        if acao == "responder":
-            clinico.responder(sid, c.get("texto", ""))
-            return "/sugestoes", ("ok", "Resposta guardada.")
         return "/sugestoes", ("erro", "Ação desconhecida.")
     except (clinico.ErroClinico, exames.ErroExames, ValueError) as err:
         return ("/perfil" if rota.startswith("/perfil") else "/sugestoes"), ("erro", str(err)[:300])
@@ -885,6 +881,10 @@ class Painel(nuvem.ManipuladorBase):
         chave = rota[len("/api/app/v1"):].strip("/")
         try:
             with banco.da_pessoa(pessoa):
+                try:
+                    clinico.registrar_acesso()
+                except Exception:  # noqa: BLE001 - o registro de acesso nunca impede a leitura
+                    pass
                 if chave == "":
                     self._json(200, {"ok": True, **app_api.indice()})
                     return
@@ -1130,7 +1130,6 @@ class Painel(nuvem.ManipuladorBase):
             ident = str(dado.get("chave", ""))[:200] if quem == "agenda" else ""
             sid = int(dado.get("id")) if quem == "sugestoes" else 0
             data, hora = str(dado.get("data") or "")[:10], str(dado.get("hora") or "")[:5]
-            texto = str(dado.get("texto") or "")[:400]
         except (ValueError, TypeError):
             self._json(400, {"ok": False, "motivo": "pedido inválido"})
             return
@@ -1151,24 +1150,16 @@ class Painel(nuvem.ManipuladorBase):
                     else:
                         self._json(200, {"ok": True, **exames.agenda_marcar_aparelho(ident)})
                 elif acao == "aceitar":
-                    sug = clinico._sug(sid)
-                    if sug["tipo"] == "pergunta":
-                        r = clinico.aceitar(sid, data=data, hora=hora)
-                        ok = bool(r.get("evento") or r.get("lembrete") or sug["tipo"] == "pergunta")
-                        self._json(200 if ok else 502, {"ok": ok, "modo": "mac", "texto": r["texto"]})
-                    else:
-                        p = clinico.preparar_aceite(sid, data=data, hora=hora)
-                        self._json(200, {"ok": True, "modo": "aparelho", "texto": p["feito"], "criar": {
-                            "destino": p["destino"], "titulo": p["titulo"], "dia": p["dia"], "hora": p["hora"], "notas": p["notas"],
-                            "duracao_min": p["dado"].get("duracao_min", 60), "alertas_min_antes": p["dado"].get("alertas_min_antes", [])}})
+                    p = clinico.preparar_aceite(sid, data=data, hora=hora)
+                    self._json(200, {"ok": True, "modo": "aparelho", "texto": p["feito"], "criar": {
+                        "destino": p["destino"], "titulo": p["titulo"], "dia": p["dia"], "hora": p["hora"], "notas": p["notas"],
+                        "duracao_min": p["dado"].get("duracao_min", 60), "alertas_min_antes": p["dado"].get("alertas_min_antes", [])}})
                 elif acao == "concluir":
                     self._json(200, {"ok": True, **clinico.concluir_no_aparelho(sid)})
                 elif acao == "recusar":
                     self._json(200, {"ok": True, **clinico.recusar(sid)})
                 elif acao == "adiar":
                     self._json(200, {"ok": True, **clinico.adiar(sid, 14)})
-                elif acao == "responder":
-                    self._json(200, {"ok": True, **clinico.responder(sid, texto)})
                 else:
                     self._json(400, {"ok": False, "motivo": "ação desconhecida"})
         except (clinico.ErroClinico, exames.ErroExames) as ex:

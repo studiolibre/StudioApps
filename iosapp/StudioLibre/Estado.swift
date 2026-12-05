@@ -59,6 +59,10 @@ final class Estado: ObservableObject {
     @Published private(set) var temTokenPainel: Bool
     @Published var ultimoEnvio: Date? { didSet { padroes.set(ultimoEnvio, forKey: "ultimoEnvio") } }
     @Published var mensagem: String?
+    /// Sugestões de acompanhamento abertas: vira o selo da aba Acompanhamento e o aviso no Resumo.
+    @Published var sugestoesAbertas = 0
+    /// Tela que o toque numa notificação pede (resumo, alertas, sugestoes, agenda ou documentos); a tela inicial a abre e limpa.
+    @Published var destino: String?
     @Published var erro: String?
     @Published var enviando = false
     @Published var permissaoPedida: Bool { didSet { padroes.set(permissaoPedida, forKey: "permissaoPedida") } }

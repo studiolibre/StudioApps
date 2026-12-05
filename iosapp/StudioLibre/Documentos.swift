@@ -5,7 +5,7 @@ import VisionKit
 
 /// Prontuário: exames, consultas, receitas e documentos. Os documentos entram pela câmera (digitalização) ou por um arquivo do aparelho.
 struct ProntuarioView: View {
-    @State private var atual = 0
+    @Binding var atual: Int
     private let secoes: [Painel.Secao] = Painel.prontuario
 
     var body: some View {
@@ -96,6 +96,7 @@ struct DocumentosView: View {
             }.grupoStudio()
             Text("O StudioLibre não substitui um profissional de saúde.").font(.footnote)
         }.temaStudio()
+        .avisoTemporario($aviso)
         .sheet(isPresented: $verConfirmados) { ConfirmadosView(documentos: confirmados) }
         .navigationDestination(isPresented: $abrirConferir) { ConferirView(soId: idConferir, delegar: delegar) }
         .onChange(of: abrirConferir) { aberta in
@@ -298,10 +299,13 @@ struct ConferirView: View {
         List {
             if let aviso = aviso { Text(aviso) }
             if let erro = erro { Text(erro).foregroundColor(Cor.erro) }
-            if carregou && docs.isEmpty {
-                Text("Nenhum documento aguarda conferência. Quando um documento for lido, ele aparece aqui para você conferir antes de entrar nos seus registros.")
+            let visiveis = docs.filter { soId == nil || $0.id == soId }
+            if carregou && visiveis.isEmpty {
+                Text(soId == nil
+                     ? "Nenhum documento aguarda conferência. Quando um documento for lido, ele aparece aqui para você conferir antes de entrar nos seus registros."
+                     : "Este documento já foi conferido e está nos seus registros. Volte para a lista de documentos.")
             }
-            ForEach(docs.filter { soId == nil || $0.id == soId }) { d in
+            ForEach(visiveis) { d in
                 ConferirDocumento(doc: d) { texto in
                     aviso = texto
                     anunciar(texto)
@@ -321,6 +325,7 @@ struct ConferirView: View {
             }
             Text("O StudioLibre não substitui um profissional de saúde.").font(.footnote)
         }.temaStudio()
+        .avisoTemporario($aviso)
         .navigationTitle("Conferir")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $edicao) { e in

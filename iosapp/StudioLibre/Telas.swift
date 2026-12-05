@@ -5,23 +5,56 @@ import UIKit
 /// Conta fica no topo à esquerda e Ajustes no topo à direita; Ajustes nunca é aba.
 struct RaizView: View {
     @EnvironmentObject private var estado: Estado
+    @Environment(\.scenePhase) private var fase
+    @State private var aba = 0
+    @State private var subAcompanhamento = 0
+    @State private var subProntuario = 0
+
+    /// Abre a tela pedida pela notificação em que a pessoa tocou.
+    private func abrirDestino() {
+        guard let d = estado.destino else { return }
+        switch d {
+        case "resumo": aba = 0
+        case "alertas": subAcompanhamento = 0; aba = 2
+        case "sugestoes": subAcompanhamento = 1; aba = 2
+        case "agenda": subAcompanhamento = 2; aba = 2
+        case "documentos": subProntuario = Painel.prontuario.count; aba = 3
+        default: break
+        }
+        estado.destino = nil
+    }
 
     var body: some View {
         if estado.temTokenPainel { abas } else { NavigationStack { LoginView() } }
     }
 
     private var abas: some View {
-        TabView {
-            NavigationStack { GrupoView(titulo: "Resumo", secoes: Painel.resumo) }
-                .tabItem { Label("Resumo", systemImage: "house") }
+        TabView(selection: $aba) {
+            NavigationStack {
+                VStack(spacing: 0) {
+                    if estado.sugestoesAbertas > 0 {
+                        // Destaque das sugestões: quem não abre a subaba também as vê ao abrir o app.
+                        Button(estado.sugestoesAbertas == 1 ? "1 sugestão de acompanhamento aguarda você. Ver sugestões" : "\(estado.sugestoesAbertas) sugestões de acompanhamento aguardam você. Ver sugestões") {
+                            subAcompanhamento = 1; aba = 2
+                        }
+                        .botaoStudio(.principal).padding(.horizontal).padding(.vertical, 8)
+                    }
+                    GrupoView(titulo: "Resumo", secoes: Painel.resumo)
+                }
+            }
+            .tabItem { Label("Resumo", systemImage: "house") }.tag(0)
             NavigationStack { GrupoView(titulo: "Medidas", secoes: Painel.medidas) }
-                .tabItem { Label("Medidas", systemImage: "chart.line.uptrend.xyaxis") }
-            NavigationStack { AcompanhamentoView() }
-                .tabItem { Label("Acompanhamento", systemImage: "bell") }
-            NavigationStack { ProntuarioView() }
-                .tabItem { Label("Prontuário", systemImage: "doc.text") }
+                .tabItem { Label("Medidas", systemImage: "chart.line.uptrend.xyaxis") }.tag(1)
+            NavigationStack { AcompanhamentoView(atual: $subAcompanhamento) }
+                .tabItem { Label("Acompanhamento", systemImage: "bell") }.tag(2)
+                .badge(estado.sugestoesAbertas)
+            NavigationStack { ProntuarioView(atual: $subProntuario) }
+                .tabItem { Label("Prontuário", systemImage: "doc.text") }.tag(3)
         }
-        .task { await prepararNotificacoes() }
+        .task { await prepararNotificacoes(); await estado.atualizarSugestoes() }
+        .onChange(of: fase) { nova in if nova == .active { Task { await estado.atualizarSugestoes() } } }
+        .onChange(of: estado.destino) { _ in abrirDestino() }
+        .onAppear { abrirDestino() }
     }
 
     /// Na primeira entrada pede a permissão dos avisos do servidor; nas seguintes só renova o registro do aparelho nesta conta.
@@ -271,5 +304,20 @@ struct LoginView: View {
             codigo = ""
             anunciar(texto)
         }
+    }
+}
+
+
+extension View {
+    /// Aviso de resultado: o leitor de tela já o anuncia ao surgir; depois de alguns segundos, ou ao sair da tela, ele some e não fica abaixo das abas.
+    func avisoTemporario(_ aviso: Binding<String?>, segundos: Double = 8) -> some View {
+        self.onChange(of: aviso.wrappedValue) { novo in
+            guard let texto = novo else { return }
+            Task {
+                try? await Task.sleep(nanoseconds: UInt64(segundos * 1_000_000_000))
+                if aviso.wrappedValue == texto { aviso.wrappedValue = nil }
+            }
+        }
+        .onDisappear { aviso.wrappedValue = nil }
     }
 }

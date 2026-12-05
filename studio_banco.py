@@ -746,7 +746,7 @@ def tabelas_para_modelo() -> str:
         "laudos(documento_id, dia, modalidade, titulo, conclusao, achados, medico): laudos de imagem e de procedimentos (ultrassom, ressonância, radiografia, ecocardiograma...) confirmados.\n"
         "pedidos_exame(documento_id, dia, exame, tuss, medico): exames pedidos pelo médico (ainda sem resultado), com o código TUSS.\n"
         "perfil_clinico(tipo, texto, desde): informações básicas que o usuário registrou (condicao, cirurgia, alergia, convenio, medico, outro).\n"
-        "sugestoes_saude(tipo, titulo, motivo, quando, estado, resposta): sugestões de acompanhamento (retorno, exame, pergunta); só viram lembrete depois que o usuário aceita.\n"
+        "sugestoes_saude(tipo, titulo, motivo, quando, estado, resposta): sugestões de acompanhamento (retorno, exame, hábito); só viram lembrete depois que o usuário aceita.\n"
         "Dentro do SQL, sem_acento(coluna) devolve o texto em minúsculas e sem acento (use em buscas: WHERE sem_acento(titulo) LIKE '%coracao%')."
     )
 

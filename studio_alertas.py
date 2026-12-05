@@ -72,7 +72,7 @@ def publicar(dado: dict) -> dict:
     produto = FONTE_PRODUTO.get(fonte)
     if not pessoas.e_dono():   # o alerta de um convidado fica só na triagem dele: nunca aparece no Mac nem no Bark do dono; chega pelo app dele, se instalado
         if produto in avisos.SERVICOS:
-            r["app"] = notificar.enviar(avisos.texto_bark(produto))
+            r["app"] = notificar.enviar(avisos.texto_aviso(produto, titulo, resumo))
         return {**r, "convidado": True}
     if produto in avisos.SERVICOS:
         try:
@@ -88,10 +88,9 @@ def publicar(dado: dict) -> dict:
         completo = links.com_link(completo, "miner", miner)
     r["mac"] = mac.publicar(completo)
     if produto and r["aba"] and avisos.bark_ligado(produto):
-        r["bark"] = notificar.enviar(avisos.texto_bark(produto))
+        r["bark"] = notificar.enviar(avisos.texto_aviso(produto, titulo, resumo))
     elif not produto:
-        generico = {"title": "StudioLibre: alerta novo", "body": "Há um alerta novo. Abra o aplicativo do Mac.", "group": fonte or "alertas", "level": NIVEIS[nivel]}
-        r["bark"] = notificar.enviar(links.com_link(generico, "miner", miner) if miner else generico)
+        r["bark"] = notificar.enviar(links.com_link(completo, "miner", miner) if miner else completo)
     return r
 
 

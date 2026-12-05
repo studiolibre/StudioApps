@@ -64,7 +64,7 @@ confere("remédio de acompanhamento: uma sugestão de retorno com os dois reméd
         and "Vitaminex" not in ret["motivo"], ret)
 confere("suprimento: 2 caixas de 30 com 1 por dia = 60 dias; sertralina sem quantidade usa 30 dias e o menor vale", ret and "considerei 30 dias" in ret["motivo"] and ret["quando"] == "2026-12-09", ret)
 confere("retorno: o texto não fala de dose nem de diagnóstico", ret and cl._seguro(ret["titulo"] + " " + ret["motivo"]))
-confere("CID de joelho sem fisioterapia vira pergunta", "joelho_fisio|4" in cands and cands["joelho_fisio|4"]["tipo"] == "pergunta" and "CID M23" in cands["joelho_fisio|4"]["motivo"], list(cands))
+confere("CID de joelho sem fisioterapia vira consulta com ação (sem pergunta)", "joelho_fisio|4" in cands and cands["joelho_fisio|4"]["tipo"] == "consulta" and cands["joelho_fisio|4"]["acao"] and "CID M23" in cands["joelho_fisio|4"]["motivo"], list(cands))
 confere("pedido sem resultado: só o que o catálogo conhece e não tem resultado depois do pedido", "pedido_sem_resultado|5" in cands and "Ferritina" in cands["pedido_sem_resultado|5"]["motivo"]
         and "Vitamina B12" not in cands["pedido_sem_resultado|5"]["motivo"] and "inventado" not in cands["pedido_sem_resultado|5"]["motivo"], cands.get("pedido_sem_resultado|5"))
 confere("perfil preenchido: não pede perfil", "perfil|vazio" not in cands)
@@ -107,13 +107,12 @@ confere("aceitar consulta vira lembrete com título que não cita remédio", a["
         and "Marcax" not in json.dumps(pedidos[0][1]) and pedidos[0][1]["vencimento"] == "2026-12-09", pedidos)
 fisio_id = next(s["id"] for s in cl.listar(hoje=HOJE) if s["chave"].startswith("fisio|"))
 a = cl.aceitar(fisio_id, post=post, hoje=HOJE)
-confere("aceitar pergunta não cria lembrete", a["lembrete"] is False and len(pedidos) == 1)
-cl.responder(fisio_id, "Fiz 8 sessões; vou pedir mais 10 no retorno.")
-confere("responder guarda a resposta", "8 sessões" in cl.relatorio_sugestoes(todas=True))
+confere("aceitar a fisioterapia cria lembrete com título só da ação", a["lembrete"] and len(pedidos) == 2 and pedidos[1][1]["titulo"] == "Studio Health: avaliar novo encaminhamento de fisioterapia", pedidos)
+confere("não há mais sugestão de pergunta nem resposta por texto", not hasattr(cl, "responder") and all(s["tipo"] != "pergunta" for s in cl.listar(todas=True, hoje=HOJE)))
 
 def falha(url, dado, cab):
     raise OSError("sem rede")
-outro = next(s["id"] for s in cl.listar(hoje=HOJE) if s["tipo"] == "pergunta" and s["chave"].startswith("pedido"))
+outro = next(s["id"] for s in cl.listar(hoje=HOJE) if s["chave"].startswith("pedido"))
 cl.recusar(outro)
 confere("recusar tira da lista e a sugestão não volta", outro not in [s["id"] for s in cl.listar(hoje=HOJE)] and cl.atualizar(HOJE, com_modelo=False)["novas"] == 0)
 ped = next((s["id"] for s in cl.listar(hoje=HOJE) if s["chave"].startswith("joelho_retorno")), None)
@@ -131,9 +130,8 @@ sql("INSERT INTO encaminhamentos (documento_id, dia, especialidade, motivo, pres
 cl.atualizar(HOJE, com_modelo=False)
 pontos = next(s for s in cl.listar(hoje=HOJE) if s["chave"].startswith("pontos|"))
 confere("sugestão de pontos guarda a data fixa", pontos["compromisso"] == "2026-12-02" and pontos["acao"] == "retirada de pontos", pontos)
-confere("destino: data fixa é evento; sem data é lembrete; pergunta não vai à agenda",
-        cl.destino_da_sugestao(pontos, "", HOJE) == "evento" and cl.destino_da_sugestao(dict(pontos, compromisso=""), "", HOJE) == "lembrete"
-        and cl.destino_da_sugestao(dict(pontos, tipo="pergunta"), "", HOJE) == "")
+confere("destino: data fixa é evento; sem data é lembrete",
+        cl.destino_da_sugestao(pontos, "", HOJE) == "evento" and cl.destino_da_sugestao(dict(pontos, compromisso=""), "", HOJE) == "lembrete")
 n0 = len(pedidos)
 a = cl.aceitar(pontos["id"], post=post, hoje=HOJE)
 confere("aceitar retirada de pontos cria EVENTO de dia inteiro na data do documento, só com a ação no título",

@@ -40,9 +40,9 @@ confere("caminho inseguro vira /", L.url_produto("learn", "avisos x") == "https:
 confere("com_link não altera o original", (lambda p: (L.com_link(p, "learn"), "url" not in p)[1])({"title": "t"}))
 
 import studio_avisos as av
-b = av.texto_bark("saude", 2)
-confere("texto_bark leva o link do produto", b["url"] == "https://health.studiolibre.io/alertas" and "2 avisos" in b["title"])
-confere("texto_bark continua genérico", "Alertas" in b["body"])
+b = av.texto_aviso("saude", quantos=2)
+confere("texto_aviso leva o link do produto", b["url"] == "https://health.studiolibre.io/alertas" and "2 avisos" in b["title"])
+confere("texto_aviso leva o destino no app", b["destino"] == "alertas" and "Alertas" in b["body"])
 
 import studio_avisos_mac as mac
 with tempfile.TemporaryDirectory() as d:

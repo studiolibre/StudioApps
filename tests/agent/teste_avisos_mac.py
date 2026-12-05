@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Avisos nativos no Mac: fila local, texto completo (saúde e finanças incluídos) só no Mac, Bark continua genérico, interruptor STUDIO_AVISOS_MAC=0.
+"""Avisos nativos no Mac: fila local, texto completo (saúde e finanças incluídos) só no Mac, a notificação do iPhone também leva o conteúdo, interruptor STUDIO_AVISOS_MAC=0.
 
     python3 tests/agent/teste_avisos_mac.py
 """
@@ -46,7 +46,7 @@ antes = len(list(pasta.glob("*.json")))
 confere("STUDIO_AVISOS_MAC=0 desliga", mac.publicar({"title": "não"}) is False and len(list(pasta.glob("*.json"))) == antes)
 os.environ.pop("STUDIO_AVISOS_MAC")
 
-# alertas: o Bark segue genérico (com o link do produto); o Mac recebe título e resumo completos, mesmo de saúde
+# alertas: iPhone e Mac recebem título e resumo, mesmo de saúde, com o link do produto
 os.environ["STUDIO_AVISOS_DIR"] = tmp
 enviados = []
 bk.enviar_bark = lambda p: enviados.append(p) or True
@@ -57,14 +57,14 @@ confere("alerta de saúde é novo e vai ao Mac", r["novo"] and r["mac"], r)
 arq = [json.loads(a.read_text()) for a in pasta.glob("*.json")]
 confere("Mac: título e resumo completos", any("hemograma" in a["titulo"] and "Glicose 62" in a["corpo"] for a in arq), arq)
 confere("Mac: leva o link do produto", any(a.get("url", "").startswith("https://health.") for a in arq), arq)
-confere("Bark: genérico, sem título nem resumo do exame, com link", len(enviados) == 1 and "hemograma" not in json.dumps(enviados[0]) and "Glicose" not in json.dumps(enviados[0]) and enviados[0].get("url"), enviados)
+confere("iPhone: título e resumo do exame, com link", len(enviados) == 1 and "hemograma" in json.dumps(enviados[0]) and "Glicose 62" in json.dumps(enviados[0]) and enviados[0].get("url"), enviados)
 r2 = alertas.publicar({"id": "teste|1", "titulo": "Resultado do hemograma", "resumo": "x", "fonte": "saude"})
 confere("mesma origem não repete o aviso", not r2["novo"] and len(enviados) == 1)
 r3 = alertas.publicar({"id": "teste|2", "titulo": "Menção no diário", "resumo": "Processo 123", "nivel": "critico", "fonte": "justica"})
-confere("alerta sem produto próprio: Mac completo e Bark genérico com link do Miner", r3["novo"] and r3["mac"] and enviados[-1].get("url", "").endswith("/cidadania") and "Processo" not in json.dumps(enviados[-1]), enviados[-1])
+confere("alerta sem produto próprio: Mac e iPhone com o conteúdo e o link do Miner", r3["novo"] and r3["mac"] and enviados[-1].get("url", "").endswith("/cidadania") and "Processo 123" in json.dumps(enviados[-1]), enviados[-1])
 os.environ["STUDIO_MINER"] = "0"
 r4 = alertas.publicar({"id": "teste|3", "titulo": "Outra menção", "resumo": "Processo 456", "nivel": "alto", "fonte": "justica"})
-confere("Miner desligado: Bark genérico sem link", r4["novo"] and "url" not in enviados[-1] and "Processo" not in json.dumps(enviados[-1]), enviados[-1])
+confere("Miner desligado: iPhone com o conteúdo, sem link", r4["novo"] and "url" not in enviados[-1] and "Processo 456" in json.dumps(enviados[-1]), enviados[-1])
 os.environ.pop("STUDIO_MINER", None)
 confere("sem lembrete: o alerta não toca a agenda", "lembrete" not in r3 and "lembrete" not in r)
 

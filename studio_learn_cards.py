@@ -132,8 +132,8 @@ def marcar_lido(id_: int, lido: bool = True) -> None:
         con.commit()
 
 
-def notificar_padrao(titulo: str, corpo: str, generico: str = "Há novidade no Learn.") -> None:
-    """Mac: aviso nativo com o texto completo. iPhone: Bark só com texto genérico. Nunca levanta erro."""
+def notificar_padrao(titulo: str, corpo: str) -> None:
+    """Mac: aviso nativo; iPhone: notificação pelo app. Ambos com o texto do card. Nunca levanta erro."""
     if os.environ.get("STUDIO_LEARN_NOTIFICAR", "1") == "0" or dados.ajuste("avisos", "1") == "0":
         return
     try:
@@ -145,7 +145,7 @@ def notificar_padrao(titulo: str, corpo: str, generico: str = "Há novidade no L
     try:
         import studio_notificar as tri
         import studio_links as links
-        tri.enviar(links.com_link({"title": "Studio Learn", "body": generico, "group": "learn"}, "learn"))
+        tri.enviar(links.com_link({"title": titulo, "body": corpo, "group": "learn"}, "learn"))
     except Exception:  # noqa: BLE001
         pass
 

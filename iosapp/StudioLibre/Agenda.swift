@@ -80,10 +80,10 @@ extension Painel {
         return r
     }
 
-    /// acao: aceitar (com data e hora opcionais), concluir, recusar, adiar ou responder (com texto).
+    /// acao: aceitar (com data e hora opcionais), concluir, recusar ou adiar. Toda ação tem efeito no app ou no servidor: não há resposta por texto.
     @discardableResult
-    static func agirSugestao(_ id: Int, acao: String, data: String = "", hora: String = "", texto: String = "") async throws -> RespostaAcaoSugestao {
-        let dados = try await chamar("sugestoes", corpo: ["id": id, "acao": acao, "data": data, "hora": hora, "texto": texto])
+    static func agirSugestao(_ id: Int, acao: String, data: String = "", hora: String = "") async throws -> RespostaAcaoSugestao {
+        let dados = try await chamar("sugestoes", corpo: ["id": id, "acao": acao, "data": data, "hora": hora])
         return (try? JSONDecoder().decode(RespostaAcaoSugestao.self, from: dados)) ?? RespostaAcaoSugestao(modo: nil, texto: nil, criar: nil)
     }
 
@@ -207,9 +207,16 @@ func dataBR(_ s: String) -> String {
     return p.count == 3 ? "\(p[2])/\(p[1])/\(p[0])" : s
 }
 
-/// Acompanhamento: alertas, sugestões e agenda.
+extension Estado {
+    /// Quantas sugestões de acompanhamento aguardam a decisão da pessoa (selo da aba e aviso no Resumo).
+    func atualizarSugestoes() async {
+        if let r = try? await Painel.sugestoes() { sugestoesAbertas = r.sugestoes.count }
+    }
+}
+
+/// Acompanhamento: alertas, sugestões e agenda. `atual` é a subaba aberta (o aviso do Resumo leva direto às Sugestões).
 struct AcompanhamentoView: View {
-    @State private var atual = 0
+    @Binding var atual: Int
     var body: some View {
         SubabasView(titulos: ["Alertas", "Sugestões", "Agenda"], atual: $atual) { i in
             switch i {
@@ -232,7 +239,6 @@ struct SugestoesView: View {
     @State private var erro: String?
     @State private var recusando: SugestaoApp?
     @State private var marcada: SugestaoApp?
-    @State private var respondendo: SugestaoApp?
 
     var body: some View {
         List {
@@ -246,14 +252,10 @@ struct SugestoesView: View {
                     Text(s.motivo)
                     if !s.quando.isEmpty { Text("Para: \(dataBR(s.quando))") }
                     if !s.compromisso.isEmpty { Text("Compromisso em \(dataBR(s.compromisso))") }
-                    if s.tipo == "pergunta" {
-                        Button("Responder") { respondendo = s }.botaoStudio(.principal).disabled(ocupado)
-                    } else {
-                        Button(s.destino == "evento" ? "Aceitar e criar evento" : "Aceitar e criar lembrete") { Task { await aceitar(s, data: "", hora: "") } }
-                            .botaoStudio(.principal).disabled(ocupado).accessibilityLabel("Aceitar: \(s.titulo)")
-                        if s.pedeData {
-                            Button("Já marquei") { marcada = s }.botaoStudio(.secundario).disabled(ocupado).accessibilityLabel("Já marquei: \(s.titulo)")
-                        }
+                    Button(s.destino == "evento" ? "Aceitar e criar evento" : "Aceitar e criar lembrete") { Task { await aceitar(s, data: "", hora: "") } }
+                        .botaoStudio(.principal).disabled(ocupado).accessibilityLabel("Aceitar: \(s.titulo)")
+                    if s.pedeData {
+                        Button("Já marquei") { marcada = s }.botaoStudio(.secundario).disabled(ocupado).accessibilityLabel("Já marquei: \(s.titulo)")
                     }
                     Button("Adiar 14 dias") { Task { await simples(s, "adiar", "Sugestão adiada por 14 dias.") } }.botaoStudio(.secundario).disabled(ocupado).accessibilityLabel("Adiar 14 dias: \(s.titulo)")
                     Button("Recusar") { recusando = s }.botaoStudio(.destrutivo).disabled(ocupado).accessibilityLabel("Recusar: \(s.titulo)")
@@ -261,6 +263,7 @@ struct SugestoesView: View {
             }
         }
         .temaStudio()
+        .avisoTemporario($aviso)
         .task { await carregar() }
         .refreshable { await carregar() }
         .confirmationDialog("Recusar esta sugestão?", isPresented: Binding(get: { recusando != nil }, set: { if !$0 { recusando = nil } }), titleVisibility: .visible) {
@@ -270,14 +273,12 @@ struct SugestoesView: View {
         .sheet(item: $marcada) { s in
             DataMarcadaView(titulo: s.titulo) { data, hora in await aceitar(s, data: data, hora: hora) }
         }
-        .sheet(item: $respondendo) { s in
-            RespostaView(titulo: s.titulo) { texto in await responder(s, texto) }
-        }
     }
 
     private func carregar(manter: Bool = false) async {
         do {
             lista = try await Painel.sugestoes().sugestoes
+            Estado.compartilhado.sugestoesAbertas = lista.count
             if !manter { erro = nil }
         } catch {
             erro = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
@@ -324,20 +325,6 @@ struct SugestoesView: View {
         }
         await carregar(manter: true)
     }
-
-    private func responder(_ s: SugestaoApp, _ texto: String) async {
-        ocupado = true
-        anunciar("Processando, aguarde.")
-        defer { ocupado = false }
-        do {
-            try await Painel.agirSugestao(s.id, acao: "responder", texto: texto)
-            aviso = "Resposta guardada."; erro = nil; anunciar("Resposta guardada.")
-        } catch {
-            let m = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
-            erro = m; aviso = nil; anunciar(m)
-        }
-        await carregar(manter: true)
-    }
 }
 
 /// Data (e hora opcional) de um compromisso que a pessoa já marcou.
@@ -367,31 +354,6 @@ struct DataMarcadaView: View {
                         enviando = true
                         Task { await confirmar(d, h); dismiss() }
                     }.botaoStudio(.principal).disabled(enviando)
-                }.grupoStudio()
-            }
-            .temaStudio()
-            .navigationTitle(titulo)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } } }
-        }
-    }
-}
-
-/// Resposta em texto a uma pergunta para o médico.
-struct RespostaView: View {
-    @State private var enviando = false
-    let titulo: String
-    let enviar: (String) async -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var texto = ""
-
-    var body: some View {
-        NavigationStack {
-            List {
-                Section("Sua resposta") {
-                    TextField("Resposta", text: $texto, axis: .vertical).lineLimit(3...8)
-                    Button("Guardar resposta") { enviando = true; Task { await enviar(texto); dismiss() } }
-                        .botaoStudio(.principal).disabled(enviando || texto.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }.grupoStudio()
             }
             .temaStudio()
@@ -432,6 +394,7 @@ struct AgendaView: View {
             }
         }
         .temaStudio()
+        .avisoTemporario($aviso)
         .task { await carregar() }
         .refreshable { await carregar() }
     }

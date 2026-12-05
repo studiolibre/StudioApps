@@ -1676,12 +1676,13 @@ def relatorio_semanal() -> dict:
             md += [f"## {linhas[0].rstrip(':')}", "", *[f"{l}" + "  " for l in linhas[1:]], ""]
         else:
             md += [*[f"{l}" + "  " for l in linhas], ""]
-    # O Bark leva só texto genérico: o veredito e o ECG ficam no relatório, na subaba Alertas do Studio Health.
-    corpo = "Abra a subaba Alertas do Studio Health."
+    # A notificação traz o início do relatório; o texto completo fica na subaba Alertas do Studio Health.
+    import studio_avisos as _av
+    corpo = _av._limpo_md(texto) or "Abra a subaba Alertas do Studio Health."
     if documentos_pendentes_antigos():
         corpo += " Há documentos de saúde aguardando a sua conferência."
-    return {"titulo": titulo, "markdown": "\n".join(md).strip() + "\n", "audio": texto, "bark": {"title": "Studio Health: aviso novo", "body": corpo,
-            "group": "saude", "level": "active"}}
+    return {"titulo": titulo, "markdown": "\n".join(md).strip() + "\n", "audio": texto, "bark": {"title": titulo, "body": corpo,
+            "group": "saude", "level": "active", "destino": "alertas"}}
 
 
 # ----------------------------------------------------------------------------------------
