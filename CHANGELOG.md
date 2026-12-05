@@ -2,6 +2,11 @@
 
 Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recurso novo ganha um bloco "## AAAA-MM-DD - título" com itens iniciados por hífen, acima dos anteriores. As páginas do site são geradas deste arquivo.
 
+## 2026-12-05
+
+- Conclusões do Studio Health: o app passa a tirar conclusões dos dados e a sugerir o que fazer para melhorar o próximo exame. Cada exame fora da faixa leva hábitos ligados ao resultado (por exemplo, alimentos ricos em ferro para ferro baixo, mais fibras para LDL alto) e, quando o caso pede, uma consulta; mudanças nas medidas do aparelho (pulso em repouso, sono, passos) viram sugestões de acompanhamento. Uma camada de inteligência artificial cruza tudo, incluindo receitas, encaminhamentos, laudos, consultas, pedidos de exame e atestados, e só propõe o que se apoia em um dado real da pessoa. Nada propõe dose, mudança de remédio nem diagnóstico, e nada vira lembrete ou evento sem o aceite.
+- Laudo sem retorno: quando um laudo recente não tem consulta registrada depois dele, o app sugere levar o resultado ao médico.
+
 ## 2026-12-04
 
 - Conferência no app: ao guardar ou descartar um documento a tela de conferência fecha na hora e a lista de documentos mostra a linha como "aguardando processamento" até o servidor concluir; se não concluir, a lista avisa e o botão Conferir volta.

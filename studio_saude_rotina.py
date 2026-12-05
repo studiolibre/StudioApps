@@ -119,6 +119,11 @@ def sugestoes_do_dia(hoje: str = None) -> dict:
     if clinico._ajuste("sugestoes_procuradas") == hoje:
         return {"feito": False, "motivo": "já procurou hoje"}
     r = clinico.atualizar(datetime.strptime(hoje, "%Y-%m-%d").date(), com_modelo=False)
+    try:   # a camada de IA dos achados: só roda quando eles mudaram (ver studio_conclusoes)
+        import studio_conclusoes as conclusoes
+        r["novas"] += conclusoes.com_modelo(datetime.strptime(hoje, "%Y-%m-%d").date())["novas"]
+    except Exception as e:  # noqa: BLE001 - o modelo é um extra: sem ele as regras valem
+        sys.stderr.write(f"{time.strftime('%H:%M:%S')} conclusões por modelo: {type(e).__name__}: {str(e)[:120]}\n")
     clinico._definir_ajuste("sugestoes_procuradas", hoje)
     abertas = len(clinico.listar(hoje=datetime.strptime(hoje, "%Y-%m-%d").date()))
     ultimo = clinico._ajuste("sugestoes_avisada")

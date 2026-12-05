@@ -303,6 +303,8 @@ def _regras(f: dict, hoje: date) -> list:
                            compromisso=alvo.isoformat(), acao="retirada de pontos"))
     # 5. hábitos periódicos a partir dos dados de saúde (sono, passos, luz do dia)
     cands += habitos.sugestoes(f, hoje, _cand)
+    import studio_conclusoes as conclusoes
+    cands += conclusoes.condutas(conclusoes.exames_fora_da_faixa(hoje), hoje, _cand)   # do exame fora da faixa à ação (alimentação, hábito, consulta)
     return cands
 
 
@@ -412,6 +414,21 @@ def atualizar(hoje: date = None, com_modelo: bool = True) -> dict:
                 con.execute("UPDATE sugestoes_saude SET estado='recusada', resposta='Não se aplica mais (os documentos mudaram).', atualizado=? WHERE id=?", (agora, r["id"]))
     ex._escrever(grava)
     return {"novas": len(novas), "avisos": avisos}
+
+
+def guardar(cands: list) -> int:
+    """Guarda as candidatas cuja chave ainda não existe (mesmo recusada, uma chave já vista não volta). Devolve quantas são novas."""
+    existentes = {r["chave"] for r in ex._ler("SELECT chave FROM sugestoes_saude")}
+    novas = [c for c in cands if c["chave"] not in existentes]
+    agora = ex._agora()
+
+    def grava(con):
+        for c in novas:
+            con.execute("INSERT OR IGNORE INTO sugestoes_saude (chave, tipo, titulo, motivo, quando, base, origem, estado, criado, atualizado, compromisso, acao) VALUES (?,?,?,?,?,?,?,'aberta',?,?,?,?)",
+                        (c["chave"], c["tipo"], c["titulo"], c["motivo"], c["quando"], json.dumps(c["base"]), c["origem"], agora, agora, c.get("compromisso", ""), c.get("acao", "")))
+    if novas:
+        ex._escrever(grava)
+    return len(novas)
 
 
 def _reabrir_adiadas(hoje: date) -> None:
