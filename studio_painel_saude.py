@@ -381,7 +381,7 @@ def pg_documentos(q: dict) -> tuple:
                          f'<td>{e(d["estado"])}</td><td>{e(d["origem"])}</td></tr>' for d in docs)
         corpo += f'<table><caption>Documentos recebidos ({len(docs)})</caption><thead><tr>{cab}</tr></thead><tbody>{linhas}</tbody></table>'
     else:
-        corpo += "<p>Nenhum documento recebido ainda. Os documentos de saúde recebidos aparecem aqui para conferência.</p>"
+        corpo += "<p>Nenhum documento recebido ainda. Envie exames, receitas, encaminhamentos e laudos pelo app do iPhone (aba Prontuário ou compartilhando um PDF ou foto); eles aparecem aqui para conferência.</p>"
     return "Documentos", corpo + AVISO_EXAMES
 
 
@@ -473,16 +473,16 @@ def pg_perfil(q: dict) -> tuple:
                          f'<td>{design.botao_post("/perfil/remover", "Remover", csrf, {"id": r["id"]}, "Remover do perfil: " + r["texto"], confirmar="Remover este item do perfil de saúde?")}</td></tr>' for r in itens)
         corpo += f'<table><caption>Itens do perfil ({len(itens)})</caption><thead><tr>{cab}</tr></thead><tbody>{linhas}</tbody></table>'
     else:
-        corpo += "<p>O perfil ainda está vazio.</p>"
+        corpo += "<p>O perfil ainda está vazio. Adicione condições, cirurgias, alergias ou o convênio no formulário abaixo para o acompanhamento ficar mais preciso.</p>"
     opcoes = "".join(f'<option value="{e(k)}">{e(v.capitalize())}</option>' for k, v in clinico.PERFIL_TIPOS.items())
     campos = (f'<p><label for="tipo-perfil">Tipo</label><select id="tipo-perfil" name="tipo">{opcoes}</select></p>'
               + _campo("texto-perfil", "Informação", "Por exemplo: asma, uma cirurgia anterior, uma alergia ou o nome do convênio.")
               + _campo("desde-perfil", "Desde quando (opcional)", "Formato AAAA ou AAAA-MM-DD."))
-    corpo += "<h2>Adicionar ao perfil</h2>" + _form("/perfil/adicionar", csrf, campos, "Adicionar")
+    corpo += design.forms.group("Adicionar ao perfil", _form("/perfil/adicionar", csrf, campos, "Adicionar", legenda="Novo item do perfil"))
     if not concluido:
-        corpo += ('<h2>Terminou?</h2><p class="linha-acoes">' + design.botao_post("/perfil/concluir", "Concluir o perfil" if itens else "Não tenho nada a informar", csrf)
-                  + (design.botao_post("/perfil/adiar", "Preencher depois", csrf) if pendente else "") + "</p>"
-                  + "<p>Concluir encerra o convite do primeiro acesso. O perfil continua disponível em Ajustes, na subaba Perfil de saúde.</p>")
+        corpo += design.forms.group("Terminou?", '<p class="linha-acoes">' + design.botao_post("/perfil/concluir", "Concluir o perfil" if itens else "Não tenho nada a informar", csrf)
+                                    + (design.botao_post("/perfil/adiar", "Preencher depois", csrf) if pendente else "") + "</p>"
+                                    + "<p>Concluir encerra o convite do primeiro acesso. O perfil continua disponível em Ajustes, na subaba Perfil de saúde.</p>")
     return "Perfil de saúde", corpo
 
 
@@ -493,7 +493,7 @@ def pg_sugestoes(q: dict) -> tuple:
     corpo = ""
     corpo += '<p class="linha-acoes">' + design.botao_post("/sugestoes/atualizar", "Procurar novas sugestões", csrf) + "</p>"
     if not abertas:
-        corpo += "<p>Nenhuma sugestão aberta. Use Procurar novas sugestões para a IA analisar os documentos confirmados.</p>"
+        corpo += "<p>Nenhuma sugestão aberta. As sugestões nascem dos seus exames, documentos e medidas; use Procurar novas sugestões para analisar agora.</p>"
     for s in abertas:
         sid = s["id"]
         tag = " (proposta pela IA)" if s["origem"] == "modelo" else ""
@@ -573,7 +573,7 @@ ROTAS = {
                                            "Poucos dados para a recuperação (precisa de pelo menos 20 dias de HRV e sono).", ("hrv", "fc_repouso", "resp")),
     "/coracao": pg_coracao,
     "/treinos": pg_treinos,
-    "/registro-diario": lambda q: pg_relatorio("Registro diário", "/registro-diario", saude.relatorio_eventos, 30, q, "Nenhum sintoma, humor ou medicamento registrado."),
+    "/registro-diario": lambda q: pg_relatorio("Registro diário", "/registro-diario", saude.relatorio_eventos, 30, q, "Nenhum sintoma, humor ou medicamento registrado neste período. Os registros chegam do aplicativo de saúde; escolha um período maior para ver mais."),
     "/diario": pg_diario,
     "/exames": pg_exames,
     "/documentos": pg_documentos,

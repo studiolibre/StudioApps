@@ -5,6 +5,7 @@ Registro dos recursos do StudioLibre, do mais recente ao mais antigo. Cada recur
 ## 2026-12-05
 
 - Conclusões do Studio Health: o app passa a tirar conclusões dos dados e a sugerir o que fazer para melhorar o próximo exame. Cada exame fora da faixa leva hábitos ligados ao resultado (por exemplo, alimentos ricos em ferro para ferro baixo, mais fibras para LDL alto) e, quando o caso pede, uma consulta; mudanças nas medidas do aparelho (pulso em repouso, sono, passos) viram sugestões de acompanhamento. Uma camada de inteligência artificial cruza tudo, incluindo receitas, encaminhamentos, laudos, consultas, pedidos de exame e atestados, e só propõe o que se apoia em um dado real da pessoa. Nada propõe dose, mudança de remédio nem diagnóstico, e nada vira lembrete ou evento sem o aceite.
+- Studio Health na web: as telas de perfil e de sugestões passam a agrupar as seções com nome para o leitor de tela, e os estados vazios (perfil, sugestões, documentos e registro diário) dizem de onde vêm os dados e o que fazer a seguir.
 - Laudo sem retorno: quando um laudo recente não tem consulta registrada depois dele, o app sugere levar o resultado ao médico.
 
 ## 2026-12-04

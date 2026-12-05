@@ -130,6 +130,19 @@ confere("perfil: item na tabela e aviso de confirmação uma vez", "hipoglicemia
 st, _, cab = postar("/perfil/adicionar", {"tipo": "humor", "texto": "x"})
 st, corpo, _ = pedir("/perfil", ck)
 confere("perfil: erro de validação vira aviso (alert), não página de erro", st == 200 and 'role="alert"' in corpo and "Tipo inválido" in corpo, corpo[:300])
+st, corpo, _ = pedir("/perfil", ck)
+confere("perfil: seções em grupo com legenda, sem h2 solto", '<legend>Adicionar ao perfil</legend>' in corpo and "<h2>Adicionar ao perfil</h2>" not in corpo and "<h2>Terminou?</h2>" not in corpo, corpo[:200])
+_antes = ps.clinico.perfil_listar
+ps.clinico.perfil_listar = lambda: []
+_vazio = ps.pg_perfil({"_csrf": ["x"]})[1]
+ps.clinico.perfil_listar = _antes
+confere("perfil vazio diz o que fazer a seguir", "ainda está vazio" in _vazio and "formulário abaixo" in _vazio)
+_antes = ps.clinico.listar
+ps.clinico.listar = lambda todas=False, **k: []
+_vazio = ps.pg_sugestoes({"_csrf": ["x"]})[1]
+ps.clinico.listar = _antes
+confere("sugestões vazias dizem de onde vêm e o que fazer", "Nenhuma sugestão aberta" in _vazio and "Procurar novas sugestões" in _vazio and "terminal" not in _vazio.lower())
+
 st, corpo, _ = pedir("/", ck)
 confere("com itens no perfil o panorama abre, com 'Precisa da sua atenção' e as abas Resumo, Medidas, Prontuário e Acompanhamento",
         st == 200 and "Precisa da sua atenção" in corpo and all(f">{n}<" in corpo for n in ("Resumo", "Medidas", "Prontuário", "Acompanhamento")) and 'aria-label="Seções de Resumo"' in corpo, corpo[:300])
