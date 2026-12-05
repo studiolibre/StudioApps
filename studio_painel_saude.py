@@ -497,9 +497,11 @@ def pg_sugestoes(q: dict) -> tuple:
     for s in abertas:
         sid = s["id"]
         tag = " (proposta pela IA)" if s["origem"] == "modelo" else ""
-        bloco = f'<h2>{e(s["titulo"])}{tag}</h2><p>{e(s["motivo"])}</p>'
+        bloco = f'<p><strong>Por quê:</strong> {e(s["motivo"])}</p>'
+        if s.get("contexto"):
+            bloco += f'<p><strong>Com base em:</strong> {e(s["contexto"])}.</p>'
         if s["quando"]:
-            bloco += f'<p>Para: {e(exames._br(s["quando"]))}.</p>'
+            bloco += f'<p><strong>Para:</strong> {e(exames._br(s["quando"]))}.</p>'
         if not dono:
             bloco += "<p>O Calendário e o Lembretes são do dono deste Mac: aceite pelo app do iPhone, ou recuse ou adie aqui.</p>"
         else:
@@ -515,7 +517,8 @@ def pg_sugestoes(q: dict) -> tuple:
             bloco += _form("/sugestoes/acao", csrf, campos, rotulo, {"id": sid, "acao": "aceitar"}, "Aceitar: " + s["titulo"])
         bloco += '<p class="linha-acoes">' + design.botao_post("/sugestoes/acao", "Adiar 14 dias", csrf, {"id": sid, "acao": "adiar"}, "Adiar 14 dias: " + s["titulo"]) + "</p>"
         bloco += '<p class="linha-acoes">' + design.botao_post("/sugestoes/acao", "Recusar", csrf, {"id": sid, "acao": "recusar"}, "Recusar: " + s["titulo"]) + "</p>"
-        corpo += bloco
+        # os botões só aparecem depois de abrir a sugestão (como a conferência de documentos): a lista fica curta e quem lê vê o motivo antes de decidir
+        corpo += f'<details class="grupo" id="sugestao-{sid}"><summary>{e(s["titulo"])}{tag}</summary>{bloco}</details>'
     tratadas = [s for s in clinico.listar(todas=True) if s["estado"] != "aberta"]
     if tratadas:
         cab = "".join(f'<th scope="col">{c}</th>' for c in ("Número", "Sugestão", "Situação"))
@@ -893,7 +896,7 @@ class Painel(nuvem.ManipuladorBase):
                     return
                 if chave == "sugestoes":
                     self._json(200, {"ok": True, "modo": "aparelho", "sugestoes": [
-                        {"id": x["id"], "tipo": x["tipo"], "titulo": x["titulo"], "motivo": x["motivo"], "quando": x["quando"] or "", "compromisso": x["compromisso"] or "",
+                        {"id": x["id"], "tipo": x["tipo"], "titulo": x["titulo"], "motivo": x["motivo"], "quando": x["quando"] or "", "compromisso": x["compromisso"] or "", "contexto": x.get("contexto", ""),
                          "destino": clinico.destino_da_sugestao(x), "pede_data": x["tipo"] in ("consulta", "exame") and not x["compromisso"]}
                         for x in clinico.listar()]})
                     return

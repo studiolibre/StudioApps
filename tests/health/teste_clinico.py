@@ -228,5 +228,29 @@ confere("fora do bloco volta ao banco do dono", ex.banco.caminho() == ex.banco.D
 
 confere("agenda: tipo sugestao_saude é lembrete e sugestao_saude_evento é evento", ag.destino("sugestao_saude") == "lembrete" and ag.destino("sugestao_saude_evento") == "evento")
 confere("banco: tabelas novas conhecidas", "perfil_clinico" in ex.banco.resumo() and "sugestoes_saude" in ex.banco.resumo())
+
+# ----- sem duplicar, sem retorno de documento antigo e com a origem dita
+def _c(chave, tipo, titulo, quando="2026-12-01", base=(1,), origem="regra"):
+    c = cl._cand(chave, tipo, titulo, "motivo", quando, base)
+    c["origem"] = origem
+    return c
+duas = cl.sem_duplicadas([_c("a|1", "consulta", "Marcar consulta de Cardiologia", "2026-12-10", (1,)), _c("modelo|x", "consulta", "Agendar consulta com o cardiologista de Cardiologia", "2026-12-05", (2,), "modelo")])
+confere("dois encaminhamentos da mesma especialidade viram uma sugestão só, com os dois documentos", len(duas) == 1 and duas[0]["base"] == [1, 2], duas)
+confere("assuntos diferentes não se juntam", len(cl.sem_duplicadas([_c("a|1", "consulta", "Marcar consulta de Cardiologia"), _c("a|2", "consulta", "Marcar consulta de Dermatologia")])) == 2)
+confere("hábitos não são juntados", len(cl.sem_duplicadas([_c("h|1", "habito", "Beber água"), _c("h|2", "habito", "Beber água")])) == 2)
+confere("a nova parecida com uma sugestão ainda pendente é descartada", cl.sem_duplicadas([_c("novo|1", "consulta", "Marcar consulta de Cardiologia")], [{"chave": "velho|1", "tipo": "consulta", "titulo": "Consulta de Cardiologia"}]) == [])
+sql("INSERT INTO documentos_saude (hash, tipo, arquivo, estado, criado, atualizado) VALUES ('hh1','receita','x.pdf','confirmado','2026-01-01T00:00:00','2026-01-01T00:00:00')")
+did = ex._ler("SELECT id FROM documentos_saude WHERE hash='hh1'")[0]["id"]
+sql("INSERT INTO receitas (documento_id, dia, medicamento, posologia, prescritor, quantidade) VALUES (?, '2026-01-10', 'Marcax (quetiapina)', 'TOMAR 1 CP A NOITE.', 'FULANO ANTIGO (CRM-SP 9)', '1 embalagem (30 comprimidos)')", did)
+sql("INSERT INTO encaminhamentos (documento_id, dia, especialidade, motivo) VALUES (?, '2026-01-10', 'Fisioterapia', '10 sessões')", did)
+antigas = cl._regras(cl._fatos(HOJE), HOJE)
+confere("receita vencida há meses não pede retorno", not any("FULANO ANTIGO" in c["chave"] for c in antigas), [c["chave"] for c in antigas])
+confere("encaminhamento de fisioterapia antigo não pede continuação", not any(c["chave"] == f"fisio|{did}" for c in antigas))
+ori = cl.origem_texto([did])
+confere("a origem diz o tipo e a data dos documentos", "receita de 10/01/2026" in ori and "encaminhamento de 10/01/2026 (Fisioterapia)" in ori, ori)
+sql("INSERT INTO sugestoes_saude (chave, tipo, titulo, motivo, quando, base, origem, estado, criado, atualizado) VALUES ('modelo|velha','consulta','Voltar ao fisioterapeuta','m','2026-11-01',?, 'modelo','aberta','x','x')", json.dumps([did]))
+cl.atualizar(HOJE, com_modelo=False)
+confere("sugestão da IA baseada só em documento antigo deixa de valer", all(x["chave"] != "modelo|velha" for x in cl.listar(hoje=HOJE)))
+confere("a lista traz o contexto de origem", all("contexto" in x for x in cl.listar(hoje=HOJE)))
 print("\n" + ("TUDO OK" if not falhas else f"{falhas} FALHA(S)"))
 raise SystemExit(1 if falhas else 0)

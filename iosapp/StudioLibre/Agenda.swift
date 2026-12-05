@@ -12,7 +12,9 @@ struct SugestaoApp: Decodable, Identifiable {
     let compromisso: String
     let destino: String
     let pedeData: Bool
-    enum CodingKeys: String, CodingKey { case id, tipo, titulo, motivo, quando, compromisso, destino, pedeData = "pede_data" }
+    /// De que documentos a sugestão nasceu (tipo e data), em uma linha; vazio nas sugestões que vêm só das medidas.
+    let contexto: String?
+    enum CodingKeys: String, CodingKey { case id, tipo, titulo, motivo, quando, compromisso, destino, pedeData = "pede_data", contexto }
 }
 
 struct RespostaSugestoes: Decodable { let modo: String; let sugestoes: [SugestaoApp] }
@@ -237,8 +239,8 @@ struct SugestoesView: View {
     @State private var ocupado = false
     @State private var aviso: String?
     @State private var erro: String?
-    @State private var recusando: SugestaoApp?
-    @State private var marcada: SugestaoApp?
+    @State private var aberta: SugestaoApp?
+    @State private var abrir = false
 
     var body: some View {
         List {
@@ -247,18 +249,11 @@ struct SugestoesView: View {
             if carregou && lista.isEmpty && erro == nil {
                 Section { Text("Nenhuma sugestão aberta. Quando os seus documentos indicarem um acompanhamento, como uma consulta de retorno ou um exame periódico, a sugestão aparece aqui para você aceitar, adiar ou recusar.") }.grupoStudio()
             }
+            // A lista mostra só o título e a data; os botões ficam na tela da sugestão, que abre ao tocar (como a conferência de documentos).
             ForEach(lista) { s in
                 Section(s.titulo) {
-                    Text(s.motivo)
                     if !s.quando.isEmpty { Text("Para: \(dataBR(s.quando))") }
-                    if !s.compromisso.isEmpty { Text("Compromisso em \(dataBR(s.compromisso))") }
-                    Button(s.destino == "evento" ? "Aceitar e criar evento" : "Aceitar e criar lembrete") { Task { await aceitar(s, data: "", hora: "") } }
-                        .botaoStudio(.principal).disabled(ocupado).accessibilityLabel("Aceitar: \(s.titulo)")
-                    if s.pedeData {
-                        Button("Já marquei") { marcada = s }.botaoStudio(.secundario).disabled(ocupado).accessibilityLabel("Já marquei: \(s.titulo)")
-                    }
-                    Button("Adiar 14 dias") { Task { await simples(s, "adiar", "Sugestão adiada por 14 dias.") } }.botaoStudio(.secundario).disabled(ocupado).accessibilityLabel("Adiar 14 dias: \(s.titulo)")
-                    Button("Recusar") { recusando = s }.botaoStudio(.destrutivo).disabled(ocupado).accessibilityLabel("Recusar: \(s.titulo)")
+                    Button("Ver sugestão") { aberta = s; abrir = true }.botaoStudio(.principal).accessibilityLabel("Ver sugestão: \(s.titulo)")
                 }.grupoStudio()
             }
         }
@@ -266,12 +261,12 @@ struct SugestoesView: View {
         .avisoTemporario($aviso)
         .task { await carregar() }
         .refreshable { await carregar() }
-        .confirmationDialog("Recusar esta sugestão?", isPresented: Binding(get: { recusando != nil }, set: { if !$0 { recusando = nil } }), titleVisibility: .visible) {
-            Button("Recusar", role: .destructive) { if let s = recusando { Task { await simples(s, "recusar", "Sugestão recusada.") } } }
-            Button("Cancelar", role: .cancel) { recusando = nil }
-        } message: { Text("\(recusando?.titulo ?? ""). Ela não será mostrada de novo.") }
-        .sheet(item: $marcada) { s in
-            DataMarcadaView(titulo: s.titulo) { data, hora in await aceitar(s, data: data, hora: hora) }
+        .navigationDestination(isPresented: $abrir) {
+            if let s = aberta {
+                SugestaoDetalheView(sugestao: s, ocupado: ocupado,
+                                    aceitar: { data, hora in await aceitar(s, data: data, hora: hora) },
+                                    simples: { acao, texto in await simples(s, acao, texto) })
+            }
         }
     }
 
@@ -309,6 +304,7 @@ struct SugestoesView: View {
             let m = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             erro = m; aviso = nil; anunciar(m)
         }
+        abrir = false
         await carregar(manter: true)
     }
 
@@ -323,7 +319,50 @@ struct SugestoesView: View {
             let m = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             erro = m; aviso = nil; anunciar(m)
         }
+        abrir = false
         await carregar(manter: true)
+    }
+}
+
+/// Tela de uma sugestão: o porquê, a origem e só então os botões (Aceitar, Já marquei, Adiar e Recusar).
+struct SugestaoDetalheView: View {
+    let sugestao: SugestaoApp
+    let ocupado: Bool
+    let aceitar: (String, String) async -> Void
+    let simples: (String, String) async -> Void
+    @State private var marcando = false
+    @State private var recusando = false
+
+    var body: some View {
+        List {
+            Section("Por quê") { Text(sugestao.motivo) }.grupoStudio()
+            if let c = sugestao.contexto, !c.isEmpty { Section("Com base em") { Text(c) }.grupoStudio() }
+            if !sugestao.quando.isEmpty || !sugestao.compromisso.isEmpty {
+                Section("Quando") {
+                    if !sugestao.quando.isEmpty { Text("Para: \(dataBR(sugestao.quando))") }
+                    if !sugestao.compromisso.isEmpty { Text("Compromisso em \(dataBR(sugestao.compromisso))") }
+                }.grupoStudio()
+            }
+            Section("Ações") {
+                Button(sugestao.destino == "evento" ? "Aceitar e criar evento" : "Aceitar e criar lembrete") { Task { await aceitar("", "") } }
+                    .botaoStudio(.principal).disabled(ocupado).accessibilityLabel("Aceitar: \(sugestao.titulo)")
+                if sugestao.pedeData {
+                    Button("Já marquei") { marcando = true }.botaoStudio(.secundario).disabled(ocupado).accessibilityLabel("Já marquei: \(sugestao.titulo)")
+                }
+                Button("Adiar 14 dias") { Task { await simples("adiar", "Sugestão adiada por 14 dias.") } }.botaoStudio(.secundario).disabled(ocupado).accessibilityLabel("Adiar 14 dias: \(sugestao.titulo)")
+                Button("Recusar") { recusando = true }.botaoStudio(.destrutivo).disabled(ocupado).accessibilityLabel("Recusar: \(sugestao.titulo)")
+            }.grupoStudio()
+        }
+        .temaStudio()
+        .navigationTitle(sugestao.titulo)
+        .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog("Recusar esta sugestão?", isPresented: $recusando, titleVisibility: .visible) {
+            Button("Recusar", role: .destructive) { Task { await simples("recusar", "Sugestão recusada.") } }
+            Button("Cancelar", role: .cancel) {}
+        } message: { Text("\(sugestao.titulo). Ela não será mostrada de novo.") }
+        .sheet(isPresented: $marcando) {
+            DataMarcadaView(titulo: sugestao.titulo) { data, hora in await aceitar(data, hora) }
+        }
     }
 }
 

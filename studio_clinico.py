@@ -39,6 +39,8 @@ PERFIL_TIPOS = {"condicao": "condição ou doença", "cirurgia": "cirurgia ou pr
 TIPOS_SUGESTAO = ("consulta", "exame", "habito")
 TIPOS_DO_MODELO = ("consulta", "exame")
 ANTECEDENCIA_RETORNO = 7          # dias antes do fim previsto do remédio
+IDADE_MAXIMA_DIAS = 180           # documento mais antigo que isso não sustenta mais uma sugestão de consulta, retorno ou exame
+RETORNO_VENCIDO_DIAS = 60         # receita vencida há mais que isso: já não há retorno a marcar (foi renovada, parada ou trocada)
 SEM_QUANTIDADE_DIAS = 30          # receita de controle especial vale 30 dias quando a quantidade não permite calcular
 
 
@@ -203,6 +205,70 @@ def _limpo(t, tam: int = 600) -> str:
     return re.sub(r"\s+", " ", t).strip()[:tam]
 
 
+def _antigo(dia: str, hoje: date, limite: int = IDADE_MAXIMA_DIAS) -> bool:
+    """True quando a data (AAAA-MM-DD) é de mais de `limite` dias atrás; data ausente ou ilegível não conta como antiga."""
+    try:
+        return (hoje - date.fromisoformat(dia)).days > limite
+    except (TypeError, ValueError):
+        return False
+
+
+_PALAVRAS_VAZIAS = {"de", "da", "do", "das", "dos", "com", "para", "em", "o", "a", "os", "as", "e", "ao", "um", "uma", "que", "ja", "ainda", "novo", "nova",
+                    "marcar", "fazer", "pedir", "levar", "conversar", "perguntar", "avaliar", "agendar", "consulta", "retorno", "exame", "exames", "medico", "pedidos", "pedido"}
+
+
+def _tokens(titulo: str) -> set:
+    return {w for w in re.findall(r"[a-z0-9]+", _norm(titulo)) if len(w) > 2 and w not in _PALAVRAS_VAZIAS}
+
+
+def parecidas(a: dict, b: dict) -> bool:
+    """Duas sugestões do mesmo tipo tratam do mesmo assunto: mesma chave ou títulos com quase as mesmas palavras de conteúdo (Cardiologia, Ferritina...)."""
+    if a["tipo"] != b["tipo"] or a["tipo"] == "habito":
+        return False
+    ta, tb = _tokens(a["titulo"]), _tokens(b["titulo"])
+    if not ta or not tb:
+        return _norm(a["titulo"]) == _norm(b["titulo"])
+    return len(ta & tb) / min(len(ta), len(tb)) >= 0.8
+
+
+def sem_duplicadas(cands: list, existentes: list = ()) -> list:
+    """Junta candidatas do mesmo assunto numa só (a de data mais próxima, com os documentos de todas) e descarta a nova que repete uma sugestão já existente."""
+    saida = []
+    for c in cands:
+        igual = next((o for o in saida if parecidas(o, c) and o["chave"] != c["chave"]), None)
+        if igual is None:
+            saida.append(c)
+            continue
+        base = sorted(set(igual["base"]) | set(c["base"]))
+        manter, outro = (igual, c) if (igual["quando"] or "9") <= (c["quando"] or "9") else (c, igual)
+        if igual["origem"] == "regra" and c["origem"] != "regra":
+            manter, outro = igual, c
+        manter["base"] = base
+        saida = [manter if o is igual else o for o in saida]
+    chaves = {c["chave"] for c in existentes}
+    return [c for c in saida if c["chave"] in chaves or not any(parecidas(c, o) for o in existentes)]
+
+
+def origem_texto(base) -> str:
+    """De que documentos a sugestão nasceu, em uma linha (tipo e data, com o medicamento, a especialidade ou o exame quando há)."""
+    ids = [int(b) for b in (base or []) if str(b).isdigit()]
+    if not ids:
+        return ""
+    marcas = ",".join("?" * len(ids))
+    partes = []
+    for tabela, rotulo, campo in (("receitas", "receita", "medicamento"), ("encaminhamentos", "encaminhamento", "especialidade"), ("laudos", "laudo", "titulo"),
+                                  ("pedidos_exame", "pedido de exame", "exame"), ("atestados", "atestado", "''"), ("consultas", "consulta", "especialidade")):
+        grupos = {}
+        for r in ex._ler(f"SELECT dia, {campo} AS x FROM {tabela} WHERE documento_id IN ({marcas}) ORDER BY dia", ids):
+            grupos.setdefault(r["dia"], []).append(r["x"])
+        for dia, xs in grupos.items():
+            xs = [x for x in dict.fromkeys(xs) if x][:3]
+            partes.append((dia or "", f"{rotulo}{' de ' + ex._br(dia) if dia else ''}" + (f" ({', '.join(xs)})" if xs else "")))
+    if not partes:
+        return ""
+    return "; ".join(t for _, t in sorted(partes)[:4])
+
+
 def _cand(chave, tipo, titulo, motivo, quando="", base=(), compromisso="", acao=""):
     return {"chave": chave, "tipo": tipo, "titulo": _limpo(titulo, 160), "motivo": _limpo(motivo, 600), "quando": quando,
             "base": sorted({int(b) for b in base if b}), "origem": "regra", "compromisso": compromisso, "acao": acao}
@@ -228,6 +294,8 @@ def _regras(f: dict, hoje: date) -> list:
         calc = [(dias_de_suprimento(r), r, c, p) for r, c, p in abertos]
         (dias, calculado), r0, c0, p0 = min(calc, key=lambda x: x[0][0])
         fim = date.fromisoformat(dia) + timedelta(days=dias)
+        if fim < hoje - timedelta(days=RETORNO_VENCIDO_DIAS):
+            continue   # receita vencida há meses: já não há retorno a marcar
         quando = max(fim - timedelta(days=ANTECEDENCIA_RETORNO), hoje)
         lista = "; ".join(f"{r['medicamento']} {r['dose']} ({c})".replace("  ", " ") for r, c, _ in abertos)
         quem = prescritor.split("(")[0].strip().title() or "quem prescreveu"
@@ -235,7 +303,7 @@ def _regras(f: dict, hoje: date) -> list:
                     if calculado else
                     f"A receita de {br(dia)} ({lista}) não informa a quantidade de forma que dê para calcular; considerei {dias} dias, até {br(fim.isoformat())}.")
         if fim <= hoje:
-            base_txt += " Esse prazo já passou; se você já renovou, recuse esta sugestão."
+            base_txt += " Esse prazo já passou; se já renovou, recuse."
         cands.append(_cand(f"retorno_receita|{prescritor}|{dia}", "consulta",
                            f"Marcar retorno com {quem} e pedir a renovação da receita", base_txt + " Conversar com o médico sobre a renovação e o acompanhamento.",
                            quando.isoformat(), [r["documento_id"] for r, _, _ in abertos]))
@@ -244,13 +312,13 @@ def _regras(f: dict, hoje: date) -> list:
     joelho_cid = [a for a in f["atestados"] if re.match(r"(?i)M23", a.get("cid") or "")]
     posop = [e for e in f["encaminhamentos"] if re.search(r"(?i)p[oó]s[\s\-]*op|cirurg|reconstru", e.get("motivo") or "")] \
         + [x for x in f["perfil"] if x["tipo"] == "cirurgia" and re.search(r"(?i)joelho|lca|menisc", x["texto"])]
-    if joelho_cid and not fisio:
+    if joelho_cid and not fisio and not _antigo(joelho_cid[-1]["dia"], hoje):
         a = joelho_cid[-1]
         cands.append(_cand(f"joelho_fisio|{a['documento_id']}", "consulta", "Perguntar ao médico sobre fisioterapia para o joelho",
                            f"O atestado de {br(a['dia'])} tem CID {a['cid']} (joelho) e ainda não há encaminhamento de fisioterapia registrado. "
                            "Se houve algum procedimento no joelho, vale perguntar ao médico sobre fisioterapia.",
                            hoje.isoformat(), [a["documento_id"]], acao="perguntar ao médico sobre fisioterapia"))
-    for e in fisio[-1:]:
+    for e in [x for x in fisio[-1:] if not _antigo(x["dia"], hoje)]:
         sessoes = re.search(r"(\d+)\s*sess", _norm(e["motivo"]))
         n = f" previstas ({sessoes.group(1)} sessões)" if sessoes else ""
         quando = max(date.fromisoformat(e["dia"]) + timedelta(days=30), hoje) if re.fullmatch(r"\d{4}-\d{2}-\d{2}", e["dia"] or "") else hoje
@@ -261,7 +329,7 @@ def _regras(f: dict, hoje: date) -> list:
         ultimos = [x["dia"] for x in joelho_cid + fisio + f["laudos"] if x.get("dia")]
         ultimo = max(ultimos) if ultimos else ""
         futura = any(c["dia"] >= hoje.isoformat() and re.search(r"(?i)ortop", c.get("especialidade") or "") for c in f["consultas"])
-        if ultimo and not futura and (hoje - date.fromisoformat(ultimo)).days > 60:
+        if ultimo and not futura and 60 < (hoje - date.fromisoformat(ultimo)).days <= 365:
             cands.append(_cand("joelho_retorno|" + ultimo, "consulta", "Retorno com o ortopedista para avaliar a evolução do joelho",
                                f"Os documentos indicam pós-operatório do joelho e o último é de {br(ultimo)}, há mais de 60 dias, sem consulta de ortopedia marcada.",
                                hoje.isoformat(), [x["documento_id"] for x in joelho_cid + fisio][-3:]))
@@ -270,19 +338,22 @@ def _regras(f: dict, hoje: date) -> list:
     for p in f["pedidos"]:
         por_dia.setdefault((p["documento_id"], p["dia"]), []).append(p)
     ult = {r["chave"]: r["dia"] for r in f["resultados"]}
+    pend = []   # (dia, documento, exames sem resultado), só de pedidos recentes
     for (doc, dia), ps in por_dia.items():
-        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", dia or "") or (hoje - date.fromisoformat(dia)).days < 14:
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", dia or "") or (hoje - date.fromisoformat(dia)).days < 14 or _antigo(dia, hoje):
             continue
-        sem = []
-        for p in ps:
-            k = ex.achar_analito(p["exame"])
-            if k and ult.get(k, "") < dia:
-                sem.append(p["exame"])
+        sem = [p["exame"] for p in ps if (k := ex.achar_analito(p["exame"])) and ult.get(k, "") < dia]
         if sem:
-            lista = ", ".join(sem[:8]) + (f" e mais {len(sem) - 8}" if len(sem) > 8 else "")
-            cands.append(_cand(f"pedido_sem_resultado|{doc}", "exame", "Fazer os exames pedidos que ainda não têm resultado",
-                               f"O pedido de {br(dia)} tem {len(ps)} exame(s); sem resultado registrado depois dessa data: {lista}. Se você já fez, adicione os laudos em Documentos; "
-                               "se ainda não fez, este é o lembrete para fazê-los.", hoje.isoformat(), [doc], acao="fazer os exames pedidos"))
+            pend.append((dia, doc, sem))
+    if pend:
+        pend.sort()
+        dia, doc, _ = pend[-1]
+        todos = list(dict.fromkeys(x for _, _, xs in pend for x in xs))
+        lista = ", ".join(todos[:8]) + (f" e mais {len(todos) - 8}" if len(todos) > 8 else "")
+        datas = " e ".join(br(d) for d in sorted({d for d, _, _ in pend}))
+        cands.append(_cand(f"pedido_sem_resultado|{doc}", "exame", "Fazer os exames pedidos que ainda não têm resultado",
+                           f"Pedido de {datas} sem resultado registrado depois: {lista}. Se já fez, adicione o laudo em Documentos; se não, faça os exames.",
+                           hoje.isoformat(), [d for _, d, _ in pend], acao="fazer os exames pedidos"))
     # 4. encaminhamento com data futura e local sugerido (UBS): o local pode ser outro
     convenio = [x["texto"] for x in f["perfil"] if x["tipo"] == "convenio"]
     for e in f["encaminhamentos"]:
@@ -316,6 +387,8 @@ PROMPT_REVISAO = (ex._ANTI_INJECAO +
                   "Regras: não dê diagnóstico, não fale de dose, não mande suspender, reduzir ou aumentar remédio; só sugira perguntar, marcar, levar ao médico ou conferir. "
                   "Para cada sugestão candidata, diga se mantém e, se quiser, reescreva título e motivo (curtos, em português) levando em conta detalhes sutis: o convênio do perfil, "
                   "o local citado num documento (por exemplo UBS) que pode ser outro serviço, datas que já passaram, coisas que parecem já feitas. "
+                  "Documento com mais de 6 meses não sustenta retorno nem consulta: não mantenha nem proponha. Não repita assunto que já está nas candidatas (por exemplo dois encaminhamentos da mesma especialidade viram uma só). "
+                  "O motivo diz em uma ou duas frases por que a sugestão existe, citando o documento e a data. "
                   "Você pode propor até 3 sugestões NOVAS, só com base nos fatos, cada uma com os ids dos documentos (campo documento_id dos fatos) de que veio.\n"
                   'Formato: {"revisadas": [{"chave": "...", "manter": true, "titulo": "...", "motivo": "..."}], '
                   '"novas": [{"tipo": "consulta|exame", "titulo": "...", "motivo": "...", "base": [12]}]}\n\nFATOS E CANDIDATAS:\n')
@@ -364,7 +437,8 @@ def revisar_com_modelo(f: dict, cands: list) -> tuple:
         if it.get("manter") is False:
             saida.remove(c)
             avisos.append(f"A revisão não manteve a sugestão '{c['titulo']}': {motivo or 'sem motivo informado'}.")
-    docs = {x["documento_id"] for k in ("receitas", "encaminhamentos", "atestados", "laudos", "pedidos") for x in f[k]}
+    datas = _datas_de_documentos(f)
+    docs = {i for i, d in datas.items() if not _antigo(d, date.fromisoformat(f["hoje"]))}
     for it in (r.get("novas") or [])[:3]:
         if not isinstance(it, dict) or it.get("tipo") not in TIPOS_DO_MODELO:
             continue
@@ -393,11 +467,21 @@ def atualizar(hoje: date = None, com_modelo: bool = True) -> dict:
             cands, avisos = revisar_com_modelo(f, cands)
         except Exception:  # noqa: BLE001 - a revisão é um extra: sem ela as regras valem
             pass
-    existentes = {r["chave"] for r in ex._ler("SELECT chave FROM sugestoes_saude")}
+    linhas = ex._ler("SELECT chave, tipo, titulo, estado, atualizado, base, origem FROM sugestoes_saude")
+    existentes = {r["chave"] for r in linhas}
+    vivas0 = {c["chave"] for c in cands}
+    recentes = [r for r in linhas if r["estado"] in ("aberta", "adiada")
+                and not (r["estado"] == "aberta" and r["origem"].startswith("regra") and r["chave"] not in vivas0)]   # só a ainda pendente bloqueia a nova parecida
+    cands = sem_duplicadas(cands, recentes)
     novas = [c for c in cands if c["chave"] not in existentes]
+    datas = _datas_de_documentos(f)
     agora = ex._agora()
 
     def grava(con):
+        for r in linhas:     # sugestão da IA que nasceu de documentos que hoje já são antigos deixa de valer
+            ids = json.loads(r["base"] or "[]")
+            if r["estado"] == "aberta" and r["origem"] == "modelo" and ids and all(_antigo(datas.get(i, ""), hoje) for i in ids):
+                con.execute("UPDATE sugestoes_saude SET estado='recusada', resposta='Os documentos de origem já são antigos.', atualizado=? WHERE chave=?", (agora, r["chave"]))
         for c in cands:      # sugestão de regra ainda aberta acompanha os documentos novos (por exemplo, mais uma receita do mesmo dia)
             if c["chave"] in existentes and c["origem"] == "regra":
                 con.execute("UPDATE sugestoes_saude SET tipo=?, titulo=?, motivo=?, quando=?, base=?, compromisso=?, acao=?, atualizado=? WHERE chave=? AND estado='aberta' AND origem='regra'",
@@ -416,10 +500,16 @@ def atualizar(hoje: date = None, com_modelo: bool = True) -> dict:
     return {"novas": len(novas), "avisos": avisos}
 
 
+def _datas_de_documentos(f: dict) -> dict:
+    return {x["documento_id"]: x.get("dia") or "" for k in ("receitas", "encaminhamentos", "atestados", "laudos", "pedidos") for x in f[k]}
+
+
 def guardar(cands: list) -> int:
-    """Guarda as candidatas cuja chave ainda não existe (mesmo recusada, uma chave já vista não volta). Devolve quantas são novas."""
-    existentes = {r["chave"] for r in ex._ler("SELECT chave FROM sugestoes_saude")}
-    novas = [c for c in cands if c["chave"] not in existentes]
+    """Guarda as candidatas cuja chave ainda não existe e que não repetem uma sugestão parecida já existente. Devolve quantas são novas."""
+    linhas = ex._ler("SELECT chave, tipo, titulo, estado, atualizado FROM sugestoes_saude")
+    existentes = {r["chave"] for r in linhas}
+    recentes = [r for r in linhas if r["estado"] in ("aberta", "adiada")]
+    novas = [c for c in sem_duplicadas(cands, recentes) if c["chave"] not in existentes]
     agora = ex._agora()
 
     def grava(con):
@@ -437,9 +527,13 @@ def _reabrir_adiadas(hoje: date) -> None:
 
 def listar(todas: bool = False, hoje: date = None) -> list:
     _reabrir_adiadas(hoje or date.today())
-    if todas:
-        return ex._ler("SELECT * FROM sugestoes_saude ORDER BY id DESC")
-    return ex._ler("SELECT * FROM sugestoes_saude WHERE estado = 'aberta' ORDER BY quando, id")
+    linhas = ex._ler("SELECT * FROM sugestoes_saude ORDER BY id DESC") if todas else ex._ler("SELECT * FROM sugestoes_saude WHERE estado = 'aberta' ORDER BY quando, id")
+    for r in linhas:
+        try:
+            r["contexto"] = origem_texto(json.loads(r.get("base") or "[]"))
+        except (ValueError, TypeError):
+            r["contexto"] = ""
+    return linhas
 
 
 def _sug(sid: int) -> dict:

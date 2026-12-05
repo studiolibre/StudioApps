@@ -135,5 +135,8 @@ confere("sugestões sem resposta por texto: toda ação tem efeito, e o app não
 confere("avisos de resultado somem sozinhos e ao sair da tela (nunca ficam abaixo das abas)", "func avisoTemporario" in fontes["Telas.swift"] and fontes["Documentos.swift"].count(".avisoTemporario($aviso)") >= 2 and fontes["Agenda.swift"].count(".avisoTemporario($aviso)") >= 2)
 confere("destaque das sugestões: selo na aba Acompanhamento e aviso no Resumo que leva às Sugestões, atualizado ao abrir o app", "sugestoesAbertas" in fontes["Estado.swift"] and ".badge(estado.sugestoesAbertas)" in fontes["Telas.swift"] and "subAcompanhamento = 1" in fontes["Telas.swift"] and "scenePhase" in fontes["Telas.swift"] and "atualizarSugestoes" in fontes["Agenda.swift"])
 confere("toque na notificação abre a tela da informação: delegado de notificações, destino e abas certas", "UNUserNotificationCenterDelegate" in fontes["StudioApp.swift"] and 'userInfo["destino"]' in fontes["StudioApp.swift"] and "willPresent" in fontes["StudioApp.swift"] and "abrirDestino" in fontes["Telas.swift"] and all(f'case "{d}"' in fontes["Telas.swift"] for d in ("resumo", "alertas", "sugestoes", "agenda", "documentos")) and "var destino" in fontes["Estado.swift"])
+confere("sugestões: a lista só tem Ver sugestão e os botões ficam na tela da sugestão, com o porquê e a origem",
+        "SugestaoDetalheView" in fontes["Agenda.swift"] and 'Button("Ver sugestão")' in fontes["Agenda.swift"] and 'Section("Por quê")' in fontes["Agenda.swift"] and 'Section("Com base em")' in fontes["Agenda.swift"]
+        and "navigationDestination(item" not in fontes["Agenda.swift"])
 print("falhas:", falhas)
 sys.exit(1 if falhas else 0)
